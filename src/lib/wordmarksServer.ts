@@ -5,7 +5,7 @@
  * and optional LHAW/Griddle Wordmark contract checks. Ratchets any newly unlocked Wordmarks or
  * higher tiers into `player_wordmarks` cleanly in the background.
  */
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { parseAbi } from "viem";
 import { getDb } from "@/lib/db/client";
 import {
@@ -16,14 +16,13 @@ import {
   packGrants,
   profiles,
   rewardLeaves,
-  shopItems,
   telegramLinks,
+  walletLinks,
   walletSightings,
-  wardrobe,
   wordPicks,
 } from "@/lib/db/schema";
 import { isMissingTable } from "@/lib/db/profiles";
-import { accountOf as dbAccountOf, walletsOfAccount } from "@/lib/db/walletLinks";
+import { walletsOfAccount } from "@/lib/db/walletLinks";
 import { getPlayerCardPrefs, getPlayerWordmarks, recordWakeDay, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { NETWORK } from "@/lib/onchain/network";
 import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
@@ -120,7 +119,24 @@ export async function loadPlayerCollector(
   opts: { verifyLiveWake?: boolean } = {},
 ): Promise<PlayerCollectorResponse> {
   const lower = rawAddress.toLowerCase();
-  const canonical = (await safeDb(() => dbAccountOf(lower), lower)).toLowerCase();
+  const db = getDb();
+  // Resolve canonical account explicitly so we know whether wallet-link lookup succeeded;
+  // if the DB lookup fails, never persist unlocks or wake streaks under a potentially secondary wallet.
+  let canonical = lower;
+  let linkLookupOk = false;
+  if (db) {
+    try {
+      const [row] = await db
+        .select({ account: walletLinks.account })
+        .from(walletLinks)
+        .where(eq(walletLinks.address, lower))
+        .limit(1);
+      canonical = (row?.account ?? lower).toLowerCase();
+      linkLookupOk = true;
+    } catch (err) {
+      if (isMissingTable(err)) linkLookupOk = true;
+    }
+  }
   const wallets = await safeDb(() => walletsOfAccount(canonical), [canonical]);
   const walletSet = new Set(wallets.map((w) => w.toLowerCase()));
   walletSet.add(canonical);
@@ -140,7 +156,6 @@ export async function loadPlayerCollector(
     };
   }
 
-  const db = getDb();
   const [world, collab, persisted, prefs, faceRes, fcMap, dbFacts] = await Promise.all([
     worldNow(),
     collabNow().catch(() => null),
@@ -158,11 +173,10 @@ export async function loadPlayerCollector(
           bountyCount: 0,
           marketRows: [] as { word: string | null; tier: string | null; soldAt: Date }[],
           freeClaimRows: [] as { claimedAt: Date }[],
-          hasPurchasedCase: false,
-          picks: [] as { word: string; kind: string; value: string }[],
+          picks: [] as { word: string; kind: string; value: string; updatedAt: Date }[],
         };
       }
-      const [profileRows, tgRows, sightingRows, betaRows, bountyRows, marketRows, freeClaimRows, caseRows, pickRows] = await Promise.all([
+      const [profileRows, tgRows, sightingRows, betaRows, bountyRows, marketRows, freeClaimRows, pickRows] = await Promise.all([
         db.select().from(profiles).where(eq(profiles.address, canonical)).limit(1).catch(() => []),
         db.select().from(telegramLinks).where(eq(telegramLinks.account, canonical)).limit(1).catch(() => []),
         db
@@ -206,29 +220,10 @@ export async function loadPlayerCollector(
           .limit(50)
           .catch(() => []),
         db
-          .select({ itemId: wardrobe.itemId })
-          .from(wardrobe)
-          .innerJoin(
-            shopItems,
-            and(
-              eq(wardrobe.chainId, shopItems.chainId),
-              eq(wardrobe.shop, shopItems.shop),
-              eq(wardrobe.itemId, shopItems.itemId),
-            ),
-          )
-          .where(
-            and(
-              eq(wardrobe.chainId, NETWORK.id),
-              eq(shopItems.kind, "case"),
-              or(inArray(wardrobe.profile, allWallets), inArray(wardrobe.recipient, allWallets)),
-            ),
-          )
-          .limit(1)
-          .catch(() => []),
-        db
-          .select({ word: wordPicks.word, kind: wordPicks.kind, value: wordPicks.value })
+          .select({ word: wordPicks.word, kind: wordPicks.kind, value: wordPicks.value, updatedAt: wordPicks.updatedAt })
           .from(wordPicks)
           .where(inArray(wordPicks.profile, allWallets))
+          .orderBy(asc(wordPicks.updatedAt))
           .catch(() => []),
       ]);
       return {
@@ -239,7 +234,6 @@ export async function loadPlayerCollector(
         bountyCount: bountyRows.length,
         marketRows,
         freeClaimRows,
-        hasPurchasedCase: caseRows.length > 0,
         picks: pickRows,
       };
     }, {
@@ -250,7 +244,6 @@ export async function loadPlayerCollector(
       bountyCount: 0,
       marketRows: [],
       freeClaimRows: [],
-      hasPurchasedCase: false,
       picks: [],
     }),
   ]);
@@ -280,16 +273,22 @@ export async function loadPlayerCollector(
   const collabWords = collab?.words ?? NO_COLLAB;
   const tierOf = tierFn(collabWords);
 
+  // Gather this account's live words first so stale case rows on sold/dissolved words are ignored.
+  const ownedWords = world.allWords.filter((w) => walletSet.has(w.owner.toLowerCase()));
+  const ownedWordSet = new Set(ownedWords.map((w) => w.word.toUpperCase()));
+
+  // Picks are ordered by `updatedAt ASC`, so the newest pick for each `(word, kind)` wins even
+  // when both an older wallet-keyed row and a newer account-keyed row match after wallet linking.
   const sceneByWord = new Map<string, SceneId>();
   const casedWords = new Set<string>();
   for (const pick of dbFacts.picks) {
     const w = pick.word.toUpperCase();
     if (pick.kind === "scene" && isSceneId(pick.value)) sceneByWord.set(w, pick.value);
-    if (pick.kind === "case") casedWords.add(w);
+    if (pick.kind === "case" && ownedWordSet.has(w)) {
+      if (pick.value) casedWords.add(w);
+      else casedWords.delete(w);
+    }
   }
-
-  // Gather this account's live words, loose letters, and jackpot wins from worldNow()
-  const ownedWords = world.allWords.filter((w) => walletSet.has(w.owner.toLowerCase()));
   const raritiesSet = new Set<string>();
   let maxPrestige = 0;
   let hasMythic = false;
@@ -334,16 +333,13 @@ export async function loadPlayerCollector(
     });
   }
 
-  let hasAnyLetters = false;
   let hasHistoricalGrail = false;
   let hasClaimedWordEver = ownedWords.length > 0;
   let launchWeekOnchainAction = false;
-  const lwEndBlock = world.launchWeekEndBlock;
 
   for (const w of allWallets) {
     const lt = world.letters[w];
     if (lt) {
-      if (lt.lower > 0 || lt.upper > 0) hasAnyLetters = true;
       if (lt.upper > 0) hasUppercase = true;
     }
     for (const idx of world.letterIds[w] ?? []) {
@@ -351,12 +347,8 @@ export async function loadPlayerCollector(
     }
     const hist = world.letterEver[w];
     if (hist) {
-      if (hist.any) hasAnyLetters = true;
       if (hist.upper) hasUppercase = true;
       if (hist.grail) hasHistoricalGrail = true;
-      if (lwEndBlock !== null && hist.firstBlock !== undefined && hist.firstBlock <= lwEndBlock) {
-        launchWeekOnchainAction = true;
-      }
     }
     const everWords = world.claimedEver[w] ?? [];
     if (everWords.length > 0) {
@@ -367,8 +359,7 @@ export async function loadPlayerCollector(
         if (collabWords.has(word)) hasCollabWord = true;
       }
     }
-    const firstClaimBn = world.firstClaimBlock[w];
-    if (lwEndBlock !== null && firstClaimBn !== undefined && firstClaimBn <= lwEndBlock) {
+    if (world.launchWeekWallets[w]) {
       launchWeekOnchainAction = true;
     }
   }
@@ -409,19 +400,16 @@ export async function loadPlayerCollector(
     null,
   );
   const seenBeforeLaunch = earliestSeenMs !== null && earliestSeenMs < MAINNET_LAUNCH_MS;
-  const hasAnyOnchainAction =
-    hasClaimedWordEver || hasAnyLetters || dbFacts.marketRows.length > 0 || jackpotWins > 0;
   const nowMs = Date.now();
-  const inLaunchWeek = NETWORK.id === 8453 && nowMs >= MAINNET_LAUNCH_MS && nowMs <= LAUNCH_WEEK_END_MS;
 
-  // Record today's Clockwork wake day when every staked word is awake and at least one was woken today.
-  // When `verifyLiveWake` is requested (right after an onchain wake tx), read live `Staking.lastFed`
-  // via one multicall so the 60s `worldNow()` cache never hides a fresh wake.
+  // Record today's Clockwork wake day ONLY when every staked word is awake AND at least one was
+  // explicitly fed on THIS UTC calendar day (`Math.floor(lastFed / 86400) === todayUtc`, never a
+  // rolling 24h `daysUnfed === 0` check that could double-credit across midnight UTC).
   const todayUtc = Math.floor(nowMs / 86_400_000);
   let wokeToday =
     stakedCount > 0 &&
     awakeCount === stakedCount &&
-    ownedWords.some((w) => w.staked && (w.daysUnfed ?? 0) === 0);
+    ownedWords.some((w) => w.staked && (w.lastFed ?? 0) > 0 && Math.floor((w.lastFed ?? 0) / 86_400) === todayUtc);
 
   if (opts.verifyLiveWake && stakedCount > 0 && !wokeToday) {
     try {
@@ -459,15 +447,16 @@ export async function loadPlayerCollector(
   let wakeStreak = prefs.wakeStreak;
   let bestWakeStreak = prefs.bestWakeStreak;
   let lastWakeDay = prefs.lastWakeDay;
-  if (wokeToday) {
+  if (wokeToday && linkLookupOk) {
     if ((lastWakeDay ?? -1) < todayUtc) {
       const updated = await safeDb(() => recordWakeDay(canonical, todayUtc), {
         streak: wakeStreak,
         best: bestWakeStreak,
+        lastWakeDay: lastWakeDay ?? todayUtc,
       });
       wakeStreak = updated.streak;
       bestWakeStreak = updated.best;
-      lastWakeDay = todayUtc;
+      lastWakeDay = updated.lastWakeDay;
     }
   }
   // Honest current streak: if a UTC day was missed (last wake older than yesterday), current streak is 0.
@@ -476,7 +465,7 @@ export async function loadPlayerCollector(
   const facts: WordmarkFacts = {
     openingNight: openingNightViaCampaign,
     proofreader: dbFacts.betaRows.length > 0 || seenBeforeLaunch,
-    lexiOg: launchWeekOnchainAction || (inLaunchWeek && hasAnyOnchainAction),
+    lexiOg: launchWeekOnchainAction,
     wordsOwned: ownedWords.length,
     hasClaimedWord: hasClaimedWordEver,
     distinctLettersHeld: distinctLetters.size,
@@ -487,7 +476,7 @@ export async function loadPlayerCollector(
     hasUppercaseLetter: hasUppercase,
     maxPrestige,
     bestWakeStreak,
-    hasCasedWord: casedWords.size > 0 || dbFacts.hasPurchasedCase,
+    hasCasedWord: casedWords.size > 0,
     jackpotWins,
     bountyWins: dbFacts.bountyCount,
     marketTrades: dbFacts.marketRows.length,
@@ -498,13 +487,14 @@ export async function loadPlayerCollector(
 
   // Ratchet any newly unlocked Wordmarks or higher tiers into Postgres before returning so
   // Leaderboard batch lookups and immediate pin calls always see the persisted tier.
+  // Skip persisting when wallet-link resolution failed so secondary wallets never split progress.
   const toPersist: { id: WordmarkId; tier: 1 | 2 | 3 }[] = [];
   for (const wm of wordmarks) {
     if (!wm.unlocked || wm.tier === 0) continue;
     const prev = persisted[wm.id]?.tier ?? 0;
     if (wm.tier > prev) toPersist.push({ id: wm.id, tier: wm.tier as 1 | 2 | 3 });
   }
-  if (toPersist.length > 0) {
+  if (toPersist.length > 0 && linkLookupOk) {
     await safeDb(() => upsertWordmarkUnlocks(NETWORK.id, canonical, toPersist), undefined);
   }
 

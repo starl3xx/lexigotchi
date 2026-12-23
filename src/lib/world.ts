@@ -128,6 +128,8 @@ export interface WorldWord {
   prestigeLevel?: number;
   /** Whole days since last wake. */
   daysUnfed?: number;
+  /** Raw `Staking.lastFed` unix timestamp (0 = freshly claimed / never fed). */
+  lastFed?: number;
   /** Its card number: #1 is the first word anyone made (lib/cardFacts `madeOrder`). */
   number?: number;
 }
@@ -139,8 +141,8 @@ export interface WalletLetterHistory {
   upper: boolean;
   /** Ever received or held any of the 5 grail letters (q, x, z, j, k). */
   grail: boolean;
-  /** Earliest block number this wallet received or sent a letter onchain. */
-  firstBlock?: number;
+  /** True when at least one letter transfer occurred strictly within Base mainnet launch week. */
+  inLaunchWeek?: boolean;
 }
 
 export interface WorldSnapshot {
@@ -153,10 +155,8 @@ export interface WorldSnapshot {
   letterEver?: Record<string, WalletLetterHistory>;
   /** Every distinct word each wallet has ever claimed onchain (even if later sold/dissolved). */
   claimedEver?: Record<string, string[]>;
-  /** Earliest Words.Claimed block number per wallet (for permanent launch-week Lexi OG). */
-  firstClaimBlock?: Record<string, number>;
-  /** Highest block number within Base mainnet launch week (or MAX_SAFE_INTEGER during launch week). */
-  launchWeekEndBlock?: number | null;
+  /** Wallets with a confirmed onchain letter transfer or word claim strictly within Base mainnet launch week. */
+  launchWeekWallets?: Record<string, true>;
   /** Jackpot wins per wallet: how many, and the whole $WORD they paid. */
   wins: Record<string, { count: number; amount: number }>;
   /** The keeper's total yield weight right now (Σ `yieldWeight` over every word). */
@@ -250,9 +250,10 @@ export function letterDistinctIds(transfers: readonly LetterTransfer[], skip: Re
 export function letterHistory(
   transfers: readonly LetterTransfer[],
   skip: ReadonlySet<string>,
+  launchWindow?: { startBlock: number; endBlock: number } | null,
 ): Record<string, WalletLetterHistory> {
   const out: Record<string, WalletLetterHistory> = {};
-  const touch = (addr: string, blockNum: number | undefined): WalletLetterHistory | null => {
+  const touch = (addr: string, inWindow: boolean): WalletLetterHistory | null => {
     const a = addr.toLowerCase();
     if (skip.has(a)) return null;
     let cur = out[a];
@@ -260,15 +261,16 @@ export function letterHistory(
       cur = { any: true, upper: false, grail: false };
       out[a] = cur;
     }
-    if (blockNum !== undefined && (cur.firstBlock === undefined || blockNum < cur.firstBlock)) {
-      cur.firstBlock = blockNum;
-    }
+    if (inWindow) cur.inLaunchWeek = true;
     return cur;
   };
   for (const t of transfers) {
     const bn = t.blockNumber != null ? Number(t.blockNumber) : undefined;
-    const to = touch(t.to, bn);
-    const from = touch(t.from, bn);
+    const inWindow = Boolean(
+      launchWindow && bn !== undefined && bn >= launchWindow.startBlock && bn <= launchWindow.endBlock,
+    );
+    const to = touch(t.to, inWindow);
+    const from = touch(t.from, inWindow);
     t.ids.forEach((id, i) => {
       if ((t.values[i] ?? 0n) <= 0n) return;
       const raw = Number(id);
@@ -366,24 +368,45 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     monthly = undefined;
   }
 
-  // Once Base mainnet launch week has passed, cache the exact block boundary so Lexi OG remains
-  // permanently verifiable from historical onchain logs long after launch week ends.
-  let launchWeekEndBlock: number | null = null;
-  if (NETWORK.id === 8453 && nowMs > LAUNCH_WEEK_END_MS) {
+  // Resolve exact [launchWeekStartBlock, launchWeekEndBlock] on Base mainnet so Lexi OG strictly
+  // checks actions inside [MAINNET_LAUNCH_MS, LAUNCH_WEEK_END_MS] (never pre-launch activity, and
+  // still verifiable permanently years after launch week ends).
+  let launchWindow: { startBlock: number; endBlock: number } | null = null;
+  if (NETWORK.id === 8453 && nowMs >= MAINNET_LAUNCH_MS) {
     try {
-      const endSec = Math.floor(LAUNCH_WEEK_END_MS / 1000) + 1;
-      const firstAfter = await findMonthStartBlock(endSec, fromBlock, `launch-week-end:${NETWORK.id}:${fromBlock}`);
-      if (firstAfter !== null && firstAfter > 0n) launchWeekEndBlock = Number(firstAfter - 1n);
+      const startSec = Math.floor(MAINNET_LAUNCH_MS / 1000);
+      const startBlock = await findMonthStartBlock(startSec, fromBlock, `launch-week-start:${NETWORK.id}:${fromBlock}`);
+      if (startBlock !== null) {
+        let endBlock = Number.MAX_SAFE_INTEGER;
+        if (nowMs > LAUNCH_WEEK_END_MS) {
+          const endSec = Math.floor(LAUNCH_WEEK_END_MS / 1000) + 1;
+          const firstAfter = await findMonthStartBlock(endSec, fromBlock, `launch-week-end:${NETWORK.id}:${fromBlock}`);
+          if (firstAfter !== null && firstAfter > 0n) endBlock = Number(firstAfter - 1n);
+          else endBlock = -1;
+        }
+        if (endBlock >= Number(startBlock)) {
+          launchWindow = { startBlock: Number(startBlock), endBlock };
+        }
+      }
     } catch {
-      launchWeekEndBlock = null;
+      launchWindow = null;
     }
-  } else if (NETWORK.id === 8453 && nowMs >= MAINNET_LAUNCH_MS) {
-    launchWeekEndBlock = Number.MAX_SAFE_INTEGER;
   }
 
-  const firstClaimBlock: Record<string, number> = {};
-  for (const [owner, bn] of Object.entries(wordsScan.firstClaimBlock)) {
-    firstClaimBlock[owner] = Number(bn);
+  const letterEver = letterHistory(transfers, skip, launchWindow);
+  const launchWeekWallets: Record<string, true> = {};
+  for (const [addr, hist] of Object.entries(letterEver)) {
+    if (hist.inLaunchWeek) launchWeekWallets[addr] = true;
+  }
+  if (launchWindow) {
+    for (const [owner, blocks] of Object.entries(wordsScan.claimBlocks)) {
+      if (blocks.some((bn) => {
+        const n = Number(bn);
+        return n >= launchWindow!.startBlock && n <= launchWindow!.endBlock;
+      })) {
+        launchWeekWallets[owner] = true;
+      }
+    }
   }
 
   return {
@@ -395,14 +418,14 @@ export async function scanWorld(): Promise<WorldSnapshot> {
       upper: w.upper,
       prestigeLevel: w.prestigeLevel,
       daysUnfed: w.daysUnfed,
+      lastFed: w.lastFed,
       number: w.number,
     })),
     letters: letterTotals(transfers, skip),
     letterIds: letterDistinctIds(transfers, skip),
-    letterEver: letterHistory(transfers, skip),
+    letterEver,
     claimedEver: wordsScan.claimedEver,
-    firstClaimBlock,
-    launchWeekEndBlock,
+    launchWeekWallets,
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),

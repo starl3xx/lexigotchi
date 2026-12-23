@@ -21,13 +21,13 @@ export async function GET(
     return NextResponse.json({ ok: false, error: "invalid_address" }, { status: 400 });
   }
   const params = new URL(req.url).searchParams;
-  const fresh = params.has("t");
   const verifyLiveWake = params.get("wake") === "1";
   try {
     const data = await loadPlayerCollector(address, { verifyLiveWake });
     return NextResponse.json(data, {
       headers: {
-        "cache-control": fresh ? "private, no-store" : "public, s-maxage=30, stale-while-revalidate=120",
+        // Never serve stale edge-cached copies so social link opt-outs and fresh pins take effect immediately.
+        "cache-control": "private, no-store",
       },
     });
   } catch {

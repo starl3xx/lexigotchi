@@ -204,40 +204,51 @@ export async function getPinnedWordmarksBatch(
 }
 
 /**
- * Record a UTC day when the player kept their staked words awake (e.g., via wake or check-in).
- * Consecutive UTC days increment `wakeStreak` and ratchet `bestWakeStreak`.
+ * Atomically record a UTC day when the player kept their staked words awake.
+ * Uses SQL-side guards on `last_wake_day` so a stale/out-of-order request from yesterday can
+ * never overwrite a newer day or reset `wake_streak`, and concurrent writes for the same day
+ * never double-increment.
  */
-export async function recordWakeDay(account: string, utcDay: number): Promise<{ streak: number; best: number }> {
+export async function recordWakeDay(
+  account: string,
+  utcDay: number,
+): Promise<{ streak: number; best: number; lastWakeDay: number | null }> {
   const db = getDb();
-  if (!db) return { streak: 0, best: 0 };
+  if (!db) return { streak: 0, best: 0, lastWakeDay: null };
   const acct = account.toLowerCase();
+  const now = new Date();
+  const nextStreakExpr = sql`CASE
+    WHEN ${playerCardPrefs.lastWakeDay} IS NULL OR ${playerCardPrefs.lastWakeDay} < ${utcDay - 1} THEN 1
+    WHEN ${playerCardPrefs.lastWakeDay} = ${utcDay - 1} THEN ${playerCardPrefs.wakeStreak} + 1
+    ELSE ${playerCardPrefs.wakeStreak}
+  END`;
   try {
-    const cur = await getPlayerCardPrefs(acct);
-    if (cur.lastWakeDay === utcDay) return { streak: cur.wakeStreak, best: cur.bestWakeStreak };
-    const nextStreak = cur.lastWakeDay === utcDay - 1 ? cur.wakeStreak + 1 : 1;
-    const nextBest = Math.max(cur.bestWakeStreak, nextStreak);
-    const now = new Date();
-    await db
+    const [saved] = await db
       .insert(playerCardPrefs)
       .values({
         account: acct,
-        wakeStreak: nextStreak,
-        bestWakeStreak: nextBest,
+        wakeStreak: 1,
+        bestWakeStreak: 1,
         lastWakeDay: utcDay,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: playerCardPrefs.account,
         set: {
-          wakeStreak: nextStreak,
-          bestWakeStreak: sql`GREATEST(${playerCardPrefs.bestWakeStreak}, ${nextBest})`,
-          lastWakeDay: utcDay,
+          wakeStreak: nextStreakExpr,
+          bestWakeStreak: sql`GREATEST(${playerCardPrefs.bestWakeStreak}, ${nextStreakExpr})`,
+          lastWakeDay: sql`GREATEST(COALESCE(${playerCardPrefs.lastWakeDay}, -1), ${utcDay})`,
           updatedAt: now,
         },
-      });
-    return { streak: nextStreak, best: nextBest };
+      })
+      .returning();
+    return {
+      streak: saved?.wakeStreak ?? 1,
+      best: saved?.bestWakeStreak ?? 1,
+      lastWakeDay: saved?.lastWakeDay ?? utcDay,
+    };
   } catch (err) {
-    if (isMissingTable(err)) return { streak: 0, best: 0 };
+    if (isMissingTable(err)) return { streak: 0, best: 0, lastWakeDay: null };
     throw err;
   }
 }

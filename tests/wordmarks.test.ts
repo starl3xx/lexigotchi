@@ -145,19 +145,24 @@ describe("Wordmarks catalog & evaluator", () => {
     expect(top2.map((c) => c.word)).toEqual(["BUXOM", "JAZZY"]);
   });
 
-  it("tracks historical uppercase, grail, and earliest block from letter transfers even after letters are spent", () => {
+  it("tracks historical uppercase, grail, and exact launch-week bounds from letter transfers", () => {
     const ZERO = "0x0000000000000000000000000000000000000000";
     const ALICE = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const PRELAUNCH = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     const hist = letterHistory(
       [
-        // Mint lowercase 'q' (16) and UPPERCASE 'A' (26) to Alice at block 100
-        { from: ZERO, to: ALICE, ids: [16n, 26n], values: [1n, 1n], blockNumber: 100n },
-        // Burn both later at block 200
-        { from: ALICE, to: ZERO, ids: [16n, 26n], values: [1n, 1n], blockNumber: 200n },
+        // Pre-launch transfer at block 50 (must NOT qualify for launch week)
+        { from: ZERO, to: PRELAUNCH, ids: [0n], values: [1n], blockNumber: 50n },
+        // Launch-week mint of lowercase 'q' (16) and UPPERCASE 'A' (26) to Alice at block 120
+        { from: ZERO, to: ALICE, ids: [16n, 26n], values: [1n, 1n], blockNumber: 120n },
+        // Burn both later after launch week at block 300
+        { from: ALICE, to: ZERO, ids: [16n, 26n], values: [1n, 1n], blockNumber: 300n },
       ],
       new Set([ZERO]),
+      { startBlock: 100, endBlock: 200 },
     );
-    expect(hist[ALICE]).toEqual({ any: true, upper: true, grail: true, firstBlock: 100 });
+    expect(hist[ALICE]).toEqual({ any: true, upper: true, grail: true, inLaunchWeek: true });
+    expect(hist[PRELAUNCH]).toEqual({ any: true, upper: false, grail: false });
     expect(hist[ZERO]).toBeUndefined();
   });
 });

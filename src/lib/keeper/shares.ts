@@ -44,6 +44,8 @@ export interface KeeperWord {
    * Derived from the same read, so the two can never disagree.
    */
   secondsUnfed: number;
+  /** Raw `Staking.lastFed` unix timestamp (0 = freshly claimed / never fed). */
+  lastFed?: number;
   prestigeLevel: number;
   /** All five escrowed letters uppercase. */
   upperAll: boolean;

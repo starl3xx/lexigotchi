@@ -142,8 +142,10 @@ export function WordmarkUnlockToast() {
     if (ok) {
       collector.refetch();
       g.toast(`${label} pinned to your profile`, "good");
+      dismiss();
+    } else {
+      g.toast("Couldn’t pin right now. Try again or pin from your profile.", "bad");
     }
-    dismiss();
   };
 
   return (

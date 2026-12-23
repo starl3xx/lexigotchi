@@ -40,8 +40,8 @@ export interface AllWordsScan {
   words: KeeperWord[];
   /** Every distinct UPPERCASE word ever claimed by each lowercase wallet (even if later sold/dissolved). */
   claimedEver: Record<string, string[]>;
-  /** Earliest block number each lowercase wallet claimed a word at (for launch-week Lexi OG). */
-  firstClaimBlock: Record<string, bigint>;
+  /** All `Words.Claimed` block numbers per lowercase wallet (for exact launch-week Lexi OG checks). */
+  claimBlocks: Record<string, bigint[]>;
 }
 
 export async function scanAllWordsWithHistory(): Promise<AllWordsScan> {
@@ -54,7 +54,7 @@ export async function scanAllWordsWithHistory(): Promise<AllWordsScan> {
 
   const wordById = new Map<string, string>();
   const claimedSetByOwner = new Map<string, Set<string>>();
-  const firstClaimBlock: Record<string, bigint> = {};
+  const claimBlocks: Record<string, bigint[]> = {};
   for (const l of claimed) {
     const word = String(l.args.word).toUpperCase();
     wordById.set(String(l.args.tokenId), word);
@@ -67,8 +67,7 @@ export async function scanAllWordsWithHistory(): Promise<AllWordsScan> {
       }
       s.add(word);
       if (l.blockNumber != null) {
-        const prev = firstClaimBlock[owner];
-        if (prev === undefined || l.blockNumber < prev) firstClaimBlock[owner] = l.blockNumber;
+        (claimBlocks[owner] ??= []).push(l.blockNumber);
       }
     }
   }
@@ -76,7 +75,7 @@ export async function scanAllWordsWithHistory(): Promise<AllWordsScan> {
   for (const [owner, set] of claimedSetByOwner) claimedEver[owner] = [...set];
 
   const ids = [...wordById.keys()].map(BigInt);
-  if (ids.length === 0) return { words: [], claimedEver, firstClaimBlock };
+  if (ids.length === 0) return { words: [], claimedEver, claimBlocks };
 
   const ownership = await client.multicall({
     allowFailure: true, // ownerOf REVERTS for dissolved words — they simply drop out
@@ -95,7 +94,7 @@ export async function scanAllWordsWithHistory(): Promise<AllWordsScan> {
     if (stakerAddr !== ZERO) live.push({ id, owner: stakerAddr.toLowerCase() as `0x${string}`, staked: true });
     else if (ownerAddr !== ZERO) live.push({ id, owner: ownerAddr.toLowerCase() as `0x${string}`, staked: false });
   });
-  if (live.length === 0) return { words: [], claimedEver, firstClaimBlock };
+  if (live.length === 0) return { words: [], claimedEver, claimBlocks };
 
   const detail = await client.multicall({
     allowFailure: false,
@@ -131,6 +130,7 @@ export async function scanAllWordsWithHistory(): Promise<AllWordsScan> {
       owner,
       staked,
       secondsUnfed,
+      lastFed,
       daysUnfed: Math.floor(secondsUnfed / 86_400),
       prestigeLevel: Number(detail[base]),
       upperAll: upper.every(Boolean),
@@ -139,7 +139,7 @@ export async function scanAllWordsWithHistory(): Promise<AllWordsScan> {
     };
   });
 
-  return { words: mapped, claimedEver, firstClaimBlock };
+  return { words: mapped, claimedEver, claimBlocks };
 }
 
 export async function scanAllWords(): Promise<KeeperWord[]> {

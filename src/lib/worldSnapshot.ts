@@ -99,10 +99,8 @@ export interface WorldNow {
   letterEver: Record<string, WalletLetterHistory>;
   /** Every distinct word each lowercase wallet has ever claimed onchain. */
   claimedEver: Record<string, string[]>;
-  /** Earliest Words.Claimed block number per lowercase wallet. */
-  firstClaimBlock: Record<string, number>;
-  /** Highest block number within Base mainnet launch week (or MAX_SAFE_INTEGER during launch week). */
-  launchWeekEndBlock: number | null;
+  /** Lowercase wallets with confirmed onchain letter/claim activity strictly inside Base mainnet launch week. */
+  launchWeekWallets: Record<string, true>;
   /** Jackpot wins per wallet from `scanWorld()`. */
   wins: Record<string, { count: number; amount: number }>;
   /** Maps any wallet address to its canonical account address (lowercase). */
@@ -216,8 +214,7 @@ async function build(): Promise<WorldNow> {
     letterIds: snap.letterIds ?? {},
     letterEver: snap.letterEver ?? {},
     claimedEver: snap.claimedEver ?? {},
-    firstClaimBlock: snap.firstClaimBlock ?? {},
-    launchWeekEndBlock: snap.launchWeekEndBlock ?? null,
+    launchWeekWallets: snap.launchWeekWallets ?? {},
     wins: snap.wins,
     accountOf: links.accountOf,
     lookedUpFaces,
