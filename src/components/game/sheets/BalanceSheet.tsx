@@ -2,10 +2,8 @@
 /**
  * Your $WORD — balance + buy + wallet connect. Models the Let's Have A Word! integration:
  * "Buy $WORD" opens the Farcaster native swap MODAL (sdk.actions.swapToken, USDC→WORD
- * pre-populated) and falls back to the
- * clanker.world token page on the web — Clanker's own swap UI for this exact token (it routes
- * the v4 hooked pool with no unlisted-token import warning; DexScreener was a chart, not a
- * swap). When the sheet was opened from a price-blocked action (`need`), a shortfall banner
+ * pre-populated), and on the web the game's own swap (`SwapCard`), here in the sheet, so a player who
+ * came up short keeps their place. When the sheet was opened from a price-blocked action (`need`), a shortfall banner
  * shows exactly how much more $WORD that action takes. Farcaster players are auto-connected
  * via the mini-app wallet; web players connect through the shared RainbowKit modal. The address
  * comes from wagmi in BOTH contexts — an earlier version read `window.ethereum` directly, so a web
@@ -13,6 +11,7 @@
  * the game was already playing on their wallet. The SDK is imported dynamically so the
  * statically-prerendered /play route never touches it during SSR.
  */
+import { useEffect, useRef, useState } from "react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button, Card, Sheet, TweenNumber } from "../primitives";
@@ -23,6 +22,7 @@ import { UsdLine } from "../UsdNote";
 import { USD_NOTE } from "@/lib/usdFigure";
 import { useViewer } from "../useViewer";
 import { useBuyWord } from "../useBuyWord";
+import { SwapCard } from "../SwapCard";
 import { OrDivider, SignInWithCoinbaseWallet } from "../SignInWithCoinbaseWallet";
 import { useDailyEligibility } from "../DailyUnlock";
 import { resolveIdentity, useProfile } from "../useProfile";
@@ -31,7 +31,6 @@ import { NETWORK } from "@/lib/onchain/network";
 import { EarningsLine } from "../EarningsLine";
 import { TestFaucets } from "../TestFaucets";
 
-// "Buy $WORD" (pinned to Base mainnet, Farcaster's swap or Matcha) lives in useBuyWord.
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export function BalanceSheet() {
@@ -45,6 +44,21 @@ export function BalanceSheet() {
   const me = resolveIdentity(viewer, profile.profile);
   const daily = useDailyEligibility();
   const { buy, env } = useBuyWord();
+  // The web's swap, pinned to Base mainnet like Farcaster's, opens where the Buy button was.
+  const [swapOpen, setSwapOpen] = useState(false);
+  const swapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!swapOpen) return;
+    // The button that held the focus is gone: hand it to the swap, and bring the swap into view.
+    swapRef.current?.focus({ preventScroll: true });
+    swapRef.current?.scrollIntoView({ block: "nearest" });
+  }, [swapOpen]);
+  const onBuy = () => (env === "web" ? setSwapOpen(true) : void buy());
+  const swap = (
+    <div ref={swapRef} tabIndex={-1} role="group" aria-label="Swap $WORD" className="mt-3 outline-none">
+      <SwapCard />
+    </div>
+  );
   // The chain game on Base Sepolia. Its balance is TEST $WORD: a tester holding the real token on
   // Base read "$WORD on Base" under a 0 and asked where theirs went (2026-11-24).
   const testnet = state.chainBacked && NETWORK.isTestnet;
@@ -123,18 +137,24 @@ export function BalanceSheet() {
           <div className="mt-3">
             <TestFaucets />
           </div>
-          <Button full variant="ghost" className="mt-3" disabled={env === "loading"} onClick={buy}>
-            Buy real $WORD
-          </Button>
+          {swapOpen ? (
+            swap
+          ) : (
+            <Button full variant="ghost" className="mt-3" disabled={env === "loading"} onClick={onBuy}>
+              Buy real $WORD
+            </Button>
+          )}
           <p className="mt-1.5 text-center text-xs text-ink/70">The real token on Base, for when the game launches there.</p>
         </>
+      ) : swapOpen ? (
+        swap
       ) : (
         <>
-          <Button full size="lg" variant="primary" className="mt-3" disabled={env === "loading"} onClick={buy}>
+          <Button full size="lg" variant="primary" className="mt-3" disabled={env === "loading"} onClick={onBuy}>
             Buy $WORD
           </Button>
-          <p className="mt-1.5 text-center text-xs text-ink/70">
-            Opens your wallet’s swap in Farcaster, or the $WORD swap page on the web.
+          <p className="mt-1.5 min-h-4 text-center text-xs text-ink/70">
+            {env === "farcaster" ? "Opens your Farcaster wallet’s swap." : env === "web" ? "Swap ETH or USDC for $WORD, right here." : ""}
           </p>
         </>
       )}

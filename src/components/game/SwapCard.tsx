@@ -13,7 +13,7 @@
  * - Inset Receive well with live output USD (`quote.amountOutUsd`), quiet Lexigotchi pack / LHAW
  *   entry purchasing context, minimum received, and price impact + fees.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -88,19 +88,28 @@ export function SwapCard() {
   const [slipOpen, setSlipOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const slipWrapRef = useRef<HTMLDivElement | null>(null);
+  // Two of these can be on screen: the $WORD page's, and the one in Your $WORD over it.
+  const payId = useId();
 
   useEffect(() => {
     if (!slipOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
+    // A press or the focus landing anywhere else closes it. The focus matters when a sheet or Quick
+    // Jump opens from the keyboard: a menu left open behind it would take its Escape.
+    const onElsewhere = (e: Event) => {
       if (slipWrapRef.current && !slipWrapRef.current.contains(e.target as Node)) setSlipOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSlipOpen(false);
+      if (e.key !== "Escape") return;
+      // Handled here, so a sheet around this card doesn't take the same key as "close me".
+      e.preventDefault();
+      setSlipOpen(false);
     };
-    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointerdown", onElsewhere);
+    window.addEventListener("focusin", onElsewhere);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerdown", onElsewhere);
+      window.removeEventListener("focusin", onElsewhere);
       window.removeEventListener("keydown", onKey);
     };
   }, [slipOpen]);
@@ -364,7 +373,7 @@ export function SwapCard() {
           {/* You pay well */}
           <div className="rounded-xl border-2 border-ink bg-paper px-3.5 py-3">
             <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink/70">
-              <label htmlFor="swap-pay-input">You pay</label>
+              <label htmlFor={payId}>You pay</label>
               {balance != null && (
                 <button type="button" onClick={setMax} className="underline underline-offset-2">
                   Balance {fmtAmount(from, balance)} · Max
@@ -373,7 +382,7 @@ export function SwapCard() {
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2.5">
               <input
-                id="swap-pay-input"
+                id={payId}
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.0"
