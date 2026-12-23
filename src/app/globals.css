@@ -146,6 +146,18 @@
   }
 }
 
+/* Parlor Lamp View Transition (lib/theme.ts): GPU-composited radial pool anchored to the lamp.
+   Lights ON expands Daylight over Night Table; lights OFF draws Daylight back into the lamp. */
+:root[data-theme-transition]::view-transition-old(root),
+:root[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-theme-transition="to-light"]::view-transition-old(root) { z-index: 1; }
+:root[data-theme-transition="to-light"]::view-transition-new(root) { z-index: 2; }
+:root[data-theme-transition="to-night"]::view-transition-old(root) { z-index: 2; }
+:root[data-theme-transition="to-night"]::view-transition-new(root) { z-index: 1; }
+
 /* ---- figures and facts (decisions.md #66, part 3; starl3xx, 2026-11-27: "3C and 3G are g2g") ----
    The card's serif in the interface, in two weights and no more:
    - .fig: a FIGURE that stands as a value: a pot, a balance, a price, a count, a rank, a card's
