@@ -200,11 +200,21 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   frames (high-passed at 60 Hz) over a beat-locked, zero-vocal instrumental groove (no vocal/choir
   stabs in music, and avoid overusing `mail/rare.mp3` or `ascend/holo.mp3` choir swells in promo
   cuts — reach for `ascend/gilded.mp3`, `roll/win.mp3`, `word/claim.mp3`, and `word/wake.mp3`
-  instead), extend/resolve on 4-beat bar boundaries with no sidechain ducks, and master to
-  `-14 LUFS` / `-1 dBTP` (H.264 High `yuv420p` BT.709, AAC 192 kbps 48 kHz stereo, `+faststart`);
+  instead), start standalone cutdowns on a recognizable beat-locked groove entry (e.g. Option B
+  `music2-b.mp3` bass pickup `4.04s` / beat-8 drop `4.55s`, never mid-chord past the drop),
+  extend/resolve on 4-beat bar boundaries with no sidechain ducks, and master to `-14 LUFS` /
+  `-1 dBTP` (H.264 High `yuv420p` BT.709, AAC 192 kbps 48 kHz stereo, `+faststart`). Whenever a
+  visual or audio fix lands, apply and visually verify it across all cutdowns and upcoming
+  Typefully drafts, not just the hero cut;
   (4) **X / Typefully copy voice** — `👀` is Lexigotchi’s signature emoji (light emojis and `✦`
   bullets are welcome), no trailing periods at the end of lines/paragraphs, zero em dashes, curly
-  apostrophes (`’`), and on launch/pillar threads keep the hero video on Tweet 1 only.
+  apostrophes (`’`), and on launch/pillar threads keep the hero video on Tweet 1 only;
+  (5) **Typefully API upload & draft-status safety** — when PUTting media bytes to Typefully’s
+  presigned `upload_url`, send zero `Content-Type` header (`curl -fsS -X PUT -T <file> <url>` or
+  raw bytes — Python `urllib.request` injects `application/x-www-form-urlencoded` and gets `403`,
+  same as JS `Blob`). When `PATCH`ing an existing draft, only include `publish_at` when
+  `cur.status === "scheduled"`; passing `scheduled_date` on a `"planned"` draft silently promotes
+  it to `"scheduled"`.
 
 - `src/lib/site.ts` → mini-app manifest + `fc:miniapp` embed (served at `/.well-known/farcaster.json`,
   `/embed-image`, `/icon-image`). Identity/keys via env (`NEXT_PUBLIC_NEYNAR_CLIENT_ID`, `NEYNAR_API_KEY`).
