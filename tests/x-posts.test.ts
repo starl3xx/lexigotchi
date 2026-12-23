@@ -42,7 +42,7 @@ vi.mock("@/lib/telegramAlerts", async (orig) => ({
 }));
 vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoon: async () => ({ has: () => false, get: () => undefined }) }));
 
-const tf = vi.hoisted(() => ({ failed: [] as { id: number; kind: string; mark: string; text: string; mediaIds: string[] }[], published: [] as { text: string; media: readonly string[]; reply?: string | null }[], uploads: [] as string[], names: [] as string[], waits: [] as (number | undefined)[], fail: null as Error | null, failOnce: null as Error | null }));
+const tf = vi.hoisted(() => ({ failed: [] as { id: number; kind: string; mark: string; text: string; mediaIds: string[]; again: boolean }[], published: [] as { text: string; media: readonly string[]; reply?: string | null }[], uploads: [] as string[], names: [] as string[], waits: [] as (number | undefined)[], fail: null as Error | null, failOnce: null as Error | null }));
 vi.mock("@/lib/typefully", async (orig) => {
   const real = await orig<typeof import("@/lib/typefully")>();
   return {
@@ -53,8 +53,8 @@ vi.mock("@/lib/typefully", async (orig) => {
       tf.waits.push(waitMs);
       return `media-${name}`;
     },
-    publishPost: async (text: string, media: readonly string[] = [], _f?: unknown, _waitMs?: number, link?: { text: string; kind: string; mark: string } | null) => {
-      const reply = link?.text;
+    publishPost: async (text: string, media: readonly string[] = [], _f?: unknown, _waitMs?: number, link?: { text: string | null; kind: string; mark: string } | null) => {
+      const reply = link?.text ?? undefined;
       if (tf.fail) throw tf.fail;
       if (tf.failOnce) {
         const once = tf.failOnce;
@@ -288,8 +288,22 @@ describe("the Typefully client", () => {
       { json: { results: [row, { ...row, id: 6, draft_title: "Launch post" }, { ...row, id: 7, scheduled_date: "2026-12-23T00:12:00Z" }, { ...row, id: 8, x_published_url: "https://x.com/lexigotchi/status/1" }] } },
       { json: { id: 5, status: "error", platforms: { x: { enabled: true, posts: [{ text: "Today’s word: CRANE.", media_ids: ["m1"] }, { text: "See CRANE" }] } } } },
     ]);
-    expect(await listFailedAutoPosts(f, now)).toEqual([{ id: 5, kind: "reveal", mark: "20811", text: "Today’s word: CRANE.", mediaIds: ["m1"] }]);
+    expect(await listFailedAutoPosts(f, now)).toEqual([{ id: 5, kind: "reveal", mark: "20811", text: "Today’s word: CRANE.", mediaIds: ["m1"], again: false }]);
     expect(calls).toHaveLength(2);
+  });
+
+  it("titles the second try, and finds that one too if it fails after we stopped asking (Bugbot on #661)", async () => {
+    const { publishPost, listFailedAutoPosts } = await real();
+    const sent = fake([{ status: 201, json: { id: 9, status: "published", publish_state: "finished" } }]);
+    await publishPost("Today’s word: CRANE.", ["m1"], sent.f, 10_000, { text: null, kind: "reveal", mark: "20811" });
+    const body = JSON.parse(String(sent.calls[0].body));
+    expect(body.publish_at).toBe("now");
+    expect(body.platforms.x.posts).toHaveLength(1);
+    const { f } = fake([
+      { json: { results: [{ id: 9, status: "error", draft_title: body.draft_title, scheduled_date: null, created_at: "2026-12-24T00:18:00Z" }] } },
+      { json: { id: 9, status: "error", platforms: body.platforms } },
+    ]);
+    expect(await listFailedAutoPosts(f, Date.parse("2026-12-24T00:25:00Z"))).toMatchObject([{ id: 9, kind: "reveal", mark: "20811", again: true }]);
   });
 
   it("tells a refusal, and a post X refused, from a post that may be out", async () => {
@@ -374,7 +388,7 @@ describe("the route", () => {
   });
 
   describe("a scheduled post that X turned down", () => {
-    const failed = { id: 5, kind: "reveal", mark: "20792", text: "Today’s word: CRANE.", mediaIds: ["m1"] };
+    const failed = { id: 5, kind: "reveal", mark: "20792", text: "Today’s word: CRANE.", mediaIds: ["m1"], again: false };
     beforeEach(() => {
       tf.failed = [failed];
       marks.has = true; // today's posts are made
@@ -390,12 +404,27 @@ describe("the route", () => {
       expect(tf.published).toEqual([]);
     });
 
-    it("gives the day back to be posted with its picture when the reveal is refused again", async () => {
+    it("tries again at the next run after a plain no, which made nothing (Bugbot on #661)", async () => {
       const { TypefullyRefused } = await vi.importActual<typeof import("@/lib/typefully")>("@/lib/typefully");
-      tf.failOnce = new TypefullyRefused(403, "FORBIDDEN", "no");
+      tf.failOnce = new TypefullyRefused(429, "RATE_LIMITED", "slow down");
       await run();
-      expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792:picture");
-      expect(marks.log).toContain("release x:lexigotchi reveal 20792");
+      expect(marks.log).toContain("release x:lexigotchi resend 5");
+      expect(marks.log).not.toContain("release x:lexigotchi reveal 20792");
+      await run();
+      expect(tf.published).toHaveLength(1);
+    });
+
+    it("gives today back to be posted with its picture when the second try failed too, and never a past day", async () => {
+      const today = Math.floor(Date.now() / 86_400_000);
+      tf.failed = [{ ...failed, id: 6, mark: String(today), again: true }];
+      await run();
+      expect(tf.published).toEqual([]);
+      expect(marks.log).toContain(`claim x:lexigotchi reveal-video ${today}:picture`);
+      expect(marks.log).toContain(`release x:lexigotchi reveal ${today}`);
+      marks.log.length = 0;
+      tf.failed = [{ ...failed, id: 7, mark: String(today - 1), again: true }];
+      await run();
+      expect(marks.log).not.toContain(`release x:lexigotchi reveal ${today - 1}`);
     });
 
     it("keeps the mark when the second try may be out", async () => {

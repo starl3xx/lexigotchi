@@ -40,6 +40,8 @@ const READY_EVERY_MS = 1_500;
 export const LINK_LEAD_MS = 90_000;
 /** A scheduled post's title in Typefully starts with this. Never shown on X. */
 const AUTO_TITLE = "auto";
+/** ...and ends with this when it is the second try, without its link. */
+const AGAIN = "again";
 /** A failed post older than this is old news, and is left alone. */
 const FAILED_FRESH_MS = 60 * 60_000;
 
@@ -115,6 +117,7 @@ export interface DraftListItem {
   preview?: string | null;
   draft_title?: string | null;
   scheduled_date?: string | null;
+  created_at?: string | null;
   published_at?: string | null;
   x_post_published_at?: string | null;
   x_post_enabled?: boolean;
@@ -186,29 +189,35 @@ export interface FailedAutoPost {
   mark: string;
   text: string;
   mediaIds: string[];
+  /** It was already the second try, without its link. */
+  again: boolean;
 }
 
 /**
- * The scheduled posts of the last hour that failed and aren't on X, without their links. Only posts
+ * The automatic posts of the last hour that failed after we stopped asking and aren't on X, without
+ * their links: a scheduled one, or the second try of one (`again`). Only posts
  * this client scheduled (by their title), never one a person made in Typefully.
  */
 export async function listFailedAutoPosts(f: Fetch = fetch, now = Date.now()): Promise<FailedAutoPost[]> {
   const page = await call<PagedDraftList>(`/social-sets/${TYPEFULLY_SOCIAL_SET}/drafts?status=error&order_by=-updated_at&limit=10`, { method: "GET" }, f);
   const out: FailedAutoPost[] = [];
   for (const d of Array.isArray(page.results) ? page.results : []) {
-    const [auto, kind, mark] = (d.draft_title ?? "").split(" ");
-    const due = Date.parse(d.scheduled_date ?? "");
+    const [auto, kind, mark, again] = (d.draft_title ?? "").split(" ");
+    const due = Date.parse(d.scheduled_date ?? d.created_at ?? "");
     if (d.status !== "error" || auto !== AUTO_TITLE || !kind || !mark || d.x_published_url) continue;
     if (!Number.isFinite(due) || now - due > FAILED_FRESH_MS) continue;
     const first = (await getDraftDetail(d.id, f)).platforms?.x?.posts?.[0];
-    if (first?.text) out.push({ id: d.id, kind, mark, text: first.text, mediaIds: first.media_ids ?? [] });
+    if (first?.text) out.push({ id: d.id, kind, mark, text: first.text, mediaIds: first.media_ids ?? [], again: again === AGAIN });
   }
   return out;
 }
 
-/** A post's second post, with a link, and what the post is (`listFailedAutoPosts` reads it back). */
+/**
+ * What a post is (`listFailedAutoPosts` reads it back), and its second post, with a link. No `text`
+ * is the second try of one that failed: it goes out at once, without the link.
+ */
 export interface LinkReply {
-  text: string;
+  text: string | null;
   kind: string;
   mark: string;
 }
@@ -233,7 +242,7 @@ export async function publishPost(
 ): Promise<{ id: number; url: string | null; scheduledFor?: string }> {
   const set = TYPEFULLY_SOCIAL_SET;
   const main: TypefullyXPostItem = { text, ...(mediaIds.length ? { media_ids: [...mediaIds] } : {}) };
-  if (reply) {
+  if (reply?.text) {
     const scheduledFor = new Date(Date.now() + LINK_LEAD_MS).toISOString();
     try {
       const { id } = await call<DraftDetail>(
@@ -252,7 +261,7 @@ export async function publishPost(
     }
   }
   // Only this call may say "refused": once it answers, the post exists and is set to go out now.
-  let d = await call<DraftDetail>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts: [main] } }, publish_at: "now" } }, f);
+  let d = await call<DraftDetail>(`/social-sets/${set}/drafts`, { method: "POST", body: { ...(reply && !reply.text ? { draft_title: `${AUTO_TITLE} ${reply.kind} ${reply.mark} ${AGAIN}` } : {}), platforms: { x: { enabled: true, posts: [main] } }, publish_at: "now" } }, f);
   const until = Date.now() + waitMs;
   while (d.publish_state !== "finished") {
     if (Date.now() > until) return { id: d.id, url: null };

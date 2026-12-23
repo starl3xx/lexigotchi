@@ -136,7 +136,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   sent "now"** (`publishPost`, `LINK_LEAD_MS`): X's rules make Typefully refuse a link in a post sent
   "now" (403; it stopped six Mythic posts on launch night, #650), and refuse any `reply_to_url`. If
   the scheduled one is refused, the post goes at once without its link; if it fails when it is due,
-  a later run sends it again without it, once (`resendWithoutLinks`). Never send a link "now".
+  a later run sends it again without it (`resendWithoutLinks`; again at the next run after a plain no). Never send a link "now".
   **The reveal carries the share video when it can** (decisions.md #132; `lib/videoRun`,
   `.github/workflows/reveal-video.yml`): the job reads the card's facts whole, dispatches the
   "Reveal video" run (the word, the day, the tier, the stage), and waits up to 20 minutes for its

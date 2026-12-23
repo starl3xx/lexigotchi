@@ -137,21 +137,29 @@ async function send(kind: "reveal" | "mythic" | "milestone", mark: string, post:
 }
 
 /**
- * A scheduled post that X turned down after all (lib/typefully): it goes out now without its link,
- * once. The daily reveal may have failed over its video instead, so if it is refused again its mark
- * is given back, once, and the day is posted with its picture. Never in the way of today's posts.
+ * A scheduled post that X turned down after all (lib/typefully): it goes out now without its link.
+ * A plain no from Typefully (a rate limit, say) made nothing, so the next run tries again, for the
+ * hour the failed post is listed. The second try is titled too: if X turns that down as well, a
+ * later run finds it. The daily reveal may have failed over its video, so today's mark is then given
+ * back, once, and the day is posted with its picture. Never in the way of today's posts.
  */
 async function resendWithoutLinks(): Promise<void> {
   try {
     for (const p of await listFailedAutoPosts()) {
       if ((await claimMark(X_MARK_ACCOUNT, "resend", String(p.id))) !== "claimed") continue;
+      if (p.again) {
+        console.error(`[cron/x-posts] ${p.kind} ${p.mark}: failed as scheduled, and again without its link`);
+        // Only today's: postReveal never goes back to a past day.
+        const today = p.kind === "reveal" && p.mark === String(Math.floor(Date.now() / DAY_MS));
+        if (today && (await claimMark(X_MARK_ACCOUNT, "reveal-video", `${p.mark}:picture`)) === "claimed") await releaseMark(X_MARK_ACCOUNT, "reveal", p.mark);
+        continue;
+      }
       try {
-        const { url } = await publishPost(p.text, p.mediaIds);
+        const { url } = await publishPost(p.text, p.mediaIds, fetch, undefined, { text: null, kind: p.kind, mark: p.mark });
         console.warn(`[cron/x-posts] ${p.kind} ${p.mark}: failed as scheduled, sent again without its link${url ? ` (${url})` : ""}`);
       } catch (err) {
-        console.error(`[cron/x-posts] ${p.kind} ${p.mark}: failed as scheduled, and again without its link:`, String(err instanceof Error ? err.message : err).slice(0, 300));
-        const refused = err instanceof TypefullyRefused || err instanceof TypefullyPostFailed;
-        if (refused && p.kind === "reveal" && (await claimMark(X_MARK_ACCOUNT, "reveal-video", `${p.mark}:picture`)) === "claimed") await releaseMark(X_MARK_ACCOUNT, "reveal", p.mark);
+        if (err instanceof TypefullyRefused) await releaseMark(X_MARK_ACCOUNT, "resend", String(p.id));
+        console.error(`[cron/x-posts] ${p.kind} ${p.mark}: failed as scheduled, and the second try didn't go:`, String(err instanceof Error ? err.message : err).slice(0, 300));
       }
     }
   } catch (err) {
