@@ -9,6 +9,7 @@
  * returns `{ ok, error? }` instead of throwing, so callers just branch on `ok`.
  */
 import { useCallback, useState } from "react";
+import { countStep } from "@/lib/analytics";
 import { useMiniApp } from "./MiniAppHost";
 import { useViewer } from "./useViewer";
 import { recordAdd } from "./campaignClient";
@@ -29,6 +30,7 @@ export function useAddMiniApp() {
       const sdk = (await import("@farcaster/miniapp-sdk")).default;
       const result = await sdk.actions.addMiniApp(); // no args; resolves { notificationDetails? }
       void recordAdd(result?.notificationDetails); // persist the add (+ notif token) server-side
+      countStep("remindersOn", { by: "farcaster" });
       return { ok: true };
     } catch (err) {
       const name = (err as { name?: string })?.name;

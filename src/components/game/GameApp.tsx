@@ -16,6 +16,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useQueryClient } from "@tanstack/react-query";
 import { PRELAUNCH, DOCS_URL, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { GameProvider, useGame, isTestWord, usdApprox, usdOf, wordUnit, type Sheet, type View } from "./state";
+import { countStep } from "@/lib/analytics";
 import { fmtUsdShort, fmtWordTenth } from "@/lib/wordAmount";
 import { useViewer } from "./useViewer";
 import { useOpenUrl } from "./useShare";
@@ -456,6 +457,7 @@ function XReturnHost() {
       for (const k of ["profileMe", "profilePublic", "world", "dailyStatus", "walletHoldings"]) {
         void qc.invalidateQueries({ queryKey: [k] });
       }
+      countStep("accountLinked", { account: "x" });
       toast("X linked", "good");
       // Stay on the game screen so the newly unlocked free pack and daily buttons (or 90-day age notice) are right in front of them.
       return;

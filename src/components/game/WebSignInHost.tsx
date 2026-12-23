@@ -10,6 +10,7 @@
  * Desktop scans the QR; mobile taps through to the Farcaster app. Both resolve the same channel.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { countStep } from "@/lib/analytics";
 import { SESSION_EVENT, SIGN_IN_EVENT } from "./useViewer";
 import { CircleNotch, Check, Warning } from "./ui/icons";
 
@@ -69,6 +70,7 @@ export function WebSignInHost() {
       // an unhandled rejection; the live path re-awaits `completed` below and handles errors there.
       const completed = handle.completed.then((s) => {
         window.dispatchEvent(new Event(SESSION_EVENT));
+        countStep("accountLinked", { account: "farcaster" });
         return s;
       });
       completed.catch(() => {});

@@ -23,6 +23,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { countStep } from "@/lib/analytics";
 import { TELEGRAM_GROUP_URL } from "@/lib/site";
 import { Button } from "./primitives";
 import { Switch } from "./controls";
@@ -91,8 +92,10 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   // Linked: the link did its job. Forget it, or its expiry would fire later and say "expired"
   // under "Linked to …" (Bugbot on #269).
   useEffect(() => {
-    if (linked) setLink(null);
-  }, [linked]);
+    if (!linked || !link) return;
+    countStep("remindersOn", { by: "telegram" });
+    setLink(null);
+  }, [linked, link]);
 
   /** One call to the profile's Telegram route, with the session (asking for the sign-in if there is none). */
   const call = async (

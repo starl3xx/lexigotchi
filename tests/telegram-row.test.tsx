@@ -12,6 +12,9 @@ import { TelegramRow, type TelegramRowProfile } from "@/components/game/Telegram
 const opened = vi.hoisted(() => ({ urls: [] as string[] }));
 vi.mock("@/components/game/useShare", () => ({ useOpenUrl: () => async (url: string) => void opened.urls.push(url) }));
 
+const counted = vi.hoisted(() => ({ step: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({ countStep: counted.step }));
+
 const A = "0x00000000000000000000000000000000000000aa";
 const LINK = "https://t.me/lexigotchi_bot?start=code-0123456789abcdef";
 let calls: { method: string; token?: string; body?: unknown }[] = [];
@@ -22,6 +25,7 @@ let answer: (method: string, body?: { tagged?: boolean }) => { json: unknown };
 
 beforeEach(() => {
   calls = [];
+  counted.step.mockClear();
   linked = null;
   linkLifeMs = 15 * 60_000;
   opened.urls = [];
@@ -74,6 +78,7 @@ describe("Telegram reminders", () => {
     await waitFor(() => expect(screen.getByText("ann_plays")).toBeTruthy(), { timeout: 5000 });
     expect(screen.queryByRole("button", { name: "Open Telegram" })).toBeNull();
     expect(screen.getByRole("button", { name: "Unlink" })).toBeTruthy();
+    expect(counted.step.mock.calls).toEqual([["remindersOn", { by: "telegram" }]]); // decisions.md #140
   }, 8000);
 
   it("never says a link expired once it has worked", async () => {
@@ -107,6 +112,7 @@ describe("Telegram reminders", () => {
     linked = { name: "ann_plays" };
     show();
     expect(await screen.findByText("ann_plays")).toBeTruthy();
+    expect(counted.step).not.toHaveBeenCalled(); // linked before this visit
     fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
     await screen.findByRole("button", { name: "Link Telegram" });
     expect(calls.some((c) => c.method === "DELETE" && c.token === "tok")).toBe(true);

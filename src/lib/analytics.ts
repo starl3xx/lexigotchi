@@ -1,6 +1,6 @@
 /**
  * Visit counts (decisions.md #140): how many people open the site, where they came from, and how far
- * they get before their first pack. Sent from the browser to TelemetryDeck, which counts them.
+ * they get: to their first pack, a linked account, a first word, a first stake, and reminders. Sent from the browser to TelemetryDeck, which counts them.
  *
  * **Our own request, never TelemetryDeck's script.** Their script loads from their server with no
  * fixed version, and a page where people sign transactions runs no code that somebody else can
@@ -32,7 +32,7 @@ export const COUNTED_HOST = "lexigotchi.fun";
 /** The kinds of page that are counted: the landing page, the game, and a shared word's page. */
 export type CountedPage = "/" | "/play" | "/s";
 
-/** The steps to a first pack, and the only things that can be said about each. */
+/** The steps to a first pack and on to a player who comes back, and the only things that can be said about each. */
 export interface CountedSteps {
   /** The list of wallets opened, or a wallet's own button was pressed. */
   connectOpened: { via: "modal" | "coinbase" | "farcaster" };
@@ -42,6 +42,14 @@ export interface CountedSteps {
   packStarted: { pack: "paid" | "free" };
   /** The pack is on the chain. */
   packBought: { pack: "paid" | "free" };
+  /** An account was linked here. A Farcaster app's own sign-in and a Coinbase check aren't links. */
+  accountLinked: { account: "farcaster" | "x" };
+  /** A claimed word is on the chain. `first`: the account had spelled none before. */
+  wordSpelled: { first: "yes" | "no" | "unknown" };
+  /** A word is staked. `first`: none of the account's words was staked, or ever had been. */
+  wordStaked: { first: "yes" | "no" };
+  /** A way to be reminded was switched on (for Farcaster, the app was added). */
+  remindersOn: { by: "browser" | "email" | "telegram" | "farcaster" };
 }
 
 const CAMPAIGN_TAGS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"] as const;
