@@ -14,6 +14,7 @@ import { CLAIMABLE, FREE_DAILIES, FREE_PACK, FREE_TO_START, HOW_IT_WORKS } from 
 import { xIntentUrl } from "@/lib/showcase";
 import { DOCS_URL, SITE_URL, X_HANDLE } from "@/lib/site";
 import { Lockup } from "../../brand/Lockup";
+import { OpeningCountdown } from "../../OpeningCountdown";
 import { TileWord } from "../TileCharacter";
 import { FarcasterArch, XLogo } from "../ui/icons";
 import { SHARE_TEXT } from "./prelaunchShare";
@@ -61,8 +62,9 @@ export function PreLaunchWeb() {
         <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
           <div>
             <h1 className="font-display text-5xl font-extrabold leading-[1.05] tracking-tight lg:text-6xl">Coming soon</h1>
+            <OpeningCountdown className="mt-5" />
             <p className="mt-4 max-w-xl text-base leading-relaxed text-ink/70 sm:text-lg">
-              The beta is closed, and Lexigotchi opens on Base soon: collect little letter characters, raise them, and spell
+              The beta is closed, and the real game is about to open on Base: collect little letter characters, raise them, and spell
               words nobody else can own. {CLAIMABLE} words at launch, one owner each.
             </p>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-ink/70 sm:text-lg">
@@ -70,7 +72,7 @@ export function PreLaunchWeb() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <LinkButton href={FOLLOW_URL} tone="primary">
-                <XLogo size={18} aria-hidden /> Follow to hear when
+                <XLogo size={18} aria-hidden /> Follow on X
               </LinkButton>
               <LinkButton href="/#preview-cards" tone="ghost">
                 Try a word

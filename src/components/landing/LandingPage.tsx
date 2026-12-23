@@ -57,6 +57,7 @@ import { PauseOffscreen } from "./PauseOffscreen";
 import { LandingXPopup } from "./LandingXPopup";
 import { landingJsonLd, safeJsonLd } from "@/lib/seo";
 import { PRELAUNCH } from "@/lib/site";
+import { OpeningCountdown } from "../OpeningCountdown";
 
 const WORD_TOKEN = "0x304e649e69979298bd1aee63e175adf07885fb4b"; // $WORD on Base (the LHAW token)
 const LINKS = {
@@ -436,11 +437,14 @@ export function LandingPage({
             </a>
           </div>
           <p className="mt-5 text-sm leading-6 text-ink/70">Any wallet works. It also plays inside Farcaster and the Base App.</p>
-          {/* While the game is closed, that and nothing else: no date, and no beta to play. */}
+          {/* While the game is closed: the hour it opens (lib/opening), and no beta to play. */}
           {PRELAUNCH && (
-            <p className="mt-2 text-sm leading-6 text-ink/70">
-              The beta is closed, and Lexigotchi opens on Base soon. Follow <A href={LINKS.x}>@lexigotchi on X</A> to hear when.
-            </p>
+            <>
+              <OpeningCountdown className="mt-5" />
+              <p className="mt-3 text-sm leading-6 text-ink/70">
+                The beta is closed. Follow <A href={LINKS.x}>@lexigotchi on X</A> to hear when the game opens.
+              </p>
+            </>
           )}
           {practice && !PRELAUNCH && (
             <div className="mt-2 space-y-2 text-sm leading-6 text-ink/70">

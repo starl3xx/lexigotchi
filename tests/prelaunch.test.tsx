@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
+import { OPENS_AT_MS, OPENS_LABEL } from "@/lib/opening";
 
 /**
  * The closed game (decisions.md #138): one setting, `NEXT_PUBLIC_PRELAUNCH=1`, says "Coming soon" on
@@ -87,12 +88,14 @@ describe("while the game is closed, the landing page says so", () => {
     return renderToStaticMarkup(<LandingPage />);
   };
 
-  it("says Coming soon, names no date, and offers no game to play", async () => {
+  it("says Coming soon, counts down to the hour, and offers no game to play", async () => {
     vi.stubEnv("NEXT_PUBLIC_PRELAUNCH", "1");
     const html = await landing();
     expect(html).toContain("Coming soon");
     expect(html).toContain("The beta is closed");
-    expect(html).not.toMatch(/December 22|Dec 21|Play now|Get your free letters|Open Lexigotchi|Testnet beta/);
+    expect(html).toContain("Opens on Base in");
+    expect(html).toContain(OPENS_LABEL);
+    expect(html).not.toMatch(/Dec 21|Play now|Get your free letters|Open Lexigotchi|Testnet beta/);
   });
 
   it("offers the game again once the setting is gone", async () => {
@@ -100,7 +103,17 @@ describe("while the game is closed, the landing page says so", () => {
     const html = await landing();
     expect(html).toContain("Play now");
     expect(html).toContain("Get your free letters");
-    expect(html).not.toContain("Coming soon");
+    expect(html).not.toMatch(/Coming soon|Opens on Base in|Opening any minute/);
+  });
+});
+
+describe("the opening hour", () => {
+  it("is written as the moment the clock counts to, in both time zones", () => {
+    const at = (timeZone: string) =>
+      new Intl.DateTimeFormat("en-US", { timeZone, month: "long", day: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h23" }).format(OPENS_AT_MS);
+    expect(at("America/Chicago")).toBe("December 22 at 21:00");
+    expect(at("UTC")).toBe("December 23 at 03:00");
+    expect(OPENS_LABEL).toBe("December 22 at 9:00pm CST (03:00 UTC on December 23)");
   });
 });
 
@@ -136,6 +149,7 @@ describe("while the game is closed, /play is a page for everyone", () => {
     const html = await play("web");
     expect(html).toContain("Coming soon");
     expect(html).toContain("any wallet can play");
+    expect(html).toContain(OPENS_LABEL);
     expect(html).toContain("x.com/intent/follow");
     expect(html).toContain("x.com/intent/post");
     expect(html).not.toMatch(/Add Lexigotchi|Farcaster account|Open Lexigotchi inside|disabled/);
@@ -146,6 +160,7 @@ describe("while the game is closed, /play is a page for everyone", () => {
     expect(html).toContain("Coming soon");
     expect(html).toContain("Add Lexigotchi");
     expect(html).toContain("Share a cast");
+    expect(html).toContain(OPENS_LABEL);
   });
 
   it("shows neither while the host is still being asked", async () => {
