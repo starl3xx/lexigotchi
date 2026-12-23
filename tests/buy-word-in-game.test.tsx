@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 let env: "loading" | "farcaster" | "web" = "web";
 const buy = vi.fn(async () => {});
@@ -72,5 +73,34 @@ describe("Buy $WORD in Your $WORD", () => {
     env = "loading";
     render(<BalanceSheet />);
     expect(button()!.disabled).toBe(true);
+  });
+});
+
+describe("the swap card, with another one on the page behind the sheet", () => {
+  const two = async () => {
+    const { SwapCard } = await vi.importActual<typeof import("@/components/game/SwapCard")>("@/components/game/SwapCard");
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SwapCard />
+        <SwapCard />
+      </QueryClientProvider>,
+    );
+  };
+
+  it("labels its own amount", async () => {
+    await two();
+    const [a, b] = screen.getAllByLabelText("You pay");
+    expect(a).toBeTruthy();
+    expect(b).toBeTruthy();
+    expect(a.id).not.toBe(b.id);
+  });
+
+  it("takes Escape for its open slippage menu only, so the sheet stays open", async () => {
+    await two();
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(true); // nothing open: the sheet may close
+    fireEvent.click(screen.getAllByRole("button", { name: /Slippage/ })[1]);
+    expect(screen.getByText("Max slippage")).toBeTruthy();
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(false);
+    expect(screen.queryByText("Max slippage")).toBeNull();
   });
 });
