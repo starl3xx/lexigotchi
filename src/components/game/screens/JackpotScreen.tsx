@@ -162,7 +162,7 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
           {/* the pot at the current $WORD price, in its own words (starl3xx, 2026-11-29; decisions.md #80) */}
           {state.potsKnown && <UsdLine word={state.jackpotPot} className="mt-0.5" />}
           <WaitingFaceDown
-            label={state.chainBacked ? "The next secret word: a card, face down" : "Today’s secret word: a card, face down"}
+            label={state.chainBacked || process.env.NEXT_PUBLIC_DOCS_SHOTS === "1" ? "The next secret word: a card, face down" : "Today’s secret word: a card, face down"}
             className="mx-auto my-4 max-w-[15rem]"
           />
           <NextReveal lastDay={lastDay} />
@@ -428,18 +428,20 @@ export function JackpotScreen() {
             (decisions.md, "Jackpot architecture"); no contract pays it, so the real game must not
             promise it. The LHAW page already says each game pays its own pot. */}
         {!state.chainBacked && (
-          <Card className="bg-teal/10">
-            <div className="flex items-start gap-2">
-              <GameIcon name="gift" size={22} className="shrink-0" />
-              <div>
-                <div className="font-display font-extrabold">Bonus: Let’s Have A Word!</div>
-                <p className="text-xs text-ink/70">
-                  When an LHAW round’s secret word is one you simply <em>own</em>, you take a separate bonus pool. No
-                  staking required.
-                </p>
+          <div data-practice-only>
+            <Card className="bg-teal/10">
+              <div className="flex items-start gap-2">
+                <GameIcon name="gift" size={22} className="shrink-0" />
+                <div>
+                  <div className="font-display font-extrabold">Bonus: Let’s Have A Word!</div>
+                  <p className="text-xs text-ink/70">
+                    When an LHAW round’s secret word is one you simply <em>own</em>, you take a separate bonus pool. No
+                    staking required.
+                  </p>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </div>
         )}
 
         <RecentWords />
