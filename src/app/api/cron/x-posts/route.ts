@@ -13,6 +13,9 @@ import { claimMark, hasMark, markAgeSeconds, releaseMark } from "@/lib/db/remind
 import { TypefullyPostFailed, TypefullyRefused, VIDEO_READY_MS, publishPost, typefullyConfigured, uploadMedia } from "@/lib/typefully";
 import { readVideoRun, startVideoRun, videoRunsConfigured } from "@/lib/videoRun";
 import { mythicXPost, revealXPost, shareCardReply, type XPost } from "@/lib/xPosts";
+import { findCrossedMilestones, MILESTONE_THRESHOLDS, milestoneMark, milestoneXPost } from "@/lib/xMilestones";
+import { readMilestoneSnapshot } from "@/lib/xMilestoneRead";
+import { drawMilestonePicture } from "@/app/_og/milestonePicture";
 import { revealPictureText } from "@/lib/revealPicture";
 import { RevealFactsUnread, drawRevealPicture, readRevealCard } from "@/app/_og/revealPicture";
 
@@ -90,8 +93,9 @@ export async function GET(req: Request) {
 
   const reveal = await postReveal();
   const mythic = await postMythic(lastStart);
-  const ok = reveal !== "failed" && reveal !== "refused" && mythic.failed === 0;
-  return NextResponse.json({ ok, reveal, mythic: mythic.posted }, { status: ok ? 200 : 500 });
+  const milestone = await postMilestone(lastStart);
+  const ok = reveal !== "failed" && reveal !== "refused" && mythic.failed === 0 && milestone !== "failed" && milestone !== "refused";
+  return NextResponse.json({ ok, reveal, mythic: mythic.posted, milestone }, { status: ok ? 200 : 500 });
 }
 
 /** The card as a picture on Typefully, or none (the words go alone): the log says why. */
@@ -111,7 +115,7 @@ async function picture(card: NonNullable<XPost["card"]>, url: string): Promise<s
  * Claims the mark, then publishes. "posted", "taken" (made already, or can't tell), "refused"
  * (Typefully or X said no: the mark is given back), or "failed" (it may be out: the mark stays).
  */
-async function send(kind: "reveal" | "mythic", mark: string, post: XPost, mediaIds: string[], reply?: string | null): Promise<"posted" | "taken" | "refused" | "failed"> {
+async function send(kind: "reveal" | "mythic" | "milestone", mark: string, post: XPost, mediaIds: string[], reply?: string | null): Promise<"posted" | "taken" | "refused" | "failed"> {
   if ((await claimMark(X_MARK_ACCOUNT, kind, mark)) !== "claimed") return "taken";
   try {
     const { url } = await publishPost(post.text, mediaIds, fetch, undefined, reply);
@@ -274,4 +278,70 @@ async function postMythic(lastStart: number): Promise<{ posted: string[]; failed
     if (sent === "failed" || sent === "refused") out.failed++;
   }
   return out;
+}
+
+/**
+ * Post at most one newly crossed onchain milestone per cron run, paired with its 1920x1080
+ * Collector's Broadside graphic (`app/_og/milestonePicture`).
+ *
+ * Guards:
+ * - `X_MILESTONES=off` mutes milestone posts independently of daily reveal & Mythic alerts.
+ * - Fails closed if `hasMark` cannot read the DB (`marks_unread`), so a DB blip never double-posts.
+ * - Fails closed if the graphic fails to draw or upload (`picture_failed`): milestones always ship
+ *   with their art, never as plain text.
+ * - Burst-coalescing: if one surge crosses multiple thresholds on the same track, only the highest
+ *   threshold is posted and its superseded lower marks are claimed right after so they never backfill.
+ */
+async function postMilestone(lastStart: number): Promise<string> {
+  if (process.env.X_MILESTONES === "off") return "off";
+  if (Date.now() > lastStart) return "budget";
+
+  const snap = await readMilestoneSnapshot();
+  if (!snap) return "unread";
+
+  const rawCrossed = findCrossedMilestones(snap, new Set());
+  if (rawCrossed.length === 0) return "none";
+
+  // Check marks for every track that has crossed at least one threshold (including higher marks on
+  // those tracks so we never backfill after a higher threshold was already posted).
+  const marksToCheck = new Set<string>();
+  for (const c of rawCrossed) {
+    if (c.track === "firstGilded" || c.track === "firstHolo") {
+      marksToCheck.add(c.mark);
+    } else {
+      for (const t of MILESTONE_THRESHOLDS[c.track]) marksToCheck.add(milestoneMark(c.track, t));
+    }
+  }
+
+  const checked = await Promise.all(
+    [...marksToCheck].map(async (m) => ({ mark: m, seen: await hasMark(X_MARK_ACCOUNT, "milestone", m) })),
+  );
+  if (checked.some((c) => c.seen === null)) return "marks_unread";
+
+  const posted = new Set(checked.filter((c) => c.seen === true).map((c) => c.mark));
+  const candidates = findCrossedMilestones(snap, posted);
+  if (candidates.length === 0) return "done";
+
+  const top = candidates[0];
+  const { text, spec } = milestoneXPost(top, snap, NETWORK.isTestnet);
+
+  let mediaId: string;
+  try {
+    const png = await drawMilestonePicture(spec);
+    mediaId = await uploadMedia(png, spec.filename, spec.alt);
+  } catch (err) {
+    console.warn(`[cron/x-posts] milestone ${top.mark}: picture failed (${String(err instanceof Error ? err.message : err).slice(0, 160)})`);
+    return "picture_failed";
+  }
+
+  const reply = top.word
+    ? shareCardReply(top.word, showcaseUrl(top.word.toUpperCase(), DEFAULT_SCENE))
+    : shareCardReply(null, `${SITE_URL}/play`);
+  const sent = await send("milestone", top.mark, { text, card: null }, [mediaId], reply);
+  if (sent === "posted" || sent === "failed") {
+    for (const lower of top.supersedes) {
+      await claimMark(X_MARK_ACCOUNT, "milestone", lower);
+    }
+  }
+  return sent === "posted" ? top.mark : sent;
 }

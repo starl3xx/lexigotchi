@@ -84,6 +84,12 @@ vi.mock("@/app/_og/revealPicture", () => {
   };
 });
 
+// Milestone snapshot & picture drawing are tested in tests/x-milestones.test.ts.
+vi.mock("@/lib/xMilestoneRead", () => ({ readMilestoneSnapshot: async () => null }));
+vi.mock("@/app/_og/milestonePicture", () => ({
+  drawMilestonePicture: async () => new Uint8Array([137, 80, 78, 71]).buffer,
+}));
+
 // The video's GitHub run (lib/videoRun; tests/video-run.test.ts reads GitHub's answers for real).
 const gh = vi.hoisted(() => ({ started: [] as unknown[], startFail: null as Error | null, run: { state: "waiting", why: "no run yet" } as unknown }));
 vi.mock("@/lib/videoRun", async (orig) => ({
