@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { useViewer } from "./useViewer";
+import { countStep } from "@/lib/analytics";
 import { webSession } from "@/lib/auth/siwfSession";
 import { isChainBacked } from "@/lib/onchain/gameMode";
 import { enableFailure, iosNeedsHomeScreen, type EnableStep } from "@/lib/notify/webPushSubscription";
@@ -252,6 +253,7 @@ export function useWebPush(): {
           throw err;
         }
         announce("on");
+        countStep("remindersOn", { by: "browser" });
       } catch (err) {
         console.error(`[push] enable failed at "${step}":`, err);
         const why = enableFailure(step, err);

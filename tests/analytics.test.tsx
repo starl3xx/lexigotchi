@@ -105,6 +105,16 @@ describe("it never gets in the way", () => {
     await Promise.resolve();
   });
 
+  it("counts a later step only where it has succeeded", () => {
+    const game = src("src/components/game/ChainGameProvider.tsx");
+    expect(game).toContain('if (staking && landed) countStep("wordStaked", { others });');
+    expect(game).toMatch(/if \(landed\) \{\s+countStep\("wordSpelled", \{ first \}\);/);
+    // A read that hasn't come back is "unknown", never a first word.
+    expect(game).toContain('const first = wordsQ.data ? (wordsQ.data.spelled === 0 ? "yes" : "no") : "unknown";');
+    expect(src("src/components/game/GameApp.tsx")).toMatch(/if \(x === "linked"\) \{[\s\S]{0,500}countStep\("accountProved", \{ account: "x" \}\)/);
+    expect(src("src/components/game/useProfile.ts")).toContain('if (!r.error) countStep("remindersOn", { by: "email" });');
+  });
+
   it("is never awaited", () => {
     expect(src("src/components/game/ChainGameProvider.tsx")).not.toMatch(/await countStep/);
   });
@@ -121,7 +131,7 @@ describe("the promises around it", () => {
     const page = src("src/app/privacy/page.tsx").replace(/\s+/g, " ");
     for (const said of [
       "<Lead>TelemetryDeck</Lead>",
-      "opening the list of wallets, connecting a wallet (and whether this browser has connected it before), starting a pack, and getting one",
+      "opening the list of wallets, connecting a wallet (and whether this browser has connected it before), starting a pack, getting one, signing in with Farcaster, linking X, spelling a word (and whether it was your first), staking one (and whether you had others staked), and turning on reminders (and which kind)",
       "never includes your wallet address, your Farcaster ID, your name, or your email",
     ])
       expect(page).toContain(said);

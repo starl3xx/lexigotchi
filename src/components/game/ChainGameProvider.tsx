@@ -2728,6 +2728,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               return void toast(note.text, note.tone);
             }
           }
+          // Asked before the send: unread is never "none yet".
+          const first = wordsQ.data ? (wordsQ.data.spelled === 0 ? "yes" : "no") : "unknown";
           const landed = await sendAndSettle(
             run,
             `Claim ${word}`,
@@ -2739,7 +2741,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             },
           );
           // The new word celebrates once it reads back (sheets/CelebrateSheet).
-          if (landed) dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W } });
+          if (landed) {
+            countStep("wordSpelled", { first });
+            dispatch({ t: "sheet", sheet: { kind: "celebrate", word: W } });
+          }
         }, undefined);
       },
 
@@ -2747,8 +2752,9 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const w = state.words.find((x) => x.word === word);
         if (!w || !chain.player) return Promise.resolve(false);
         const staking = !w.staked;
-        return track(staking ? `Staking ${word}` : `Unstaking ${word}`, (run) =>
-          sendAndSettle(
+        const others = state.words.some((x) => x.staked) ? "yes" : "no";
+        return track(staking ? `Staking ${word}` : `Unstaking ${word}`, async (run) => {
+          const landed = await sendAndSettle(
             run,
             staking ? `Stake ${word}` : `Unstake ${word}`,
             () => (staking ? stakeCalls(tokenIdOf(word), chain.player!) : unstakeCalls(tokenIdOf(word))),
@@ -2765,7 +2771,10 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               },
               pending: `Sent. ${word} will show as ${staking ? "staked" : "unstaked"} once the chain confirms it.`,
             },
-          ), false);
+          );
+          if (staking && landed) countStep("wordStaked", { others });
+          return landed;
+        }, false);
       },
 
       feed: (word: string) => {

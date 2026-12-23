@@ -26,11 +26,11 @@ const lower = (s: string) => s.toLowerCase();
  * A fresh code for this account, to carry in `t.me/<bot>?start=<code>`. 22 characters of A-Z, a-z,
  * 0-9, "_" and "-": what Telegram allows in a start link (at most 64). Throws.
  */
-export async function createTelegramCode(account: string, now = Date.now()): Promise<{ code: string; expiresAt: Date }> {
+export async function createTelegramCode(account: string, now = Date.now()): Promise<{ code: string; madeAt: Date; expiresAt: Date }> {
   const code = randomBytes(16).toString("base64url");
   const expiresAt = new Date(now + TELEGRAM_CODE_TTL_MS);
   await getDb().insert(telegramLinkCodes).values({ code, account: lower(account), expiresAt });
-  return { code, expiresAt };
+  return { code, madeAt: new Date(now), expiresAt };
 }
 
 /** Use a code up, once: the account it named, or null if it was unknown, used, or expired. Throws. */
