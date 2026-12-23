@@ -63,6 +63,8 @@ describe("landing page", () => {
 
   it("includes social proof quotes linking to X, the live playground, and the Built on Base specs block", () => {
     const src = readFileSync(resolve(ROOT, "src/components/landing/LandingPage.tsx"), "utf8");
+    expect(src).toContain("What players are saying.");
+    expect(src).toContain("https://x.com/toady_hawk/status/2135581725757460862");
     expect(src).toContain("https://x.com/Based_Buddy/status/2126122151929655660");
     expect(src).toContain("https://x.com/Council_of_LP/status/2127084782257426499");
     expect(src).toContain("<LandingCardPlayground");
