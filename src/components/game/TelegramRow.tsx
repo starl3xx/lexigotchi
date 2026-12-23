@@ -94,6 +94,12 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   useEffect(() => {
     if (linked) setLink(null);
   }, [linked]);
+  // A link was just made: ask afresh, before the player can reach Telegram, so a kept "not linked" from
+  // an earlier look isn't the last word before the link lands (Bugbot on #665).
+  const { refetch } = q;
+  useEffect(() => {
+    if (link && p.sessionToken) void refetch({ cancelRefetch: false });
+  }, [link, p.sessionToken, refetch]);
   // Counted only for a link made here, after the server had said "not linked" for this wallet while the
   // row was up: an older link that is read late, or a kept answer, was not just turned on (Bugbot on #665).
   const unlinked = useRef<string | null>(null);

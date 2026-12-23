@@ -110,6 +110,22 @@ describe("Telegram reminders", () => {
     expect(counted.step).not.toHaveBeenCalled();
   });
 
+  it("counts a link made here when the row opened on a kept, fresh \"not linked\" answer (Bugbot on #665)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["telegramLink", A, "tok"], null); // seconds old: the row doesn't ask again on its own
+    render(
+      <QueryClientProvider client={client}>
+        <TelegramRow p={{ address: A, sessionToken: "tok", ensureToken: async () => "tok" }} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Link Telegram" }));
+    await screen.findByRole("button", { name: "Open Telegram" });
+    await waitFor(() => expect(calls.filter((c) => c.method === "GET")).toHaveLength(1), { timeout: 1000 }); // at once, not at the next poll
+    linked = { name: "ann_plays" }; // the very next read already shows the link
+    expect(await screen.findByText("ann_plays", {}, { timeout: 5000 })).toBeTruthy();
+    expect(counted.step.mock.calls).toEqual([["remindersOn", { by: "telegram" }]]);
+  }, 8000);
+
   it("never says a link expired once it has worked", async () => {
     linkLifeMs = 4000; // long enough to link, short enough to wait out
     show();
