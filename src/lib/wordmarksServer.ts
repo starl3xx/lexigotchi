@@ -402,22 +402,23 @@ export async function loadPlayerCollector(
   const seenBeforeLaunch = earliestSeenMs !== null && earliestSeenMs < MAINNET_LAUNCH_MS;
   const nowMs = Date.now();
 
-  // Record Clockwork wake day using the EXACT UTC calendar day of the newest onchain `lastFed`
-  // timestamp (provided every staked word is awake). Using the wake's own UTC day rather than
-  // `todayUtc` guarantees a wake near UTC midnight is credited to its actual day even if observed
-  // after midnight, and can never double-credit the next day.
-  const todayUtc = Math.floor(nowMs / 86_400_000);
-  let latestFedDay: number | null = null;
+  // Record Clockwork wake day using the EXACT unclamped UTC calendar day of the newest onchain
+  // `lastFed` timestamp (provided every staked word is awake). Only credit a wake from today's
+  // UTC day (including a few seconds of chain-clock lead without clamping, so one feed can never
+  // count twice) or a wake within the last 10 minutes that just crossed UTC midnight (so unstaking
+  // a hungry word later cannot backfill an earlier day).
+  const nowSec = Math.floor(nowMs / 1000);
+  const todayUtc = Math.floor(nowSec / 86_400);
+  let latestFedSec = 0;
   if (stakedCount > 0 && awakeCount === stakedCount) {
     for (const w of ownedWords) {
-      if (w.staked && (w.lastFed ?? 0) > 0) {
-        const fedDay = Math.min(todayUtc, Math.floor((w.lastFed ?? 0) / 86_400));
-        if (latestFedDay === null || fedDay > latestFedDay) latestFedDay = fedDay;
+      if (w.staked && (w.lastFed ?? 0) > latestFedSec) {
+        latestFedSec = w.lastFed ?? 0;
       }
     }
   }
 
-  if (opts.verifyLiveWake && stakedCount > 0 && (latestFedDay === null || latestFedDay < todayUtc)) {
+  if (opts.verifyLiveWake && stakedCount > 0 && Math.floor(latestFedSec / 86_400) < todayUtc) {
     try {
       const stakedWords = ownedWords.filter((w) => w.staked);
       const client = getPublicClient();
@@ -443,22 +444,24 @@ export async function loadPlayerCollector(
         for (const r of fedRes) {
           if (r.status !== "success") continue;
           const lf = Number(r.result);
-          if (lf > 0) {
-            const fedDay = Math.min(todayUtc, Math.floor(lf / 86_400));
-            if (latestFedDay === null || fedDay > latestFedDay) latestFedDay = fedDay;
-          }
+          if (lf > latestFedSec) latestFedSec = lf;
         }
       }
     } catch {
-      // Fall back cleanly to snapshot-derived `latestFedDay`
+      // Fall back cleanly to snapshot-derived `latestFedSec`
     }
   }
+
+  const latestFedDay = latestFedSec > 0 ? Math.floor(latestFedSec / 86_400) : null;
+  const freshWakeEligible =
+    latestFedDay !== null &&
+    (latestFedDay >= todayUtc || (latestFedDay === todayUtc - 1 && nowSec - latestFedSec <= 600));
 
   let wakeStreak = prefs.wakeStreak;
   let bestWakeStreak = prefs.bestWakeStreak;
   let lastWakeDay = prefs.lastWakeDay;
-  if (latestFedDay !== null && linkLookupOk && latestFedDay > (lastWakeDay ?? -1)) {
-    const updated = await safeDb(() => recordWakeDay(canonical, latestFedDay!), {
+  if (freshWakeEligible && latestFedDay !== null && linkLookupOk && latestFedDay > (lastWakeDay ?? -1)) {
+    const updated = await safeDb(() => recordWakeDay(canonical, latestFedDay), {
       streak: wakeStreak,
       best: bestWakeStreak,
       lastWakeDay: lastWakeDay ?? latestFedDay,
