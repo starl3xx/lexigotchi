@@ -54,7 +54,7 @@ window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListene
 afterEach(cleanup);
 
 describe("the scene list", () => {
-  it("is nineteen faces in the picker's order: by how a face is got, then by the words it takes, each named once", () => {
+  it("is twenty faces in the picker's order: by how a face is got, then by the words it takes, each named once", () => {
     // Within one count, the order the owner's plan names them (2026-11-29): "3 words spelled: Stage,
     // Bookshelf, Writer’s desk / 5 words spelled: Bedtime, Spring, Winter hill / 10 words spelled:
     // Trophy case, Marquee, Telephone wire / Shop: Outer space, Sea floor, Night rooftop, Zen garden,
@@ -77,10 +77,11 @@ describe("the scene list", () => {
       "zengarden",
       "synthwave",
       "gondola",
+      "harborsunset",
       "holidays2026",
       "newyear2027",
     ]);
-    expect(SCENE_IDS).toHaveLength(19);
+    expect(SCENE_IDS).toHaveLength(20);
     expect(SCENES.map((s) => s.id)).toEqual([...SCENE_IDS]);
     expect(new Set(SCENES.map((s) => s.name)).size).toBe(SCENES.length);
     expect(SCENES.map((s) => s.name)).toEqual([
@@ -101,6 +102,7 @@ describe("the scene list", () => {
       "Zen Garden",
       "Synthwave",
       "Gondola",
+      "Harbor Sunset",
       "Holidays 2026",
       "New Year 2027",
     ]);
@@ -123,7 +125,7 @@ describe("the scene list", () => {
 
   it("has ids that share links and saved picks carry for good, the newer ones too", () => {
     // four came on 2026-11-28, seven on 2026-11-29 (the owner, of the seven's names and ids: "names are good")
-    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"]) {
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola", "harborsunset"]) {
       expect(isSceneId(id), id).toBe(true);
       expect(parseLinkScene(id), id).toBe(id);
       expect(storedScene(id), id).toBe(id);
@@ -204,6 +206,7 @@ describe("who has which face (the owner's plan)", () => {
     ["zengarden", null],
     ["synthwave", null],
     ["gondola", null],
+    ["harborsunset", null],
     ["holidays2026", null],
     ["newyear2027", null],
   ];
@@ -250,7 +253,7 @@ describe("who has which face (the owner's plan)", () => {
   });
 
   it("opens a Shop face only to a profile that has it, however many words it has spelled", () => {
-    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola"]);
+    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola", "harborsunset"]);
     for (const scene of SHOP_SCENES) {
       expect(isShopScene(scene)).toBe(true);
       expect(canUseScene(scene, 0)).toBe(false);
@@ -375,7 +378,7 @@ describe("what the picker says about the faces that open by words", () => {
   });
 
   it("gives each new face one short line, in the house's copy", () => {
-    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const) {
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola", "harborsunset"] as const) {
       const { blurb } = sceneMeta(id);
       expect(blurb.length, id).toBeGreaterThan(10);
       expect(blurb.length, id).toBeLessThan(50);
@@ -393,6 +396,7 @@ describe("what the picker says about the faces that open by words", () => {
       ["zengarden", "Zen Garden", "A rope bridge over raked sand."],
       ["synthwave", "Synthwave", "A grid road into a setting sun."],
       ["gondola", "Gondola", "Along a gondola, on a Venetian canal."],
+      ["harborsunset", "Harbor Sunset", "Two boats, and the sun going down."],
     ];
     for (const [id, name, blurb] of LINES) {
       expect(sceneMeta(id).name, id).toBe(name);
@@ -465,7 +469,7 @@ describe("the card's art (lib/cardArt)", () => {
     for (const { scene, tier } of every) expect(cardArt(scene, tier)).toBe(cardArt(scene, tier));
   });
 
-  // How many elements each of the seventeen places has, as the owner approved it (tests/face-pins
+  // How many elements each of the eighteen places has, as the owner approved it (tests/face-pins
   // holds the pictures themselves). A place is drawn far finer than the faces it replaced, and FIVE
   // are over the 400 this rule held every face to: the Trophy Case, Spring, the Bookshelf, Holidays
   // 2026, and, of the seven locked on 2026-11-29, Bedtime (403: three over). A locked drawing is
@@ -493,6 +497,7 @@ describe("the card's art (lib/cardArt)", () => {
     // 203 until its poles moved behind the boat, 205 until its version 4 (both decisions.md #125): the poles'
     // reflections are eight strokes longer each, and the boat's has one more layer
     gondola: 222,
+    harborsunset: 228,
     newyear2027: 211,
   };
 
@@ -504,9 +509,9 @@ describe("the card's art (lib/cardArt)", () => {
       if (approved === undefined) expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThan(400);
       else expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThanOrEqual(approved);
     }
-    // the seventeen places, and only they, are held to their own count; the largest is 600
+    // the eighteen places, and only they, are held to their own count; the largest is 600
     expect(Object.keys(APPROVED_SHAPES).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
-    expect(Object.keys(APPROVED_SHAPES)).toHaveLength(17);
+    expect(Object.keys(APPROVED_SHAPES)).toHaveLength(18);
     expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(600);
     expect(Object.entries(APPROVED_SHAPES).filter(([, n]) => n >= 400).map(([id]) => id).sort()).toEqual(["bedtime", "bookshelf", "holidays2026", "spring", "trophy"]);
     // each count is the picture's own, exactly: a face that lost a shape changed too
@@ -547,6 +552,7 @@ describe("the card's art (lib/cardArt)", () => {
       zengarden: "zgw",
       synthwave: "sww",
       gondola: "gdw",
+      harborsunset: "hsw",
       holidays2026: "w",
       newyear2027: "nyw",
     });
@@ -557,7 +563,7 @@ describe("the card's art (lib/cardArt)", () => {
     expect(cardArt("stock", "Rare")).toContain(CARD_LOOKS.Rare.ink);
     expect(cardArt("darkstock", "Rare")).not.toBe(cardArt("darkstock", "Mythic"));
     expect(cardArt("darkstock", "Rare")).toContain(CARD_LOOKS.Rare.tint);
-    for (const scene of ["stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const)
+    for (const scene of ["stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola", "harborsunset"] as const)
       expect(cardArt(scene, "Rare")).toBe(cardArt(scene, "Mythic"));
     // the list that says so is true of every face: a face changes with the rarity exactly when it is listed
     expect([...RARITY_FACES].sort()).toEqual(["darkstock", "stock"]);

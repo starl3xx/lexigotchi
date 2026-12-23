@@ -8,8 +8,9 @@
  * Stock (dark) / Unlocked at 3 words
  * spelled: Stage, Bookshelf, Writer’s desk / Unlocked at 5 words spelled: Bedtime, Spring, Winter
  * hill / Unlocked at 10 words spelled: Trophy case, Marquee, Telephone wire / Shop ($5 USDC each):
- * Outer space, Sea floor, Night rooftop, Zen garden, Synthwave, Gondola". Two
- * faces are outside that list, and are only given: New Year 2027 (below), and Holidays 2026, of
+ * Outer space, Sea floor, Night rooftop, Zen garden, Synthwave, Gondola". Harbor Sunset joined the
+ * Shop's faces on 2026-12-23 ("gondola and harbor sunset can go into the shop for $5"; decisions.md
+ * #144). Two faces are outside that list, and are only given: New Year 2027 (below), and Holidays 2026, of
  * which he said, on 2026-11-28, "Given to everyone for free
  * (airdrop/airmail)".
  *
@@ -30,15 +31,16 @@
  *   once. The chain game reads it from the claims themselves (lib/onchain/reads `readWordsHeld`,
  *   `spelled`); the practice game counts in its own store.
  * - **Bought in the Shop** (SHOP_SCENES; decisions.md #41): Outer Space, the Sea Floor, Night
- *   Rooftop, the Zen Garden, Synthwave, the Gondola. A player has one only once their profile has
+ *   Rooftop, the Zen Garden, Synthwave, the Gondola, Harbor Sunset. A player has one only once their profile has
  *   bought it (lib/shop/scenes says what "bought" is). Until the Shop lists one, nobody has it and
- *   the picker doesn't show it. **Which of the six the Shop lists is the owner's, a step at a
+ *   the picker doesn't show it. **Which of them the Shop lists is the owner's, a step at a
  *   time** (2026-11-29): "keep Outer space in the shop as it is (5 only), and only add Sea floor
  *   and Synthwave for $5 USDC but don't cap them at 5 each; they should be unlimited. Then on
  *   Tuesday we'll redeploy with all 6 in the shop ($5, unlimited)." Since the reset of 2026-12-02, Base
  *   Sepolia's Shop lists five (no supply limit), and the Gondola is switched off (the owner, that
- *   day: "let's not release gondola in the shop yet"), so nobody can get it and nothing a player
- *   reads names it (tests/faces-not-out-yet.test.ts). A bought face is the PROFILE's, for every word it holds,
+ *   day: "let's not release gondola in the shop yet"). On 2026-12-23 the owner approved the
+ *   Gondola and Harbor Sunset, $5 each. Until Base mainnet's Shop lists the two, nobody can get
+ *   them and nothing a player reads names them (tests/faces-not-out-yet.test.ts). A bought face is the PROFILE's, for every word it holds,
  *   and never the word's: a word that is sold reaches its buyer on the stock card.
  * - **Given by mail, never sold** (GIFT_SCENES): Holidays 2026 and New Year 2027. A profile has one
  *   only when the owner's console GAVE it (decisions.md #77, part 4: lib/inbox/gifts, table
@@ -84,6 +86,7 @@ export const SCENE_IDS = [
   "zengarden",
   "synthwave",
   "gondola",
+  "harborsunset",
   "holidays2026",
   "newyear2027",
 ] as const;
@@ -125,7 +128,7 @@ export function wordsToOpen(id: SceneId): number | null {
 }
 
 /** The scenes the Shop sells: a player's only once their profile has bought one. */
-export const SHOP_SCENES: readonly SceneId[] = ["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola"];
+export const SHOP_SCENES: readonly SceneId[] = ["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola", "harborsunset"];
 
 export function isShopScene(id: SceneId): boolean {
   return SHOP_SCENES.includes(id);
@@ -181,6 +184,7 @@ export const SCENES: readonly SceneMeta[] = [
   { id: "zengarden", name: "Zen Garden", blurb: "A rope bridge over raked sand.", inline: "the Zen Garden" },
   { id: "synthwave", name: "Synthwave", blurb: "A grid road into a setting sun." },
   { id: "gondola", name: "Gondola", blurb: "Along a gondola, on a Venetian canal.", inline: "the Gondola" },
+  { id: "harborsunset", name: "Harbor Sunset", blurb: "Two boats, and the sun going down." },
   { id: "holidays2026", name: "Holidays 2026", blurb: "A rug by the fire, snow at the window." },
   { id: "newyear2027", name: "New Year 2027", blurb: "Fireworks over the harbor at midnight." },
 ];

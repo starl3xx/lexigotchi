@@ -33,6 +33,7 @@ import { KNOLL, PLANET, SAG, WIRE, X0, X1, Y0, Y1, clip, dome, groundOf, hollow,
 import { bedtime } from "./faces/bedtime";
 import { bookshelf } from "./faces/bookshelf";
 import { gondola } from "./faces/gondola";
+import { harborsunset } from "./faces/harborsunset";
 import { holidays2026 } from "./faces/holidays2026";
 import { newyear2027 } from "./faces/newyear2027";
 import { marquee } from "./faces/marquee";
@@ -159,7 +160,7 @@ export function darkStock(L: CardLook): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The places: seventeen faces, each a drawing of its own in ./faces. The owner locked each as a
+// The places: eighteen faces, each a drawing of its own in ./faces. The owner locked each as a
 // final design, and tests/face-pins.test.ts holds each to the picture he approved, character for
 // character. So a drawing there changes only with his word, and then its pin changes in the same
 // commit.
@@ -171,7 +172,8 @@ export function darkStock(L: CardLook): string {
 //
 // Seven more, each locked on its own a day later (2026-11-29; the pins quote him face by face):
 // the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the
-// Gondola. And New Year 2027 (2026-12-23), to be given. lib/scenes says who has which.
+// Gondola. And two harbors of 2026-12-23: New Year 2027, to be given, and Harbor Sunset, the
+// Shop's. lib/scenes says who has which.
 // ---------------------------------------------------------------------------------------------
 
 // Standing on a curve (./faceParts says how). Each face draws its ground as the very circle the
@@ -328,6 +330,7 @@ const ART: Record<SceneId, (L: CardLook) => string> = {
   zengarden: () => zengarden(),
   synthwave: () => synthwave(),
   gondola: () => gondola(),
+  harborsunset: () => harborsunset(),
   holidays2026: () => holidays2026(),
   newyear2027: () => newyear2027(),
 };

@@ -36,7 +36,7 @@ const serifBold = readFileSync(join(process.cwd(), CARD_SERIF_FILE));
  *
  * Operator-only PNG renderer for the Admin Card Studio. Uses the exact same Satori `wordCard` and
  * `wordCardBack` renderers as `/s/[text]/card` and `/s/[text]/back`, while unlocking arbitrary
- * 1–10 letter words (dictionary or non-dictionary), all 19 card faces, any rarity / ascension
+ * 1–10 letter words (dictionary or non-dictionary), all 20 card faces, any rarity / ascension
  * stage, custom collab colors + stamp, custom card back details, and every aspect ratio.
  *
  * Strictly gated by `checkAdmin(req)` with `Cache-Control: no-store`.
