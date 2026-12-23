@@ -68,7 +68,9 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   // d6bba33dd967ca6eda60a165db56080a2b58cdf73f4f1043281047c3071fee65.
   holidays2026: { sha256: "6101f749ae77158ff6f4e9826a01edb614465bba8494a25646a7727538f540a5", length: 153684 },
   // "Much better! Lock in New Year 2027 (that's the name we'll use)" (2026-12-23, of its second version)
-  newyear2027: { sha256: "f8ba7ada14c8a56c0c6bd07b41aa92ac05b38637551b694fc86e711146d94520", length: 103044 },
+  // Its posts seen from the eye's height: "same would go for the New Year version as well, right" (the same
+  // day). The picture before was f8ba7ada14c8a56c0c6bd07b41aa92ac05b38637551b694fc86e711146d94520.
+  newyear2027: { sha256: "fd52a73ad71a117abd5975f43081f1a6290c6a562ec692d42f295fedbe29ac43", length: 103012 },
   // The seven of 2026-11-29, each as he locked it that day, in his words.
   // "N6-C! Lock it in!" (N6-C was the petrol blue wall, one of three walls he was shown in place of the green.)
   // The audit: the inkwell's collar is as wide as its mouth (#12). The picture before the audit was

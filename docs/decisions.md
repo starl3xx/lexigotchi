@@ -7637,6 +7637,10 @@ setter. All small, riding existing suite patterns.
       owner chose the place from four sketches, and locked its second version. It is a gift-only face
       (`GIFT_SCENES`), so it is never sold. Its token id would be 1002, and none is minted: the
       mailbox gives it.
+    - **The posts were redrawn the same day,** on the owner's word ("same would go for the New Year
+      version as well, right"): their tops are just under the eye's height, so they are seen nearly
+      edge-on, the rope turns are nearly straight, and the jetty's piles, lower down, curve a little
+      more at the foot. Nothing else in the picture changed, and nobody had the face yet.
     - **The send** is one press in the console's Broadcast tab, at **6pm ET / 23:00 UTC on December
       31, 2026**. It goes to everyone who has ever connected (`everyAccount`: a wallet sighting or a
       profile, one a profile), and not only to the players of the last 30 days. A wallet that first
