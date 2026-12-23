@@ -8,10 +8,10 @@
  *   across navigations and tabs.
  * - `THEME_INIT_SCRIPT` runs synchronously in `<head>` before paint to prevent a light flash
  *   when returning in Night Table mode.
- * - `toggleAppTheme(origin?)` uses the native View Transitions API (GPU-composited on two static
- *   snapshots, zero DOM repaints) for a subtle radial lamp pool anchored to the Parlor Lamp:
- *   Daylight expands outward from the lamp when turning lights on, and draws back into the lamp
- *   when turning lights off. Instant fallback for `prefers-reduced-motion` and older browsers.
+ * - `toggleAppTheme()` uses the native View Transitions API for a calm 240ms GPU dimmer fade
+ *   (old theme fades gently away over the fully-settled new theme, with CSS element transitions
+ *   paused during capture so buttons never stutter). Instant fallback for `prefers-reduced-motion`
+ *   and older browsers.
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -20,13 +20,6 @@ import { THEME_STORAGE_KEY, THEME_INIT_SCRIPT, type AppTheme } from "./themeInit
 export { THEME_STORAGE_KEY, THEME_INIT_SCRIPT, type AppTheme };
 
 const THEME_EVENT = "lexigotchi:theme-change";
-const TRANSITION_MS = 420;
-const TRANSITION_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
-
-export interface ThemeTransitionOrigin {
-  x: number;
-  y: number;
-}
 
 /** Monotonic id so an aborted transition's cleanup never strips a newer transition's attribute. */
 let transitionSeq = 0;
@@ -66,19 +59,6 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Locate a visible Parlor Lamp button when toggled from Quick Jump or a keyboard shortcut. */
-function findVisibleLampOrigin(): ThemeTransitionOrigin | null {
-  if (typeof document === "undefined") return null;
-  const lamps = document.querySelectorAll<HTMLElement>("[data-parlor-lamp]");
-  for (const el of lamps) {
-    const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    }
-  }
-  return null;
-}
-
 function applyThemeInTransition(next: AppTheme, seq: number): void {
   if (transitionSeq !== seq) return;
   pendingTheme = null;
@@ -89,7 +69,7 @@ function applyThemeInTransition(next: AppTheme, seq: number): void {
   }
 }
 
-export function toggleAppTheme(origin?: ThemeTransitionOrigin): AppTheme {
+export function toggleAppTheme(): AppTheme {
   const current = pendingTheme ?? readAppTheme();
   const next: AppTheme = current === "night" ? "light" : "night";
 
@@ -103,15 +83,9 @@ export function toggleAppTheme(origin?: ThemeTransitionOrigin): AppTheme {
     return next;
   }
 
-  const point = origin ?? findVisibleLampOrigin();
   const seq = ++transitionSeq;
   pendingTheme = next;
-
-  if (point) {
-    document.documentElement.dataset.themeTransition = next === "night" ? "to-night" : "to-light";
-  } else {
-    delete document.documentElement.dataset.themeTransition;
-  }
+  document.documentElement.dataset.themeTransition = "dim";
 
   let vt: ViewTransition;
   try {
@@ -125,38 +99,9 @@ export function toggleAppTheme(origin?: ThemeTransitionOrigin): AppTheme {
     return next;
   }
 
-  if (point) {
-    const x = Math.round(point.x);
-    const y = Math.round(point.y);
-    const maxRadius = Math.ceil(
-      Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)),
-    );
-    const startCircle = `circle(0px at ${x}px ${y}px)`;
-    const endCircle = `circle(${maxRadius}px at ${x}px ${y}px)`;
-    const goingNight = next === "night";
-
-    vt.ready
-      .then(() => {
-        if (transitionSeq !== seq) return;
-        try {
-          document.documentElement.animate(
-            { clipPath: goingNight ? [endCircle, startCircle] : [startCircle, endCircle] },
-            {
-              duration: TRANSITION_MS,
-              easing: TRANSITION_EASE,
-              fill: "forwards",
-              pseudoElement: goingNight ? "::view-transition-old(root)" : "::view-transition-new(root)",
-            },
-          );
-        } catch {
-          /* browser refused pseudo-element animation; theme still updated cleanly */
-        }
-      })
-      .catch(() => {
-        /* aborted by a newer click or unsupported snapshot */
-      });
-  }
-
+  vt.ready.catch(() => {
+    /* aborted by a newer transition */
+  });
   vt.finished
     .catch(() => {
       /* aborted by a newer transition */
@@ -193,7 +138,7 @@ function subscribeTheme(onChange: () => void): () => void {
 
 export function useAppTheme() {
   const theme = useSyncExternalStore<AppTheme>(subscribeTheme, readAppTheme, () => "light");
-  const toggle = useCallback((origin?: ThemeTransitionOrigin) => toggleAppTheme(origin), []);
+  const toggle = useCallback(() => toggleAppTheme(), []);
   const set = useCallback((t: AppTheme) => setAppTheme(t), []);
   return { theme, isNight: theme === "night", toggle, set };
 }

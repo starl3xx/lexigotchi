@@ -65,6 +65,7 @@ card carries no name. New places draw the lockup; none sets the name in type.
 | File | Use |
 |---|---|
 | `public/brand/lockup-email.png` | The emails' header. The card's paper is IN the picture (a clear ground would vanish in a mail program that turns a page dark). 507 × 108, shown at 169 × 36. |
+| `public/brand/logo-b-192.png` | B, the blue-ground seal at 192 × 192, for circular `@lexigotchi` profile avatars on the site (e.g., the landing page X feed popup). |
 | `docs-site/logo/lockup.svg`, `lockup-on-dark.svg` | The player docs' logo, for light and dark. The same drawings as the two files above. |
 | `public/favicon.ico` | The site's `/favicon.ico`, for a robot or an old app that asks for that address by habit (every page names `/icon-192.png` in a tag, so a browser does not need it). A at 16, 32, and 48 pixels, as uncompressed bitmaps (`lib/cardArt/ico`). |
 | `public/brand/collection/letters-8.png`, `words-8.png` | The NFT collections' own pictures, 1,024 square: A for "Lexigotchi Letters" and B for "Lexigotchi Words" (`lib/cardArt/collectionArt`; decisions.md #73, part 2). A marketplace shows them at 24 to 96 pixels, in a circle or a rounded square. The number in each name is the look's (`COLLECTION_ART_LOOK`, currently `8`): a new look is a new file. |
@@ -93,6 +94,7 @@ in @Stickers would leave the bot naming the old one.
 
 - The back of every card: pressed into the material in one ink (`src/lib/cardArt/seal.ts`).
 - The plastic case's sticker, in colour, inside its inner rule (decisions.md #89).
+- The `@lexigotchi` avatar in the landing page X feed popup (`public/brand/logo-b-192.png`, matching the X profile picture).
 
 Outside the game, A and B are the first two emoji and the last two stickers of the Telegram packs
 (above). Other places it could go (not built): round profile pictures on X, Farcaster, and Telegram; the

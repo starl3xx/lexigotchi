@@ -52,6 +52,8 @@ describe("LandingXPopup", () => {
       vi.advanceTimersByTime(1500);
     });
     expect(aside.className).toContain("is-visible");
+    const avatar = aside.querySelector("img");
+    expect(avatar?.getAttribute("src")).toBe("/brand/logo-b-192.png");
     expect(screen.getByText("Dec 21")).toBeTruthy();
     expect(screen.getByRole("link", { name: /View on X/ }).getAttribute("href")).toBe(SAMPLE_POSTS[0].url);
     expect(screen.getByRole("link", { name: "Follow on X" }).getAttribute("href")).toBe(

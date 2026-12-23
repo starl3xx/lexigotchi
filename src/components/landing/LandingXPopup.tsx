@@ -345,9 +345,9 @@ export function LandingXPopup({
       {/* Header: Avatar + Account + X link & Dismiss */}
       <div className="flex items-center justify-between gap-2 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-paper">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static brand icon route */}
-            <img src="/icon-image" alt="" width={36} height={36} decoding="async" className="h-full w-full object-cover" />
+          <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 border-ink bg-[#2a63d2]">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand seal matching @lexigotchi on X */}
+            <img src="/brand/logo-b-192.png" alt="" width={36} height={36} decoding="async" className="h-full w-full object-cover" />
           </span>
           <div className="min-w-0 leading-tight">
             <p className="truncate font-display text-sm font-extrabold text-ink">Lexigotchi</p>
