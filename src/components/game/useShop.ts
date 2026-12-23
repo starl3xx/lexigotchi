@@ -439,7 +439,7 @@ export function useShopView() {
     const sale = scene
       ? sceneSale({ known: scenes.known, bought: scenes.bought.has(scene), checking })
       : isCase
-        ? caseSale({ held: casesHeld, checking })
+        ? caseSale({ held: casesHeld, checking, wallet: !!address })
         : "sell";
     return {
       name: card.kind === "item" ? card.meta.name : card.name,
