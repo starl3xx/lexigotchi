@@ -1,16 +1,17 @@
 /**
- * Two card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86, #143):
+ * Three card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86, #143, #144):
  *
  * - **New Year 2027** is a gift, and a surprise until it is sent: at 6pm ET / 23:00 UTC on December
  *   31, 2026, to every wallet that has connected by then. Once it is out, the pull request that
  *   names it in the player docs takes it off this list.
- * - **Gondola** is a Shop face the Shop holds back: the redeploy of 2026-12-02 listed it, and the
- *   owner switched it off the same day ("let's not release gondola in the shop yet"). Until he
- *   switches it on, nobody can get it, so nothing a player reads may say it exists, is on sale,
+ * - **Gondola and Harbor Sunset** are Shop faces that Base mainnet's Shop doesn't list yet. The owner
+ *   held the Gondola back on 2026-12-02 ("let's not release gondola in the shop yet"), and gave his
+ *   word for both on 2026-12-23 ("gondola and harbor sunset can go into the shop for $5"). Until he
+ *   signs the two listings, nobody can get them, so nothing a player reads may say it exists, is on sale,
  *   or has a price. The player docs can't read a switch: they describe what a player can get
  *   today.
  *
- * The Shop sells six faces in all, and the owner lists them a step at a time (2026-11-29): "keep
+ * The owner lists the Shop's faces a step at a time (2026-11-29, of the first six): "keep
  * Outer space in the shop as it is (5 only), and only add Sea floor and Synthwave for $5 USDC but
  * don't cap them at 5 each; they should be unlimited. Then on Tuesday we'll redeploy with all 6 in
  * the shop ($5, unlimited)." So **the Sea Floor left this list on 2026-11-29, in the pull request
@@ -38,7 +39,7 @@ import { STUDIO_RANDOM_SKIP } from "@/lib/admin/cardStudio";
 const ROOT = resolve(__dirname, "..");
 
 /** The faces nobody can get yet. A face leaves this list the day a player can have it. */
-const NOT_OUT_YET: readonly SceneId[] = ["gondola", "newyear2027"];
+const NOT_OUT_YET: readonly SceneId[] = ["gondola", "harborsunset", "newyear2027"];
 
 function walk(dir: string, keep: (path: string) => boolean): string[] {
   const out: string[] = [];
@@ -77,8 +78,8 @@ describe("the faces nobody can get yet", () => {
     expect(NOT_OUT_YET).not.toContain("space");
   });
 
-  it("is the Gondola, which the Shop still holds back, and New Year 2027, which is not sent yet (Holidays 2026 was, on 2026-12-22)", () => {
-    expect([...NOT_OUT_YET].sort()).toEqual(["gondola", "newyear2027"]);
+  it("is the Gondola and Harbor Sunset, which the Shop doesn't list yet, and New Year 2027, which is not sent yet (Holidays 2026 was, on 2026-12-22)", () => {
+    expect([...NOT_OUT_YET].sort()).toEqual(["gondola", "harborsunset", "newyear2027"]);
     expect(GIFT_SCENES).toContain("holidays2026");
     expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave"]);
     // a face that opens by words is never on it: every player can earn one from the day it ships
@@ -118,6 +119,8 @@ describe("the faces nobody can get yet", () => {
     expect(namesOf("gondola").test("along a gondola")).toBe(true); // the id is the plain word here too
     expect(namesOf("gondola").test("scene=gondola")).toBe(true);
     expect(namesOf("zengarden").test("a garden of words")).toBe(false);
+    expect(namesOf("harborsunset").test("the Harbor  Sunset face")).toBe(true);
+    expect(namesOf("harborsunset").test("Perched on the line at sunset")).toBe(false);
     expect(namesOf("gondola").test("Synthwave is in the Shop")).toBe(false);
   });
 });

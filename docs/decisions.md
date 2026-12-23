@@ -7655,6 +7655,19 @@ setter. All small, riding existing suite patterns.
     - **Until it is sent it is a surprise:** no player copy names it
       (`tests/faces-not-out-yet.test.ts`). The player docs name it once it is out.
 
+144. **The Gondola and Harbor Sunset go into the Shop, $5 each.** (starl3xx, 2026-12-23: "gondola and
+     harbor sunset can go into the shop for $5".)
+    - **Harbor Sunset** (`harborsunset`) is a new Shop face: the harbor of New Year 2027 on a summer
+      evening, with the sun going down behind the town, two boats, and gulls. The owner asked for "same
+      'location' but at sunset w/clouds and birds and 2 boats instead of 1", and locked its third
+      version the same day ("harbor sunset v3 is beautiful; lock it in"). It is flat ground and a light
+      face, so it is in no other list. Its pin is in `tests/face-pins.test.ts`.
+    - **The Gondola** is its version 4 (#125). It was held back on 2026-12-02.
+    - **No supply limit** on either, as for the Shop's other five.
+    - **The order:** this code first, because a build that doesn't know a face draws the stock card for
+      it; then the two `shop_items` rows; then the two listings from the Ledger; then the player docs,
+      which name a face only once a player can buy it (`tests/faces-not-out-yet.test.ts`).
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):

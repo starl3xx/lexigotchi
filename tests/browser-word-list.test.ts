@@ -157,6 +157,7 @@ describe("the check over the built code (scripts/check-bundle-words.ts)", () => 
   it("runs after every build", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
     expect(pkg.scripts.postbuild).toBe("npm run check:bundle");
-    expect(pkg.scripts["check:bundle"]).toBe("tsx scripts/check-bundle-words.ts");
+    // first, and joined by && alone, so its failure fails the build (the drawings' check follows it)
+    expect(pkg.scripts["check:bundle"]).toMatch(/^tsx scripts\/check-bundle-words\.ts( && [^&|;]+)*$/);
   });
 });

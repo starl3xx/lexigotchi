@@ -22,7 +22,7 @@ describe("what a Shop item is", () => {
     // the owner's plan, 2026-11-29: "Shop ($5 USDC each): Outer space, Sea floor, Night rooftop, Zen
     // garden, Synthwave, Gondola". Which of the six the Shop LISTS is a `shop_items` row and his
     // transaction, never this list: an unlisted face is on sale to nobody (scenesOnSale, below).
-    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola"]);
+    expect([...SHOP_SCENES]).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave", "gondola", "harborsunset"]);
   });
 
   it("is no scene with no row (the test network's placeholder item), another kind, or no art", () => {

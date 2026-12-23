@@ -11,7 +11,7 @@
     "dev": "next dev",
     "build": "next build",
     "postbuild": "npm run check:bundle",
-    "check:bundle": "tsx scripts/check-bundle-words.ts",
+    "check:bundle": "tsx scripts/check-bundle-words.ts && tsx scripts/check-bundle-art.ts",
     "start": "next start",
     "derive": "tsx scripts/derive-economy.ts",
     "derive:stats": "tsx scripts/derive-dictionary-stats.ts",

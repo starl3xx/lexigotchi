@@ -235,6 +235,11 @@ kept by looking and by comparing the two renderers (section 4).
   undrawn. The cause was not pinned down: locked faces do share such gradients (the Writer's
   Desk's shades three shapes), and the comparison at ship found nothing missing in them. Of the
   seven faces' 61 gradients, 51 are in the card's units. A gradient on a stroke is fine.
+- **Look at the BUILT site's picture** (`npm run build`, `next start`, `/s/HEYOO/card?scene=<id>`), not
+  only the source's. The build's minifier can cut a drawing's markup in the server's code: Harbor
+  Sunset came out as blank paper there with every test green, because three shapes with the same
+  constants were written out one after another. `npm run check:bundle` fails such a build
+  (`scripts/check-bundle-art.ts`); the cure is to draw them through one function.
 - **At most about three faint layers stacked** on one area: eight drifted in tone on the server.
 - **Lines that crowd toward a horizon turn to moire:** let far furrows and grid lines fade out
   or drop out with distance.

@@ -30,6 +30,7 @@ describe("what can be sent", () => {
       ["zengarden", true],
       ["synthwave", true],
       ["gondola", true],
+      ["harborsunset", true],
     ]);
     expect(faces[2].why).toMatch(/listed in the Shop/);
     // never a free face (everyone has those already), nor one that opens by words (it is earned):
@@ -42,10 +43,10 @@ describe("what can be sent", () => {
     // USDC ... Then on Tuesday we'll redeploy with all 6 in the shop". The console reads what is
     // listed from the `shop_items` rows, so nothing here changes on either day.
     const threeListed = new Set(["space", "seafloor", "synthwave"]);
-    expect(giftableFaces(threeListed).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026", "newyear2027", "rooftop", "zengarden", "gondola"]);
+    expect(giftableFaces(threeListed).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026", "newyear2027", "rooftop", "zengarden", "gondola", "harborsunset"]);
     const ok = { sendId: "send-0001", title: "A new face", body: "For you." };
     for (const face of ["seafloor", "synthwave"]) expect(mailingProblem({ ...ok, face }, threeListed), face).toMatch(/listed in the Shop/);
-    for (const face of ["rooftop", "zengarden", "gondola"]) expect(mailingProblem({ ...ok, face }, threeListed), face).toBeNull();
+    for (const face of ["rooftop", "zengarden", "gondola", "harborsunset"]) expect(mailingProblem({ ...ok, face }, threeListed), face).toBeNull();
     const allSix = new Set<string>(SHOP_SCENES);
     expect(giftableFaces(allSix).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026", "newyear2027"]);
   });
