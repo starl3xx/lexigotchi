@@ -17,12 +17,18 @@ import {
   buildLeaderboards,
   buildMonthlyLeaderboards,
   readYieldPot,
+  readBountyPot,
   scanDraws,
   scanWorld,
   type BoardKey,
   type BoardRow,
   type WorldDraw,
 } from "@/lib/world";
+import { NETWORK } from "@/lib/onchain/network";
+import { THEMES } from "@/lib/themes";
+import { currentBountyPeriod, resolveThemeForPeriod } from "@/lib/bountyThemes";
+import { readBountyThemeOverridesStrict } from "@/lib/db/bountyThemes";
+import { bountyFieldOf, type BountyField } from "@/lib/bountyField";
 import { type PublicFace } from "@/lib/profile/rules";
 import { playerFaces } from "@/lib/profile/faces";
 
@@ -48,6 +54,11 @@ export interface WorldResponse {
    * (lib/wordCost.ts dailyEarnEstimate). Absent when either read failed.
    */
   yieldToday?: { pot: number; weight: number };
+  /**
+   * The words in this week's bounty now, their weights, and how many players hold them
+   * (lib/bountyField). Absent when the week's theme couldn't be read, which is never "nobody".
+   */
+  bounty?: BountyField;
   /** Secret words revealed so far → their draw number (1 = the first; not a date). */
   drawn?: Record<string, number>;
   /**
@@ -92,12 +103,15 @@ let inflight: Promise<WorldNow> | null = null;
 async function build(): Promise<WorldNow> {
   // The pot and the past days are extras (the Market, the Jackpot page): a failed read leaves them
   // out, never the world.
-  const [snap, links, pot, past, book] = await Promise.all([
+  const nowMs = Date.now();
+  const [snap, links, pot, past, book, themes, bountyPot] = await Promise.all([
     scanWorld(),
     loadLinkMap(),
     readYieldPot().catch(() => null),
     scanDraws().catch(() => undefined),
     loadSets().catch(() => null),
+    readBountyThemeOverridesStrict(NETWORK.id).then((overrides) => ({ overrides })).catch(() => null),
+    readBountyPot(nowMs).catch(() => null),
   ]);
   // A round whose word is held back shows no word until its set is released, and a held word is in
   // no list of drawn words (decisions.md #97). Sets that can't be read hide every rolled-over word.
@@ -145,6 +159,9 @@ async function build(): Promise<WorldNow> {
   const { profiles, resolved } = await playerFaces(shown);
   const lookedUpFaces = new Set([...(resolved ?? [])].map((a) => a.toLowerCase()));
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
+  const period = currentBountyPeriod(nowMs);
+  const theme = themes && resolveThemeForPeriod(period, themes.overrides);
+  const bounty = theme === null ? undefined : bountyFieldOf({ period, theme, weights: snap.bountyWeights, owners, matches: THEMES[theme].test, accountOf: links.accountOf, pot: bountyPot });
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
   return {
     body: {
@@ -159,6 +176,7 @@ async function build(): Promise<WorldNow> {
       monthLabel: snap.monthLabel,
       profiles,
       yieldToday,
+      bounty,
       drawn,
       draws,
       numbers,

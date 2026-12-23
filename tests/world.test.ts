@@ -61,7 +61,7 @@ describe("buildLeaderboards", () => {
     ],
     letters: { [A]: { lower: 3, upper: 0 }, [B]: { lower: 20, upper: 2 } },
     wins: { [B]: { count: 1, amount: 500 }, [A]: { count: 1, amount: 900 } },
-    yieldWeight: 0, weights: {},
+    yieldWeight: 0, weights: {}, bountyWeights: {},
   };
   const boards = buildLeaderboards(snap);
 
@@ -101,7 +101,7 @@ describe("buildLeaderboards with linked wallets", () => {
     ],
     letters: { [B]: { lower: 3, upper: 2 }, [C]: { lower: 1, upper: 0 } },
     wins: { [B]: { count: 1, amount: 100 }, [A]: { count: 1, amount: 50 } },
-    yieldWeight: 0, weights: {},
+    yieldWeight: 0, weights: {}, bountyWeights: {},
   };
 
   it("sums every wallet in an account into one row, named by the account", () => {
@@ -178,6 +178,7 @@ describe("meaningful leaderboard tie-breakers", () => {
       letters: { [P3]: { lower: 10, upper: 0 } },
       wins: {},
       yieldWeight: 0,
+      bountyWeights: {},
       weights: {},
     };
     const boards = buildLeaderboards(snap, Infinity);
@@ -208,6 +209,7 @@ describe("meaningful leaderboard tie-breakers", () => {
         [P3]: { count: 1, amount: 500 },
       },
       yieldWeight: 0,
+      bountyWeights: {},
       weights: {},
     };
     const boards = buildLeaderboards(snap, Infinity);
