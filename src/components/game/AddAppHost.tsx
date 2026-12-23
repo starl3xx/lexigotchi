@@ -4,8 +4,10 @@
  * the app. Twice at most, ever, and never twice in one visit:
  *
  *   1. After their first daily or pack mint.
- *   2. On a later visit, when they stake a word or wake one (the owner, 2026-12-23): the word now
- *      needs them every day, and the app added is how Farcaster can remind them.
+ *   2. On a later visit, once they have a staked word and none is left to wake (the owner's ask,
+ *      2026-12-23): the word needs them every day, and the app added is how Farcaster can remind
+ *      them. Told from the words on screen, never from whether an action landed: the browser can't
+ *      prove that, and four tries at it each left a gap (Bugbot on #667).
  *
  * What was shown lives in localStorage — the no-backend stand-in for LHAW's "has seen onboarding" /
  * "has added mini app" rows. A player who added the app and took it off before the second nudge
@@ -16,7 +18,8 @@
  * nothing.
  */
 import { useEffect, useRef } from "react";
-import { useGame } from "./state";
+import { wordsToFeed } from "./feedAll";
+import { useGame, type OwnedWord } from "./state";
 import { useAddMiniApp } from "./useAddMiniApp";
 
 const FIRST_KEY = "lexigotchi:addapp-prompted:v1";
@@ -39,14 +42,18 @@ function markPrompted(key: string) {
   }
 }
 
+/** The player's own word is staked, and nothing is left to wake: a quiet moment with a reason to ask. */
+export const allLookedAfter = (words: readonly OwnedWord[]): boolean =>
+  words.some((w) => w.mine && w.staked) && wordsToFeed(words).length === 0;
+
 /** One nudge a visit, however often this mounts. */
 let shownThisVisit = false;
 
 export function AddAppHost() {
   const { state, openSheet } = useGame();
   const { added, inFarcaster, ready } = useAddMiniApp();
-  const { mintCount, careCount = 0, sheet } = state;
-  const cared = careCount > 0;
+  const { mintCount, sheet, words } = state;
+  const lookedAfter = allLookedAfter(words);
 
   // The store makes a new `openSheet` on every update: read through a ref, so an update never
   // starts the wait below again.
@@ -71,14 +78,14 @@ export function AddAppHost() {
       open.current({ kind: "addapp" });
       return;
     }
-    if (!cared || wasPrompted(CARE_KEY)) return;
+    if (!lookedAfter || wasPrompted(CARE_KEY)) return;
     const id = window.setTimeout(() => {
       shownThisVisit = true;
       markPrompted(CARE_KEY);
       open.current({ kind: "addapp" });
     }, CARE_SETTLE_MS);
     return () => window.clearTimeout(id);
-  }, [ready, inFarcaster, added, mintCount, sheet, cared]);
+  }, [ready, inFarcaster, added, mintCount, sheet, lookedAfter]);
 
   return null;
 }

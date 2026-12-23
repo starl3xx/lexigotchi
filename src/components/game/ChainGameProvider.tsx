@@ -854,14 +854,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
   // Real envelopes torn open in this session for the connected wallet; drives post-mint nudges
   // (AddAppHost in Farcaster and WebRemindersHost on the open web).
   const [sessionMints, setSessionMints] = useState(0);
-  // The player's own stakes and wakes, per wallet that sent them, so one that ends after a switch is
-  // never the next wallet's. Counted only when the chain shows it: a send may still revert. One slower
-  // than the wait is missed, and the next day's wake counts (Bugbot on #667).
-  const [cares, setCares] = useState<Readonly<Record<string, number>>>({});
-  const cared = useCallback((by: string | undefined) => {
-    if (by) setCares((c) => ({ ...c, [by]: (c[by] ?? 0) + 1 }));
-  }, []);
-  const careCount = (address && cares[address]) || 0;
   const state: GameState = useMemo(() => {
     const unionLetters = chain.player ? sumLetterCounts([chain.player.letters, othersLettersQ.data ?? []]) : null;
     return {
@@ -912,7 +904,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       bountyTheme: resolveThemeForPeriod(bountyPeriod, bountyThemesQ.data),
       bountyThemeKnown: bountyThemesQ.data !== undefined,
       mintCount: sessionMints,
-      careCount,
       freeSnackUsed,
       freeSnackState,
       jackpotWord: "",
@@ -920,7 +911,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     };
   },
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.params, chain.player, othersLettersQ.data, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, bountyPeriod, bountyThemesQ.data, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState, sessionMints, careCount],
+    [ui, status, chain.error, chain.params, chain.player, othersLettersQ.data, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, bountyPeriod, bountyThemesQ.data, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState, sessionMints],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */
@@ -2756,9 +2747,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const w = state.words.find((x) => x.word === word);
         if (!w || !chain.player) return Promise.resolve(false);
         const staking = !w.staked;
-        const startAddress = address;
-        return track(staking ? `Staking ${word}` : `Unstaking ${word}`, async (run) => {
-          const landed = await sendAndSettle(
+        return track(staking ? `Staking ${word}` : `Unstaking ${word}`, (run) =>
+          sendAndSettle(
             run,
             staking ? `Stake ${word}` : `Unstake ${word}`,
             () => (staking ? stakeCalls(tokenIdOf(word), chain.player!) : unstakeCalls(tokenIdOf(word))),
@@ -2775,10 +2765,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               },
               pending: `Sent. ${word} will show as ${staking ? "staked" : "unstaked"} once the chain confirms it.`,
             },
-          );
-          if (staking && landed) cared(startAddress);
-          return landed;
-        }, false);
+          ), false);
       },
 
       feed: (word: string) => {
@@ -2808,7 +2795,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             () => (sent = true),
           );
           await reconcileFreeSnack(voucher, staker, startAddress, startQueryKey, sent, seen);
-          if (seen) cared(startAddress);
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
@@ -2849,7 +2835,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             () => (sent = true),
           );
           await reconcileFreeSnack(voucher, firstStaker, startAddress, startQueryKey, sent, seen);
-          if (seen) cared(startAddress);
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
