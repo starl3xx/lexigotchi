@@ -180,13 +180,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `Uncommon`, `Rare`, `Legendary`, `Mythic`) when introducing rarity, and never show unlaunched
   features or held partner/themed set words;
   (2) **Typography, color & brand marks** — no trailing periods at the end of caption lines or
-  social paragraphs; render leading `...` ellipses as round SVG dots (never Söhne’s square period
-  glyph); highlight `$WORD` in Lexigotchi display gold (`#b07d20`, `gold.deep`) wherever it appears
-  in captions; pair `Base` on end cards with the official Base Blue (`#0000ff`) rounded square mark;
-  style CTA `lexigotchi.fun` pills in Lexigotchi candy red (`#bd3d35`, `candy.deep`) with cream text
-  (`#fbf4e3`), crisp ink border (`#1b1714`), and hard cel offset shadow; align any card highlight
-  outlines concentrically to the card’s exact `(w, h)` box with equal padding on all four sides and
-  clean spacing between adjacent cards;
+  social paragraphs; **never render Söhne’s square dots/bullets/periods** — render ALL ellipses
+  (`...`), middle dots/bullets (`·`, `•`), and periods (`.`, including domain dots like
+  `lexigotchi.fun`) as crisp round SVG circles (`<circle>`); highlight `$WORD` in Lexigotchi
+  display gold (`#b07d20`, `gold.deep`) wherever it appears in captions; pair `Base` on end cards
+  with the official Base Blue (`#0000ff`) rounded square mark; style CTA `lexigotchi.fun` pills in
+  Lexigotchi candy red (`#bd3d35`, `candy.deep`) with cream text (`#fbf4e3`), crisp ink border
+  (`#1b1714`), and hard cel offset shadow; **concentric card corners in every video** — always build
+  video card fronts from the live repo’s concentric corner geometry (`CARD_CORNER = 26 / 1200`,
+  `CARD_MEDALLION_OUTER_R = 13`, never stale `0.026` snapshots) and wrap every card in a full
+  `#1b1714` outer ink border with `outerR = innerR + bw` matching `.card-stand`’s `--card-r` on all
+  four corners; align any card highlight outlines concentrically to the card’s exact `(w, h)` box
+  with equal padding on all four sides and clean spacing between adjacent cards;
   (3) **Sound & mastering** — use real in-game `public/sfx/` sounds transient-aligned to visual
   frames (high-passed at 60 Hz) over a beat-locked, zero-vocal instrumental groove (no vocal/choir
   stabs in music, and avoid overusing `mail/rare.mp3` or `ascend/holo.mp3` choir swells in promo
