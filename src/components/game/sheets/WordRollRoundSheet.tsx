@@ -21,6 +21,7 @@ import {
   allRaisedPercent,
   clearWordRoundLaunch,
   getWordRoundLaunch,
+  nextWordRound,
   roundHeadline,
   sanitizeWordPick,
   tally,
@@ -73,6 +74,9 @@ export function WordRollRoundSheet({
   });
   const [phase, setPhase] = useState<Phase>(hasLaunch && picked.length > 0 ? "rolling" : "pick");
   const [results, setResults] = useState<WordRoundResult[]>([]);
+  // Every slot raised while this sheet is open: the chain's read can lag by more than one round, and a
+  // slot already raised must never be offered again.
+  const [raisedHere, setRaisedHere] = useState<number[]>([]);
   const [note, setNote] = useState("");
   const [syncOutcome, setSyncOutcome] = useState<WordRoundOutcome | null>(null);
   const [shrug, setShrug] = useState(false);
@@ -109,6 +113,7 @@ export function WordRollRoundSheet({
     }
     setPicked(o.results.map((r) => r.pos));
     setResults(o.results);
+    setRaisedHere((was) => [...was, ...o.results.filter((r) => r.success === true).map((r) => r.pos)]);
     setNote(o.note ?? "");
     setPhase("done");
   }, []);
@@ -216,12 +221,15 @@ export function WordRollRoundSheet({
   const pickedLetterIndexes = picked.map((p) => charToIdx(wordText[p]));
   const pickShort = picked.length > 0 && !g.canAfford(cost);
 
-  const misses = results.filter((r) => r.success === false).map((r) => r.pos);
-  // Combine live upper state with newly raised results from this round (in case chain refresh lags).
-  const afterUpper = upperNow.map((up, i) => up || results.some((r) => r.pos === i && r.success === true));
+  // Combine live upper state with the slots raised in this sheet (in case chain refresh lags).
+  const afterUpper = upperNow.map((up, i) => up || raisedHere.includes(i));
   const nowFullyRaised = afterUpper.every(Boolean);
-  const remainingDistinct = wordRoundPositions(wordText, afterUpper);
-  const nextPositions = misses.length > 0 ? misses : remainingDistinct;
+  const { positions: nextPositions, copies } = nextWordRound(wordText, afterUpper, results);
+  // "s again and the next i": the misses, then the copies a raised letter makes room for.
+  const nextNames = (again: boolean) =>
+    nextPositions
+      .filter((pos) => results.some((r) => r.pos === pos && r.success === false) === again)
+      .map((pos) => (again ? `${wordText[pos].toLowerCase()} again` : `the next ${wordText[pos].toLowerCase()}`));
   const nextCost = price * nextPositions.length;
   const canRollNext = phase === "done" && finishing === 0 && nextPositions.length > 0;
   const nextShort = canRollNext && !g.canAfford(nextCost);
@@ -359,6 +367,11 @@ export function WordRollRoundSheet({
             {missed > 0 && (
               <p className="text-sm text-ink/70">The letters that missed are untouched, never burned, and their next roll is likelier.</p>
             )}
+            {canRollNext && copies > 0 && (
+              <p className="text-sm text-ink/70">
+                Next roll: {new Intl.ListFormat("en").format([...nextNames(true), ...nextNames(false)])}.
+              </p>
+            )}
             {note && <p className="mt-1 text-sm text-ink/70">{note}</p>}
           </div>
         )}
@@ -390,11 +403,13 @@ export function WordRollRoundSheet({
             </Button>
             {canRollNext && (
               <Button variant="gold" className="flex-1" disabled={nextShort} onClick={() => roll(nextPositions)}>
-                {misses.length > 0
-                  ? `${misses.length === 1 ? "Roll it again" : `Roll ${misses.length} again`} · ${fmtWord(nextCost)} ${unit}`
-                  : nextPositions.length === 1
-                    ? `Roll ${wordText[nextPositions[0]].toLowerCase()} · ${fmtWord(nextCost)} ${unit}`
-                    : `Roll ${nextPositions.length} left · ${fmtWord(nextCost)} ${unit}`}
+                {copies > 0
+                  ? `Roll ${nextPositions.length} letters · ${fmtWord(nextCost)} ${unit}`
+                  : missed > 0
+                    ? `${missed === 1 ? "Roll it again" : `Roll ${missed} again`} · ${fmtWord(nextCost)} ${unit}`
+                    : nextPositions.length === 1
+                      ? `Roll ${wordText[nextPositions[0]].toLowerCase()} · ${fmtWord(nextCost)} ${unit}`
+                      : `Roll ${nextPositions.length} left · ${fmtWord(nextCost)} ${unit}`}
               </Button>
             )}
           </div>

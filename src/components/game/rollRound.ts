@@ -140,6 +140,31 @@ export function sanitizeWordPick(word: string, upper: readonly boolean[], picked
   return out;
 }
 
+/** What the result offers to roll next: the misses again, and the next copy of each raised letter. */
+export interface NextWordRound {
+  positions: number[];
+  /** How many of `positions` are another copy of a letter this round raised. */
+  copies: number;
+}
+
+/**
+ * The next round of a word, after `results` (`upper` already counts what they raised). A round rolls
+ * one copy of a letter, so when a repeated letter is raised its next lowercase copy joins the misses:
+ * the player asked for the letter and could not pick both (starl3xx, 2026-12-23, on sCifi). A letter
+ * the player left out stays out while anything they did pick is still to do; when nothing is, the
+ * rest of the word is offered. At most one position per letter.
+ */
+export function nextWordRound(word: string, upper: readonly boolean[], results: readonly WordRoundResult[]): NextWordRound {
+  const misses = results.filter((r) => r.success === false).map((r) => r.pos);
+  const left = wordRoundPositions(word, upper);
+  if (misses.length === 0) return { positions: left, copies: 0 };
+  const letterAt = (pos: number) => word[pos].toUpperCase();
+  const missed = new Set(misses.map(letterAt));
+  const raised = new Set(results.filter((r) => r.success === true).map((r) => letterAt(r.pos)));
+  const copies = left.filter((pos) => raised.has(letterAt(pos)) && !missed.has(letterAt(pos)));
+  return { positions: [...misses, ...copies].sort((a, b) => a - b), copies: copies.length };
+}
+
 /**
  * The letters a round may hold: one of each lowercase letter the CONNECTED wallet holds, a to z.
  * Its own wallet only, because the contract checks `msg.sender`'s balance (a linked wallet's letters
