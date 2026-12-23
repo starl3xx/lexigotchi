@@ -147,8 +147,9 @@ const iso = (ms: number) => new Date(ms).toISOString();
  * The sightings that belong to a game opened at `openedAt`. A sighting names no network, and the
  * table holds the beta's too, so on Base only a wallet seen from the opening on counts (the owner,
  * 2026-12-22: "i don't really care about beta players anymore, only mainnet"). One row a wallet keeps
- * its first visit, its last, and a count of days, so for a wallet that was here in the beta the last
- * visit is all that is known about Base: the rest is null, never the beta's.
+ * its first visit, its last, and a count of days, so for a wallet first seen before the opening (in
+ * the beta, or on the closed game's page that day) the last visit is all that is known about Base:
+ * the rest is null, and such a player counts as new only from their first action on Base.
  */
 export function sightingsSince(sightings: readonly SightingInput[], openedAt: number): SightingInput[] {
   return sightings
@@ -315,7 +316,8 @@ export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: s
         ? {
             first: firstSighting?.sighting!.first ?? null,
             last: lastSighting.sighting!.last,
-            days: seen.some((r) => r.sighting!.days === null) ? null : Math.max(...seen.map((r) => r.sighting!.days!)),
+            // Null only when no wallet's days are known: an unknown one never hides another's floor.
+            days: seen.reduce<number | null>((most, r) => (r.sighting!.days === null ? most : Math.max(most ?? 0, r.sighting!.days)), null),
             firstVia: firstSighting?.sighting!.firstVia ?? null,
             lastVia: lastSighting.sighting!.lastVia,
           }

@@ -303,7 +303,7 @@ function PlayerTable({ rows, now, testnet }: { rows: PlayerGroup[]; now: number;
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   {when(r.firstSeen)}
-                  {r.sighting && <div className="text-[11px] text-ink/45">{r.sighting.firstVia ? `via ${r.sighting.firstVia}` : "here in the beta too"}</div>}
+                  {r.sighting && <div className="text-[11px] text-ink/45">{r.sighting.firstVia ? `via ${r.sighting.firstVia}` : "here before the opening"}</div>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   {ago(r.lastSeen, now)}

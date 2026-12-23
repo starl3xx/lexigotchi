@@ -117,6 +117,16 @@ describe("players since the game opened (the owner, 2026-12-22: mainnet players 
     expect(held.map((p) => p.address).sort()).toEqual([A, B].sort());
   });
 
+  it("keeps the days known on Base when another of the player's wallets has none (Bugbot on #652)", () => {
+    const base = inputs();
+    const [a] = onBase({
+      accountOf: (x) => (x === B ? A : x),
+      sightings: [base.sightings[0], { address: B, firstSeenAt: OPEN, lastSeenAt: OPEN + 86_400_000, daysSeen: 2, firstVia: "farcaster", lastVia: "farcaster", fid: null }],
+    });
+    expect(a.sighting).toMatchObject({ first: new Date(OPEN).toISOString(), days: 2, firstVia: "farcaster" });
+    expect(a.seenWallets).toBe(2); // so the tab shows "2+": a floor
+  });
+
   it("leaves a wallet first seen after the opening whole", () => {
     const s = { address: B, firstSeenAt: OPEN, lastSeenAt: OPEN + 5, daysSeen: 1, firstVia: "web", lastVia: "web", fid: null };
     expect(sightingsSince([s], OPEN)).toEqual([s]);
