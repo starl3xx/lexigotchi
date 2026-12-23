@@ -94,15 +94,15 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   useEffect(() => {
     if (linked) setLink(null);
   }, [linked]);
-  // Counted only after the server had said "not linked" for this wallet: a link made before, and read
-  // late, was not just turned on (Bugbot on #665).
+  // Counted only for a link made here, after the server had said "not linked" for this wallet while the
+  // row was up: an older link that is read late, or a kept answer, was not just turned on (Bugbot on #665).
   const unlinked = useRef<string | null>(null);
   useEffect(() => {
-    if (q.data === null) unlinked.current = p.address;
-    if (!linked || unlinked.current !== p.address) return;
+    if (q.data === null && q.isFetchedAfterMount) unlinked.current = p.address;
+    if (!linked || !link || unlinked.current !== p.address) return;
     unlinked.current = null;
     countStep("remindersOn", { by: "telegram" });
-  }, [q.data, linked, p.address]);
+  }, [q.data, q.isFetchedAfterMount, linked, link, p.address]);
 
   /** One call to the profile's Telegram route, with the session (asking for the sign-in if there is none). */
   const call = async (

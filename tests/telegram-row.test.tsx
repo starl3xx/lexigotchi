@@ -97,6 +97,19 @@ describe("Telegram reminders", () => {
     expect(counted.step).not.toHaveBeenCalled();
   });
 
+  it("never counts a link made elsewhere after a kept \"not linked\" answer (Bugbot on #665)", async () => {
+    linked = { name: "ann_plays" };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["telegramLink", A, "tok"], null, { updatedAt: 1 }); // old, so it is asked again
+    render(
+      <QueryClientProvider client={client}>
+        <TelegramRow p={{ address: A, sessionToken: "tok", ensureToken: async () => "tok" }} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("ann_plays")).toBeTruthy();
+    expect(counted.step).not.toHaveBeenCalled();
+  });
+
   it("never says a link expired once it has worked", async () => {
     linkLifeMs = 4000; // long enough to link, short enough to wait out
     show();
