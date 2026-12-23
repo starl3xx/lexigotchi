@@ -12,21 +12,28 @@ import { TelegramRow, type TelegramRowProfile } from "@/components/game/Telegram
 const opened = vi.hoisted(() => ({ urls: [] as string[] }));
 vi.mock("@/components/game/useShare", () => ({ useOpenUrl: () => async (url: string) => void opened.urls.push(url) }));
 
+const counted = vi.hoisted(() => ({ step: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({ countStep: counted.step }));
+
 const A = "0x00000000000000000000000000000000000000aa";
 const LINK = "https://t.me/lexigotchi_bot?start=code-0123456789abcdef";
 let calls: { method: string; token?: string; body?: unknown }[] = [];
-let linked: { name: string; tagged?: boolean | null } | null = null;
+let linked: { name: string; tagged?: boolean | null; linkedAt?: string } | null = null;
+/** Linked long ago, and linked as the test runs. */
+const OLDER = "2026-11-27T10:00:00.000Z";
+const justNow = () => new Date(Date.now() + 1).toISOString();
 /** How long the server says a link works. */
 let linkLifeMs = 15 * 60_000;
 let answer: (method: string, body?: { tagged?: boolean }) => { json: unknown };
 
 beforeEach(() => {
   calls = [];
+  counted.step.mockClear();
   linked = null;
   linkLifeMs = 15 * 60_000;
   opened.urls = [];
   answer = (method, body) => {
-    if (method === "POST") return { json: { ok: true, url: LINK, expiresAt: new Date(Date.now() + linkLifeMs).toISOString() } };
+    if (method === "POST") return { json: { ok: true, url: LINK, madeAt: new Date().toISOString(), expiresAt: new Date(Date.now() + linkLifeMs).toISOString() } };
     if (method === "DELETE") {
       linked = null;
       return { json: { ok: true, linked: null } };
@@ -70,10 +77,64 @@ describe("Telegram reminders", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Link Telegram" }));
     await screen.findByRole("button", { name: "Open Telegram" });
-    linked = { name: "ann_plays" }; // the player pressed Start over in Telegram
+    linked = { name: "ann_plays", linkedAt: justNow() }; // the player pressed Start over in Telegram
     await waitFor(() => expect(screen.getByText("ann_plays")).toBeTruthy(), { timeout: 5000 });
     expect(screen.queryByRole("button", { name: "Open Telegram" })).toBeNull();
     expect(screen.getByRole("button", { name: "Unlink" })).toBeTruthy();
+    expect(counted.step.mock.calls).toEqual([["remindersOn", { by: "telegram" }]]); // decisions.md #140
+  }, 8000);
+
+  it("never counts an older link that is read late as one just made (Bugbot on #665)", async () => {
+    linked = { name: "ann_plays", linkedAt: OLDER };
+    const draw = (sessionToken: string | null) => (
+      <QueryClientProvider client={client}>
+        <TelegramRow p={{ address: A, sessionToken, ensureToken: async () => "tok" }} />
+      </QueryClientProvider>
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(draw(null)); // no session yet, so the row can't know
+    fireEvent.click(await screen.findByRole("button", { name: "Link Telegram" }));
+    await screen.findByRole("button", { name: "Open Telegram" });
+    rerender(draw("tok"));
+    expect(await screen.findByText("ann_plays")).toBeTruthy();
+    expect(counted.step).not.toHaveBeenCalled();
+  });
+
+  it("never counts a link made elsewhere after a kept \"not linked\" answer (Bugbot on #665)", async () => {
+    linked = { name: "ann_plays", linkedAt: OLDER };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["telegramLink", A, "tok"], null, { updatedAt: 1 }); // old, so it is asked again
+    render(
+      <QueryClientProvider client={client}>
+        <TelegramRow p={{ address: A, sessionToken: "tok", ensureToken: async () => "tok" }} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("ann_plays")).toBeTruthy();
+    expect(counted.step).not.toHaveBeenCalled();
+  });
+
+  it("never counts an account linked elsewhere while the row was open, when a new link is made here (Bugbot on #665)", async () => {
+    show();
+    const button = await screen.findByRole("button", { name: "Link Telegram" });
+    linked = { name: "ann_plays", linkedAt: OLDER }; // the row still says "not linked"
+    fireEvent.click(button);
+    expect(await screen.findByText("ann_plays", {}, { timeout: 5000 })).toBeTruthy();
+    expect(counted.step).not.toHaveBeenCalled();
+  }, 8000);
+
+  it("counts a link made here when the row opened on a kept, fresh \"not linked\" answer (Bugbot on #665)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["telegramLink", A, "tok"], null); // seconds old: the row doesn't ask again on its own
+    render(
+      <QueryClientProvider client={client}>
+        <TelegramRow p={{ address: A, sessionToken: "tok", ensureToken: async () => "tok" }} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Link Telegram" }));
+    await screen.findByRole("button", { name: "Open Telegram" });
+    linked = { name: "ann_plays", linkedAt: justNow() }; // the very next read already shows the link
+    expect(await screen.findByText("ann_plays", {}, { timeout: 5000 })).toBeTruthy();
+    expect(counted.step.mock.calls).toEqual([["remindersOn", { by: "telegram" }]]);
   }, 8000);
 
   it("never says a link expired once it has worked", async () => {
@@ -107,6 +168,7 @@ describe("Telegram reminders", () => {
     linked = { name: "ann_plays" };
     show();
     expect(await screen.findByText("ann_plays")).toBeTruthy();
+    expect(counted.step).not.toHaveBeenCalled(); // linked before this visit
     fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
     await screen.findByRole("button", { name: "Link Telegram" });
     expect(calls.some((c) => c.method === "DELETE" && c.token === "tok")).toBe(true);

@@ -11,6 +11,7 @@
 import { useCallback, useState } from "react";
 import { useAccount, useSignMessage } from "wagmi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { countStep } from "@/lib/analytics";
 import { xOldEnough, type NameSource, type ProfileConfig, type ProfileView, type PublicProfileView } from "@/lib/profile/rules";
 import type { Viewer } from "./useViewer";
 import { forgetVerifiedWallets } from "./useVerifiedWallet";
@@ -292,6 +293,13 @@ export function useProfile() {
     }
   }, [addr, forget, qc, signIn, token]);
 
+  /** Counts the step once the server has said yes to it. */
+  const thenEmailOn = async <T extends { error: string | null }>(call: Promise<T>): Promise<T> => {
+    const r = await call;
+    if (!r.error) countStep("remindersOn", { by: "email" });
+    return r;
+  };
+
   /** A live session token, signing in first if there isn't one. */
   const ensureToken = useCallback(async (): Promise<string | null> => {
     if (!addr) return null;
@@ -445,9 +453,13 @@ export function useProfile() {
     unlinkWallet,
     setGameWallet,
     sendEmailCode: (email: string) => emailCall("/api/profile/email", "POST", { email }),
-    confirmEmail: (email: string, code: string) => emailCall("/api/profile/email/verify", "POST", { email, code }),
+    // A confirmed address has its reminders on (lib/db/profiles).
+    confirmEmail: (email: string, code: string) => thenEmailOn(emailCall("/api/profile/email/verify", "POST", { email, code })),
     removeEmail: () => emailCall("/api/profile/email", "DELETE"),
-    setEmailReminders: (on: boolean) => emailCall("/api/profile/me", "PATCH", { emailReminders: on }),
+    setEmailReminders: (on: boolean) => {
+      const saved = emailCall("/api/profile/me", "PATCH", { emailReminders: on });
+      return on ? thenEmailOn(saved) : saved;
+    },
   };
 }
 

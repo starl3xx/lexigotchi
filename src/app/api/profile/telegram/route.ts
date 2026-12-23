@@ -19,9 +19,10 @@ export interface TelegramLinkState {
   /**
    * The Telegram account linked to this profile: its name there (no "@"), or null. `tagged`: may
    * the bot tag them where it names them in the beta group (decisions.md #91, #116); null when it couldn't be
-   * read, which the card never shows as either.
+   * read, which the card never shows as either. `linkedAt`: when, so the card can tell a link it just
+   * made from an older one (Bugbot on #665).
    */
-  linked: { name: string; tagged: boolean | null } | null;
+  linked: { name: string; tagged: boolean | null; linkedAt: string } | null;
 }
 
 /** The link's state, with its tag choice. Throws when the link can't be read; a tag choice that can't be read is null. */
@@ -32,7 +33,7 @@ async function stateOf(account: string): Promise<TelegramLinkState> {
     console.error("[profile/telegram] the tag choice couldn’t be read:", String((err as Error)?.message ?? err).slice(0, 160));
     return null;
   });
-  return { ok: true, linked: { name: link.name, tagged } };
+  return { ok: true, linked: { name: link.name, tagged, linkedAt: link.linkedAt.toISOString() } };
 }
 
 /**
@@ -40,10 +41,11 @@ async function stateOf(account: string): Promise<TelegramLinkState> {
  * profile's session (lib/profile/session.ts) and acts on the session wallet's ACCOUNT, as every
  * profile route does. Dark (404) while profiles or the bot aren't set up here.
  *
- * - GET → `{ linked: { name, tagged } | null }`.
- * - POST → `{ url, expiresAt }`: a `t.me/<bot>?start=<code>` link carrying a single-use code. The
- *   player opens it and presses Start; the bot links whoever does (lib/telegramLink). The code is
- *   the proof, so it is made only here, under the session, and never returned by GET.
+ * - GET → `{ linked: { name, tagged, linkedAt } | null }`.
+ * - POST → `{ url, madeAt, expiresAt }`: a `t.me/<bot>?start=<code>` link carrying a single-use
+ *   code (`madeAt` only while nothing is linked: linking again turns nothing on). The player opens
+ *   it and presses Start; the bot links whoever does (lib/telegramLink). The code is the proof, so
+ *   it is made only here, under the session, and never returned by GET.
  * - PUT `{ tagged: false }` → the bot's /leaderboard stops tagging them (true turns it back on), and
  *   answers the state again. Kept with the reminder choices (lib/db/reminderPrefs, migration 0018).
  * - DELETE → unlinks.
@@ -84,8 +86,9 @@ export async function POST(req: Request) {
   if (!account) return NextResponse.json({ ok: false, error: "no_session" }, { status: 401 });
   if (!(await allow("profile", clientIp(req)))) return NextResponse.json({ ok: false, error: "rate_limited" }, { status: 429 });
   try {
-    const { code, expiresAt } = await createTelegramCode(account);
-    return NextResponse.json({ ok: true, url: `https://t.me/${botUsername()}?start=${code}`, expiresAt: expiresAt.toISOString() }, { headers: NO_STORE });
+    const already = await telegramLinkOf(account);
+    const { code, madeAt, expiresAt } = await createTelegramCode(account);
+    return NextResponse.json({ ok: true, url: `https://t.me/${botUsername()}?start=${code}`, ...(already ? {} : { madeAt: madeAt.toISOString() }), expiresAt: expiresAt.toISOString() }, { headers: NO_STORE });
   } catch (err) {
     if (isMissingTable(err)) return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
     throw err;
