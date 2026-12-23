@@ -216,7 +216,7 @@ export function FinancesTab() {
     if (!data.clanker) return null;
     return {
       asOf: today,
-      weth: data.clanker.claimed.activeRecipientsWeth + data.clanker.uncollected.totalWeth,
+      weth: data.clanker.earned.activeRecipientsWeth,
     };
   };
 
@@ -526,7 +526,7 @@ export function FinancesTab() {
               {summary.breakEvenDailyWordVolumeUsd !== null ? `${fmtMoney(summary.breakEvenDailyWordVolumeUsd)}/day` : "–"}
             </div>
             <div className="mt-0.5 text-[11px] text-ink/55">
-              at {(summary.clanker.baseCreatorFeeRate * 100).toFixed(2)}% base creator cut ({cfg?.creatorSharePct ?? WORD_CLANKER_FALLBACK_CONFIG.creatorSharePct}% of {cfg?.baseFeePct ?? WORD_CLANKER_FALLBACK_CONFIG.baseFeePct}% LP fee)
+              at {(summary.clanker.baseCreatorFeeRate * 100).toFixed(2)}% base creator fee (Clanker’s own fee is on top)
             </div>
             <div className="mt-1 text-[11px] text-ink/60">
               Live 24h vol: <strong>{fmtMoney(data.prices.wordVolume24hUsd)}</strong>
@@ -593,7 +593,7 @@ export function FinancesTab() {
               {cfg ? `${cfg.type} · ${cfg.baseFeePct.toFixed(2)}%${cfg.maxFeePct ? `–${cfg.maxFeePct.toFixed(2)}%` : ""}` : "Dynamic · 0.50%–5.00%"}
             </StatusBadge>
             <StatusBadge tone="ok">
-              Creator {cfg?.creatorSharePct ?? WORD_CLANKER_FALLBACK_CONFIG.creatorSharePct}% · Clanker {cfg?.protocolFeeSharePct ?? WORD_CLANKER_FALLBACK_CONFIG.protocolFeeSharePct}%
+              You {(cfg?.baseFeePct ?? WORD_CLANKER_FALLBACK_CONFIG.baseFeePct).toFixed(2)}% · Clanker +{(cfg?.protocolFeePct ?? WORD_CLANKER_FALLBACK_CONFIG.protocolFeePct).toFixed(2)}% on top
             </StatusBadge>
             <StatusBadge tone="ok">
               Sniper {cfg?.sniperStartPct ?? WORD_CLANKER_FALLBACK_CONFIG.sniperStartPct}% → {cfg?.sniperEndPct ?? WORD_CLANKER_FALLBACK_CONFIG.sniperEndPct}% ({cfg?.sniperDecaySeconds ?? WORD_CLANKER_FALLBACK_CONFIG.sniperDecaySeconds}s)
@@ -629,7 +629,7 @@ export function FinancesTab() {
                           : "No baseline set yet"}
                       </div>
                       <div className="mt-0.5 text-[10px] text-ink/50">
-                        Claim-invariant WETH delta; uncollected $WORD fees shown below for reference only.
+                        Claiming doesn’t change this. Uncollected $WORD fees are below, and not counted here.
                       </div>
                     </div>
                     <button
@@ -645,7 +645,7 @@ export function FinancesTab() {
               )}
               {data.ledger.clankerMode === "since-baseline" && (
                 <div className="pt-1 text-[10px] font-bold uppercase tracking-wider text-ink/45">
-                  Lifetime / prior totals (excluded from P&amp;L)
+                  Totals to date, prior fees included
                 </div>
               )}
               <KeyVal
@@ -661,17 +661,17 @@ export function FinancesTab() {
                 k="Claimed · active recipient"
                 v={
                   <span>
-                    {fmtWeth(clanker.claimed.activeRecipientsWeth)}
+                    {fmtWeth(summary.clanker.activeClaimedWeth)}
                     <span className="ml-1.5 text-xs font-medium text-ink/55">(≈ {fmtMoney(summary.clanker.activeClaimedUsd)})</span>
                   </span>
                 }
               />
               <KeyVal
-                k={`Claimed · all recipients (${clanker.claimed.claimCount} claims)`}
+                k={`Earned to date · all ${clanker.earned.byRecipient.length} recipients`}
                 v={
                   <span>
-                    {fmtWeth(clanker.claimed.totalWeth)}
-                    <span className="ml-1.5 text-xs font-medium text-ink/55">(≈ {fmtMoney(summary.clanker.allClaimedUsd)})</span>
+                    {fmtWeth(clanker.earned.totalWeth)}
+                    <span className="ml-1.5 text-xs font-medium text-ink/55">(≈ {fmtMoney(summary.clanker.allEarnedUsd)})</span>
                   </span>
                 }
               />
@@ -693,7 +693,7 @@ export function FinancesTab() {
                   className="inline-flex items-center gap-1 text-xs font-bold text-ink/65 hover:text-ink"
                 >
                   {showRecipients ? <CaretDown weight="bold" size={12} /> : <CaretRight weight="bold" size={12} />}
-                  Fee recipients ({clanker.claimed.byRecipient.length})
+                  Fee recipients ({clanker.earned.byRecipient.length})
                 </button>
                 {showRecipients && (
                   <div className="mt-2 space-y-1 rounded-xl border-2 border-ink/10 bg-paper p-2.5 text-xs">
@@ -706,8 +706,8 @@ export function FinancesTab() {
                       </div>
                     ))}
                     <div className="my-1.5 border-t border-ink/10" />
-                    {clanker.claimed.byRecipient.map((r) => (
-                      <div key={`claimed-${r.address}`} className="flex items-center justify-between gap-2 text-ink/70">
+                    {clanker.earned.byRecipient.map((r) => (
+                      <div key={`earned-${r.address}`} className="flex items-center justify-between gap-2 text-ink/70">
                         <span className="font-mono">
                           {shortAddr(r.address)} {r.isActive ? "(active)" : "(historical)"}
                         </span>

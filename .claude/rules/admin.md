@@ -123,7 +123,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   panel tracking administrative upkeep/costs (recurring monthly/yearly subscriptions and one-time expenses,
   pre-seeded with X Premium `@lexigotchi` at $32.10/mo ($30 + $2.10 tax) and stored in `app_values` under `admin.finances.ledger` with
   optimistic `rev` locking via `swapValue`, with JSON import/export) against real Base mainnet revenue (`$WORD`'s live Clanker v4 swap fees
-  from Clanker's token fees API, defaulting to `since-baseline` so pre-Lexigotchi Clanker history is excluded from P&L, live Base mainnet USDC Shop studio share from `config/deployments.json` —
+  from Clanker's token fees API, defaulting to `since-baseline` so pre-Lexigotchi Clanker history is excluded from P&L (the API's `claimed` is LIFETIME fees and already holds `uncollected`: never add the two; Clanker's own fee is on top of the creator's, not out of it), live Base mainnet USDC Shop studio share from `config/deployments.json` —
   never testnet MockUSDC — and optional manual revenue/realized-claim entries), plus break-even and 6-month
   cashflow views. Its header names two times (live figures, costs last edited), and a failed refresh or an old Clanker answer says so. **Players, System, Sets, Dictionary, Finances, and Card Studio render
   are GATED on the server** (`lib/admin/serverAuth.ts`): a wallet session (the profile's SIWE token) for a wallet
