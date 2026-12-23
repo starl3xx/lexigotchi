@@ -26,6 +26,25 @@ import {
 const HEADER = "x-lexigotchi-session";
 const PRACTICE_PIN_KEY = "lexigotchi:practice:pinnedWordmark";
 
+/**
+ * `/api/player/[address]` is edge-cached for public peeks; bumping this appends `?t=<ts>` so
+ * post-pin, post-social-toggle, and post-wake reads always bypass the edge cache cleanly.
+ */
+let collectorBust = 0;
+let collectorWakeBust = 0;
+export function bustPlayerCollector(opts?: { wake?: boolean }): void {
+  const now = Date.now();
+  collectorBust = now;
+  if (opts?.wake) collectorWakeBust = now;
+}
+const collectorUrl = (addr: string) => {
+  const qs = new URLSearchParams();
+  if (collectorBust) qs.set("t", String(collectorBust));
+  if (collectorWakeBust && collectorWakeBust === collectorBust) qs.set("wake", "1");
+  const s = qs.toString();
+  return `/api/player/${encodeURIComponent(addr)}${s ? `?${s}` : ""}`;
+};
+
 function readPracticePin(): WordmarkId | null {
   try {
     return (localStorage.getItem(PRACTICE_PIN_KEY) as WordmarkId | null) || null;
@@ -59,7 +78,7 @@ export function usePlayerCollector(address: string | null | undefined): {
     enabled: state.chainBacked && Boolean(addr),
     staleTime: 30_000,
     queryFn: async (): Promise<PlayerCollectorResponse> => {
-      const res = await fetch(`/api/player/${encodeURIComponent(addr!)}`);
+      const res = await fetch(collectorUrl(addr!));
       if (!res.ok) throw new Error(`player ${res.status}`);
       return (await res.json()) as PlayerCollectorResponse;
     },
@@ -250,7 +269,20 @@ export function useWordmarkPrefs(): {
                 : "Couldn’t save that. Try again.",
           );
         }
+        bustPlayerCollector();
         qc.setQueryData(["wordmark-prefs", addr, token], d.prefs);
+        // Optimistically update this player's cached collector card immediately (never other players' cached peek cards).
+        if ("pinnedWordmark" in body) {
+          qc.setQueryData<PlayerCollectorResponse>(["player-collector", addr], (old) => {
+            if (!old) return old;
+            const targetId = d.prefs!.pinnedWordmark;
+            const wm = targetId ? old.wordmarks.find((w) => w.id === targetId && w.unlocked && w.tier > 0) : null;
+            return {
+              ...old,
+              pinnedWordmark: wm ? { id: wm.id, tier: wm.tier as 1 | 2 | 3 } : null,
+            };
+          });
+        }
         void qc.invalidateQueries({ queryKey: ["player-collector"] });
         void qc.invalidateQueries({ queryKey: ["leaderboard"] });
         void qc.invalidateQueries({ queryKey: ["world"] });

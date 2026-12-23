@@ -13,18 +13,21 @@ const ETH_ADDR_RE = /^0x[0-9a-f]{40}$/i;
  * and the clickable Leaderboard Player Peek.
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ address: string }> },
 ) {
   const { address } = await context.params;
   if (!address || !ETH_ADDR_RE.test(address)) {
     return NextResponse.json({ ok: false, error: "invalid_address" }, { status: 400 });
   }
+  const params = new URL(req.url).searchParams;
+  const fresh = params.has("t");
+  const verifyLiveWake = params.get("wake") === "1";
   try {
-    const data = await loadPlayerCollector(address);
+    const data = await loadPlayerCollector(address, { verifyLiveWake });
     return NextResponse.json(data, {
       headers: {
-        "cache-control": "public, s-maxage=30, stale-while-revalidate=120",
+        "cache-control": fresh ? "private, no-store" : "public, s-maxage=30, stale-while-revalidate=120",
       },
     });
   } catch {

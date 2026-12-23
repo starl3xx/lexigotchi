@@ -16,7 +16,7 @@ import { getAbiItem, parseAbiItem } from "viem";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { addressOf, allAddresses, deployBlock } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
-import { scanAllWords } from "@/lib/keeper/scan";
+import { scanAllWordsWithHistory } from "@/lib/keeper/scan";
 import { yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
@@ -25,6 +25,7 @@ import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
 import type { BoardKey } from "@/lib/boardInfo";
+import { GRAIL_LETTER_INDICES, LAUNCH_WEEK_END_MS, MAINNET_LAUNCH_MS } from "@/lib/wordmarks";
 
 const TRANSFER_SINGLE = parseAbiItem(
   "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
@@ -129,12 +130,31 @@ export interface WorldWord {
   number?: number;
 }
 
+export interface WalletLetterHistory {
+  /** Ever received or sent a letter onchain. */
+  any: boolean;
+  /** Ever received or held an UPPERCASE letter (id 26..51). */
+  upper: boolean;
+  /** Ever received or held any of the 5 grail letters (q, x, z, j, k). */
+  grail: boolean;
+  /** Earliest block number this wallet received or sent a letter onchain. */
+  firstBlock?: number;
+}
+
 export interface WorldSnapshot {
   words: WorldWord[];
   /** Loose letters per wallet (lowercase address): lowercase and UPPERCASE counts. */
   letters: Record<string, { lower: number; upper: number }>;
   /** Distinct letter indices (0..25) currently held loose per wallet (for Grail Chaser & Pangram). */
   letterIds?: Record<string, number[]>;
+  /** Historical letter milestones per wallet derived from the full ERC-1155 transfer log. */
+  letterEver?: Record<string, WalletLetterHistory>;
+  /** Every distinct word each wallet has ever claimed onchain (even if later sold/dissolved). */
+  claimedEver?: Record<string, string[]>;
+  /** Earliest Words.Claimed block number per wallet (for permanent launch-week Lexi OG). */
+  firstClaimBlock?: Record<string, number>;
+  /** Highest block number within Base mainnet launch week (or MAX_SAFE_INTEGER during launch week). */
+  launchWeekEndBlock?: number | null;
   /** Jackpot wins per wallet: how many, and the whole $WORD they paid. */
   wins: Record<string, { count: number; amount: number }>;
   /** The keeper's total yield weight right now (Σ `yieldWeight` over every word). */
@@ -153,6 +173,7 @@ export interface LetterTransfer {
   to: string;
   ids: readonly bigint[];
   values: readonly bigint[];
+  blockNumber?: bigint | null;
 }
 
 /**
@@ -218,16 +239,62 @@ export function letterDistinctIds(transfers: readonly LetterTransfer[], skip: Re
   return out;
 }
 
+/**
+ * Historical per-wallet letter milestones from the full transfer log (zero extra RPC calls):
+ * survives spending/selling letters so Glow Up, Grail Chaser, and Lexi OG never miss a player.
+ */
+export function letterHistory(
+  transfers: readonly LetterTransfer[],
+  skip: ReadonlySet<string>,
+): Record<string, WalletLetterHistory> {
+  const out: Record<string, WalletLetterHistory> = {};
+  const touch = (addr: string, blockNum: number | undefined): WalletLetterHistory | null => {
+    const a = addr.toLowerCase();
+    if (skip.has(a)) return null;
+    let cur = out[a];
+    if (!cur) {
+      cur = { any: true, upper: false, grail: false };
+      out[a] = cur;
+    }
+    if (blockNum !== undefined && (cur.firstBlock === undefined || blockNum < cur.firstBlock)) {
+      cur.firstBlock = blockNum;
+    }
+    return cur;
+  };
+  for (const t of transfers) {
+    const bn = t.blockNumber != null ? Number(t.blockNumber) : undefined;
+    const to = touch(t.to, bn);
+    const from = touch(t.from, bn);
+    t.ids.forEach((id, i) => {
+      if ((t.values[i] ?? 0n) <= 0n) return;
+      const raw = Number(id);
+      if (!Number.isInteger(raw) || raw < 0 || raw >= 52) return;
+      const isUpper = raw >= 26;
+      const isGrail = GRAIL_LETTER_INDICES.has(raw % 26);
+      if (to) {
+        if (isUpper) to.upper = true;
+        if (isGrail) to.grail = true;
+      }
+      if (from) {
+        if (isUpper) from.upper = true;
+        if (isGrail) from.grail = true;
+      }
+    });
+  }
+  return out;
+}
+
 export async function scanWorld(): Promise<WorldSnapshot> {
   const client = getPublicClient();
   const fromBlock = deployBlock();
   const letters = addressOf("letters");
-  const [keeperWords, singles, batches, won] = await Promise.all([
-    scanAllWords(),
+  const [wordsScan, singles, batches, won] = await Promise.all([
+    scanAllWordsWithHistory(),
     client.getLogs({ address: letters, event: TRANSFER_SINGLE, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: letters, event: TRANSFER_BATCH, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: addressOf("jackpot"), event: JACKPOT_WON, fromBlock, toBlock: "latest" }),
   ]);
+  const keeperWords = wordsScan.words;
 
   // The weights are an ESTIMATE for the cards ("earns about X a day"), weighed as the keeper
   // weighs: a collab word at Legendary. Unlike the keeper, an unreadable sets table doesn't stop
@@ -236,8 +303,8 @@ export async function scanWorld(): Promise<WorldSnapshot> {
 
   const skip = new Set<string>([ZERO, ...Object.values(allAddresses()).map((a) => a.toLowerCase())]);
   const transfers: LetterTransfer[] = [
-    ...singles.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: [l.args.id!], values: [l.args.value!] })),
-    ...batches.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: l.args.ids!, values: l.args.values! })),
+    ...singles.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: [l.args.id!], values: [l.args.value!], blockNumber: l.blockNumber })),
+    ...batches.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: l.args.ids!, values: l.args.values!, blockNumber: l.blockNumber })),
   ];
 
   const nowMs = Date.now();
@@ -295,6 +362,26 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     monthly = undefined;
   }
 
+  // Once Base mainnet launch week has passed, cache the exact block boundary so Lexi OG remains
+  // permanently verifiable from historical onchain logs long after launch week ends.
+  let launchWeekEndBlock: number | null = null;
+  if (NETWORK.id === 8453 && nowMs > LAUNCH_WEEK_END_MS) {
+    try {
+      const endSec = Math.floor(LAUNCH_WEEK_END_MS / 1000) + 1;
+      const firstAfter = await findMonthStartBlock(endSec, fromBlock, `launch-week-end:${NETWORK.id}:${fromBlock}`);
+      if (firstAfter !== null && firstAfter > 0n) launchWeekEndBlock = Number(firstAfter - 1n);
+    } catch {
+      launchWeekEndBlock = null;
+    }
+  } else if (NETWORK.id === 8453 && nowMs >= MAINNET_LAUNCH_MS) {
+    launchWeekEndBlock = Number.MAX_SAFE_INTEGER;
+  }
+
+  const firstClaimBlock: Record<string, number> = {};
+  for (const [owner, bn] of Object.entries(wordsScan.firstClaimBlock)) {
+    firstClaimBlock[owner] = Number(bn);
+  }
+
   return {
     words: keeperWords.map((w) => ({
       word: w.word,
@@ -308,6 +395,10 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     })),
     letters: letterTotals(transfers, skip),
     letterIds: letterDistinctIds(transfers, skip),
+    letterEver: letterHistory(transfers, skip),
+    claimedEver: wordsScan.claimedEver,
+    firstClaimBlock,
+    launchWeekEndBlock,
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),

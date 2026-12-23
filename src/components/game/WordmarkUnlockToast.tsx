@@ -5,10 +5,11 @@
  * upgrades I → II → III) with a crisp card-paper toast, the engraved medallion’s lock-in + Icon
  * Moment, and a 1-tap `Pin it` button.
  *
- * First load on a fresh browser seeds already-earned Wordmarks silently so returning players are
- * never spammed with historical unlocks.
+ * Also refreshes the player’s collector card (bypassing edge cache) right after a daily wake
+ * finishes so Clockwork streaks and unlock ratchets persist immediately without waiting for the
+ * player to open their Profile.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { NETWORK } from "@/lib/onchain/network";
 import { play, soundOn } from "@/lib/sound";
@@ -16,10 +17,12 @@ import { WORDMARK_BY_ID, type WordmarkId, type WordmarkTier } from "@/lib/wordma
 import { Button } from "./primitives";
 import { X } from "./ui/icons";
 import { useGame } from "./state";
-import { usePlayerCollector, useWordmarkPrefs } from "./useWordmarks";
+import { bustPlayerCollector, usePlayerCollector, useWordmarkPrefs } from "./useWordmarks";
+import { useWakeRun } from "./wake/wakeRun";
 import { WordmarkMedallion, wordmarkLabel } from "./WordmarkMedallion";
 
 interface QueuedUnlock {
+  account: string;
   id: WordmarkId;
   tier: 1 | 2 | 3;
   upgraded: boolean;
@@ -49,23 +52,43 @@ function writeSeen(account: string, map: Record<string, number>): void {
 export function WordmarkUnlockToast() {
   const g = useGame();
   const { address } = useAccount();
-  const collector = usePlayerCollector(g.state.chainBacked ? address : null);
+  const addrLower = address?.toLowerCase() ?? null;
+  const collector = usePlayerCollector(g.state.chainBacked ? addrLower : null);
   const wmPrefs = useWordmarkPrefs();
+  const wake = useWakeRun();
   const [queue, setQueue] = useState<QueuedUnlock[]>([]);
+  const lastWakeId = useRef<number | null>(null);
+
+  // Clear any pending unlock toasts immediately whenever the connected wallet changes or disconnects
+  // so a toast from wallet A can never linger or pin onto wallet B.
+  useEffect(() => {
+    setQueue([]);
+  }, [addrLower]);
+
+  // After a daily wake lands onchain, immediately bust cache and refetch with `wake=1`
+  // so today's Clockwork wake day is verified live onchain and recorded immediately.
+  useEffect(() => {
+    if (!g.state.chainBacked || !addrLower) return;
+    if (wake?.phase !== "landed" || wake.id === lastWakeId.current) return;
+    lastWakeId.current = wake.id;
+    bustPlayerCollector({ wake: true });
+    collector.refetch();
+  }, [g.state.chainBacked, addrLower, wake?.phase, wake?.id, collector]);
 
   useEffect(() => {
     const data = collector.data;
-    if (!g.state.chainBacked || !data || !data.live || !data.account) return;
+    if (!g.state.chainBacked || !addrLower || !data || !data.live || !data.account) return;
+    const acct = data.account.toLowerCase();
 
     const current: Record<string, number> = {};
     for (const wm of data.wordmarks) {
       if (wm.unlocked && wm.tier > 0) current[wm.id] = wm.tier;
     }
 
-    const prev = readSeen(data.account);
+    const prev = readSeen(acct);
     if (!prev) {
       // First visit in this browser: seed silently without spamming past unlocks.
-      writeSeen(data.account, current);
+      writeSeen(acct, current);
       return;
     }
 
@@ -74,7 +97,7 @@ export function WordmarkUnlockToast() {
       if (!wm.unlocked || wm.tier === 0) continue;
       const oldTier = (prev[wm.id] ?? 0) as WordmarkTier;
       if (wm.tier > oldTier) {
-        fresh.push({ id: wm.id, tier: wm.tier as 1 | 2 | 3, upgraded: oldTier > 0 });
+        fresh.push({ account: acct, id: wm.id, tier: wm.tier as 1 | 2 | 3, upgraded: oldTier > 0 });
       }
     }
 
@@ -83,14 +106,16 @@ export function WordmarkUnlockToast() {
     for (const [k, v] of Object.entries(current)) {
       merged[k] = Math.max(merged[k] ?? 0, v);
     }
-    writeSeen(data.account, merged);
+    writeSeen(acct, merged);
 
     if (fresh.length > 0) {
-      setQueue((q) => [...q, ...fresh]);
+      setQueue((q) => [...q.filter((item) => item.account === acct), ...fresh]);
     }
-  }, [collector.data, g.state.chainBacked]);
+  }, [collector.data, g.state.chainBacked, addrLower]);
 
-  const active = queue[0] ?? null;
+  const currentAcct = collector.data?.account?.toLowerCase() ?? null;
+  const active =
+    addrLower && currentAcct && queue[0]?.account === currentAcct ? queue[0] : null;
 
   // Play a crisp tactile sound cue + auto-dismiss after 9s if untouched.
   useEffect(() => {
@@ -109,6 +134,10 @@ export function WordmarkUnlockToast() {
 
   const dismiss = () => setQueue((q) => q.slice(1));
   const pinNow = async () => {
+    if (!addrLower || active.account !== currentAcct) {
+      dismiss();
+      return;
+    }
     const ok = await wmPrefs.pinWordmark(active.id);
     if (ok) {
       collector.refetch();

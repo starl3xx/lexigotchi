@@ -4,7 +4,8 @@ import { profilesEnabled } from "@/lib/profile/session";
 import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
 import { isMissingTable } from "@/lib/db/profiles";
-import { getPlayerCardPrefs, updatePlayerCardPrefs } from "@/lib/db/wordmarks";
+import { getPlayerCardPrefs, updatePlayerCardPrefs, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
+import { NETWORK } from "@/lib/onchain/network";
 import { loadPlayerCollector } from "@/lib/wordmarksServer";
 import { isWordmarkId, type PlayerCardPrefsView } from "@/lib/wordmarks";
 
@@ -56,10 +57,12 @@ export async function PATCH(req: Request) {
     if (raw === null) {
       patch.pinnedWordmark = null;
     } else if (isWordmarkId(raw)) {
-      // Verify the player has actually unlocked this Wordmark before pinning it.
+      // Verify the player has actually unlocked this Wordmark and ensure its row is persisted
+      // BEFORE saving the pin so Leaderboard batch queries immediately resolve the pinned tier.
       const collector = await loadPlayerCollector(account);
-      const found = collector.wordmarks.find((w) => w.id === raw && w.unlocked);
+      const found = collector.wordmarks.find((w) => w.id === raw && w.unlocked && w.tier > 0);
       if (!found) return json({ ok: false, error: "wordmark_locked" }, 409);
+      await upsertWordmarkUnlocks(NETWORK.id, account, [{ id: raw, tier: found.tier as 1 | 2 | 3 }]).catch(() => {});
       patch.pinnedWordmark = raw;
     } else {
       return json({ ok: false, error: "invalid_wordmark" }, 400);
@@ -87,5 +90,24 @@ export async function PATCH(req: Request) {
   } catch (err) {
     if (isMissingTable(err)) return json({ ok: false, error: "not_configured" }, 503);
     throw err;
+  }
+}
+
+/**
+ * POST — trigger an immediate collector evaluation & wake-day check right after an onchain action
+ * (such as waking staked words) so Clockwork streaks and unlock ratchets persist even if the player
+ * leaves without opening Profile.
+ */
+export async function POST(req: Request) {
+  if (!profilesEnabled()) return json({ ok: false, error: "disabled" }, 404);
+  const account = await sessionAccountOf(req);
+  if (!account) return json({ ok: false, error: "no_session" }, 401);
+  if (!(await allow("profile", clientIp(req)))) return json({ ok: false, error: "rate_limited" }, 429);
+  try {
+    const data = await loadPlayerCollector(account, { verifyLiveWake: true });
+    return json({ ok: true, data });
+  } catch (err) {
+    if (isMissingTable(err)) return json({ ok: false, error: "not_configured" }, 503);
+    return json({ ok: false, error: "collector_unavailable" }, 503);
   }
 }

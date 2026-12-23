@@ -11,6 +11,7 @@ import {
   type TopWordCard,
   type WordmarkFacts,
 } from "@/lib/wordmarks";
+import { letterHistory } from "@/lib/world";
 
 const EMPTY_FACTS: WordmarkFacts = {
   openingNight: false,
@@ -142,5 +143,21 @@ describe("Wordmarks catalog & evaluator", () => {
     ];
     const top2 = selectTopWords(cards, 2);
     expect(top2.map((c) => c.word)).toEqual(["BUXOM", "JAZZY"]);
+  });
+
+  it("tracks historical uppercase, grail, and earliest block from letter transfers even after letters are spent", () => {
+    const ZERO = "0x0000000000000000000000000000000000000000";
+    const ALICE = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const hist = letterHistory(
+      [
+        // Mint lowercase 'q' (16) and UPPERCASE 'A' (26) to Alice at block 100
+        { from: ZERO, to: ALICE, ids: [16n, 26n], values: [1n, 1n], blockNumber: 100n },
+        // Burn both later at block 200
+        { from: ALICE, to: ZERO, ids: [16n, 26n], values: [1n, 1n], blockNumber: 200n },
+      ],
+      new Set([ZERO]),
+    );
+    expect(hist[ALICE]).toEqual({ any: true, upper: true, grail: true, firstBlock: 100 });
+    expect(hist[ZERO]).toBeUndefined();
   });
 });

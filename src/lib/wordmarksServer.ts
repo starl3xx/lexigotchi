@@ -11,20 +11,25 @@ import { getDb } from "@/lib/db/client";
 import {
   betaCampaignProgress,
   campaignCastProofs,
+  freeClaims,
   marketSales,
   packGrants,
   profiles,
   rewardLeaves,
+  shopItems,
   telegramLinks,
   walletSightings,
+  wardrobe,
   wordPicks,
 } from "@/lib/db/schema";
 import { isMissingTable } from "@/lib/db/profiles";
 import { accountOf as dbAccountOf, walletsOfAccount } from "@/lib/db/walletLinks";
 import { getPlayerCardPrefs, getPlayerWordmarks, recordWakeDay, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { NETWORK } from "@/lib/onchain/network";
-import { isSuiteDeployed } from "@/lib/onchain/addresses";
-import { getPublicClient } from "@/lib/onchain/reads";
+import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
+import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
+import { stakingAbi } from "@/lib/onchain/abis";
+import { tokenIdOf } from "@/lib/onchain/tokenId";
 import { worldNow } from "@/lib/worldSnapshot";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
@@ -110,7 +115,10 @@ async function safeDb<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCollectorResponse> {
+export async function loadPlayerCollector(
+  rawAddress: string,
+  opts: { verifyLiveWake?: boolean } = {},
+): Promise<PlayerCollectorResponse> {
   const lower = rawAddress.toLowerCase();
   const canonical = (await safeDb(() => dbAccountOf(lower), lower)).toLowerCase();
   const wallets = await safeDb(() => walletsOfAccount(canonical), [canonical]);
@@ -148,11 +156,13 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
           sightings: [] as { firstSeenAt: Date; fid: number | null }[],
           betaRows: [] as { account: string }[],
           bountyCount: 0,
-          marketCount: 0,
+          marketRows: [] as { word: string | null; tier: string | null; soldAt: Date }[],
+          freeClaimRows: [] as { claimedAt: Date }[],
+          hasPurchasedCase: false,
           picks: [] as { word: string; kind: string; value: string }[],
         };
       }
-      const [profileRows, tgRows, sightingRows, betaRows, bountyRows, marketRows, pickRows] = await Promise.all([
+      const [profileRows, tgRows, sightingRows, betaRows, bountyRows, marketRows, freeClaimRows, caseRows, pickRows] = await Promise.all([
         db.select().from(profiles).where(eq(profiles.address, canonical)).limit(1).catch(() => []),
         db.select().from(telegramLinks).where(eq(telegramLinks.account, canonical)).limit(1).catch(() => []),
         db
@@ -179,12 +189,38 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
           .limit(100)
           .catch(() => []),
         db
-          .select({ txHash: marketSales.txHash })
+          .select({ word: marketSales.word, tier: marketSales.tier, soldAt: marketSales.soldAt })
           .from(marketSales)
           .where(
             and(
               eq(marketSales.chainId, NETWORK.id),
               or(inArray(marketSales.buyer, allWallets), inArray(marketSales.seller, allWallets)),
+            ),
+          )
+          .limit(200)
+          .catch(() => []),
+        db
+          .select({ claimedAt: freeClaims.claimedAt })
+          .from(freeClaims)
+          .where(and(eq(freeClaims.chainId, NETWORK.id), inArray(freeClaims.account, allWallets)))
+          .limit(50)
+          .catch(() => []),
+        db
+          .select({ itemId: wardrobe.itemId })
+          .from(wardrobe)
+          .innerJoin(
+            shopItems,
+            and(
+              eq(wardrobe.chainId, shopItems.chainId),
+              eq(wardrobe.shop, shopItems.shop),
+              eq(wardrobe.itemId, shopItems.itemId),
+            ),
+          )
+          .where(
+            and(
+              eq(wardrobe.chainId, NETWORK.id),
+              eq(shopItems.kind, "case"),
+              or(inArray(wardrobe.profile, allWallets), inArray(wardrobe.recipient, allWallets)),
             ),
           )
           .limit(1)
@@ -201,7 +237,9 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
         sightings: sightingRows,
         betaRows,
         bountyCount: bountyRows.length,
-        marketCount: marketRows.length,
+        marketRows,
+        freeClaimRows,
+        hasPurchasedCase: caseRows.length > 0,
         picks: pickRows,
       };
     }, {
@@ -210,7 +248,9 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       sightings: [],
       betaRows: [],
       bountyCount: 0,
-      marketCount: 0,
+      marketRows: [],
+      freeClaimRows: [],
+      hasPurchasedCase: false,
       picks: [],
     }),
   ]);
@@ -295,6 +335,11 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
   }
 
   let hasAnyLetters = false;
+  let hasHistoricalGrail = false;
+  let hasClaimedWordEver = ownedWords.length > 0;
+  let launchWeekOnchainAction = false;
+  const lwEndBlock = world.launchWeekEndBlock;
+
   for (const w of allWallets) {
     const lt = world.letters[w];
     if (lt) {
@@ -304,13 +349,53 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     for (const idx of world.letterIds[w] ?? []) {
       distinctLetters.add(idx);
     }
+    const hist = world.letterEver[w];
+    if (hist) {
+      if (hist.any) hasAnyLetters = true;
+      if (hist.upper) hasUppercase = true;
+      if (hist.grail) hasHistoricalGrail = true;
+      if (lwEndBlock !== null && hist.firstBlock !== undefined && hist.firstBlock <= lwEndBlock) {
+        launchWeekOnchainAction = true;
+      }
+    }
+    const everWords = world.claimedEver[w] ?? [];
+    if (everWords.length > 0) {
+      hasClaimedWordEver = true;
+      for (const word of everWords) {
+        const t = tierOf(word);
+        if (t === "Mythic") hasMythic = true;
+        if (collabWords.has(word)) hasCollabWord = true;
+      }
+    }
+    const firstClaimBn = world.firstClaimBlock[w];
+    if (lwEndBlock !== null && firstClaimBn !== undefined && firstClaimBn <= lwEndBlock) {
+      launchWeekOnchainAction = true;
+    }
   }
 
-  let hasGrailLetter = false;
-  for (const idx of distinctLetters) {
-    if (GRAIL_LETTER_INDICES.has(idx)) {
-      hasGrailLetter = true;
-      break;
+  for (const sale of dbFacts.marketRows) {
+    if (sale.tier === "Mythic") hasMythic = true;
+    if (sale.word && collabWords.has(sale.word.toUpperCase())) hasCollabWord = true;
+    const ms = sale.soldAt.getTime();
+    if (NETWORK.id === 8453 && ms >= MAINNET_LAUNCH_MS && ms <= LAUNCH_WEEK_END_MS) {
+      launchWeekOnchainAction = true;
+    }
+  }
+
+  for (const fc of dbFacts.freeClaimRows) {
+    const ms = fc.claimedAt.getTime();
+    if (NETWORK.id === 8453 && ms >= MAINNET_LAUNCH_MS && ms <= LAUNCH_WEEK_END_MS) {
+      launchWeekOnchainAction = true;
+    }
+  }
+
+  let hasGrailLetter = hasHistoricalGrail;
+  if (!hasGrailLetter) {
+    for (const idx of distinctLetters) {
+      if (GRAIL_LETTER_INDICES.has(idx)) {
+        hasGrailLetter = true;
+        break;
+      }
     }
   }
 
@@ -324,32 +409,76 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     null,
   );
   const seenBeforeLaunch = earliestSeenMs !== null && earliestSeenMs < MAINNET_LAUNCH_MS;
-  const hasAnyOnchainAction = ownedWords.length > 0 || hasAnyLetters || dbFacts.marketCount > 0 || jackpotWins > 0;
+  const hasAnyOnchainAction =
+    hasClaimedWordEver || hasAnyLetters || dbFacts.marketRows.length > 0 || jackpotWins > 0;
   const nowMs = Date.now();
-  const inLaunchWeek = nowMs >= MAINNET_LAUNCH_MS && nowMs <= LAUNCH_WEEK_END_MS;
+  const inLaunchWeek = NETWORK.id === 8453 && nowMs >= MAINNET_LAUNCH_MS && nowMs <= LAUNCH_WEEK_END_MS;
 
   // Record today's Clockwork wake day when every staked word is awake and at least one was woken today.
-  const wokeToday = stakedCount > 0 && awakeCount === stakedCount && ownedWords.some((w) => w.staked && (w.daysUnfed ?? 0) === 0);
+  // When `verifyLiveWake` is requested (right after an onchain wake tx), read live `Staking.lastFed`
+  // via one multicall so the 60s `worldNow()` cache never hides a fresh wake.
+  const todayUtc = Math.floor(nowMs / 86_400_000);
+  let wokeToday =
+    stakedCount > 0 &&
+    awakeCount === stakedCount &&
+    ownedWords.some((w) => w.staked && (w.daysUnfed ?? 0) === 0);
+
+  if (opts.verifyLiveWake && stakedCount > 0 && !wokeToday) {
+    try {
+      const stakedWords = ownedWords.filter((w) => w.staked);
+      const client = getPublicClient();
+      const staking = addressOf("staking");
+      const [chainNow, fedRes] = await Promise.all([
+        readChainTime(),
+        client.multicall({
+          allowFailure: true,
+          contracts: stakedWords.map((w) => ({
+            address: staking,
+            abi: stakingAbi,
+            functionName: "lastFed" as const,
+            args: [tokenIdOf(w.word)],
+          })),
+        }),
+      ]);
+      const allAwakeLive = fedRes.every((r) => {
+        if (r.status !== "success") return false;
+        const lf = Number(r.result);
+        return lf === 0 || Math.floor(Math.max(0, chainNow - lf) / 86_400) < 3;
+      });
+      const anyWokeTodayLive = fedRes.some((r) => {
+        if (r.status !== "success") return false;
+        const lf = Number(r.result);
+        return lf > 0 && Math.floor(lf / 86_400) === todayUtc;
+      });
+      if (allAwakeLive && anyWokeTodayLive) wokeToday = true;
+    } catch {
+      // Fall back cleanly to snapshot-derived `wokeToday`
+    }
+  }
+
   let wakeStreak = prefs.wakeStreak;
   let bestWakeStreak = prefs.bestWakeStreak;
+  let lastWakeDay = prefs.lastWakeDay;
   if (wokeToday) {
-    const todayUtc = Math.floor(Date.now() / 86_400_000);
-    if ((prefs.lastWakeDay ?? -1) < todayUtc) {
+    if ((lastWakeDay ?? -1) < todayUtc) {
       const updated = await safeDb(() => recordWakeDay(canonical, todayUtc), {
         streak: wakeStreak,
         best: bestWakeStreak,
       });
       wakeStreak = updated.streak;
       bestWakeStreak = updated.best;
+      lastWakeDay = todayUtc;
     }
   }
+  // Honest current streak: if a UTC day was missed (last wake older than yesterday), current streak is 0.
+  const currentStreak = lastWakeDay !== null && lastWakeDay >= todayUtc - 1 ? wakeStreak : 0;
 
   const facts: WordmarkFacts = {
     openingNight: openingNightViaCampaign,
     proofreader: dbFacts.betaRows.length > 0 || seenBeforeLaunch,
-    lexiOg: inLaunchWeek && hasAnyOnchainAction,
+    lexiOg: launchWeekOnchainAction || (inLaunchWeek && hasAnyOnchainAction),
     wordsOwned: ownedWords.length,
-    hasClaimedWord: ownedWords.length > 0,
+    hasClaimedWord: hasClaimedWordEver,
     distinctLettersHeld: distinctLetters.size,
     hasGrailLetter,
     raritiesOwned: raritiesSet.size,
@@ -358,16 +487,17 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     hasUppercaseLetter: hasUppercase,
     maxPrestige,
     bestWakeStreak,
-    hasCasedWord: casedWords.size > 0,
+    hasCasedWord: casedWords.size > 0 || dbFacts.hasPurchasedCase,
     jackpotWins,
     bountyWins: dbFacts.bountyCount,
-    marketTrades: dbFacts.marketCount,
+    marketTrades: dbFacts.marketRows.length,
     hasWordUniverseSibling: siblingWordmark,
   };
 
   const wordmarks = evaluateWordmarks(facts, persisted);
 
-  // Ratchet any newly unlocked Wordmarks or higher tiers into Postgres (non-blocking)
+  // Ratchet any newly unlocked Wordmarks or higher tiers into Postgres before returning so
+  // Leaderboard batch lookups and immediate pin calls always see the persisted tier.
   const toPersist: { id: WordmarkId; tier: 1 | 2 | 3 }[] = [];
   for (const wm of wordmarks) {
     if (!wm.unlocked || wm.tier === 0) continue;
@@ -375,7 +505,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     if (wm.tier > prev) toPersist.push({ id: wm.id, tier: wm.tier as 1 | 2 | 3 });
   }
   if (toPersist.length > 0) {
-    void upsertWordmarkUnlocks(NETWORK.id, canonical, toPersist).catch(() => {});
+    await safeDb(() => upsertWordmarkUnlocks(NETWORK.id, canonical, toPersist), undefined);
   }
 
   // Leaderboard rank on the Words board
@@ -389,12 +519,14 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     : undefined;
   const pinnedWordmark = pinnedState ? { id: pinnedState.id, tier: pinnedState.tier as 1 | 2 | 3 } : null;
 
-  // Build opt-in public social links (respecting showX / showFarcaster / showTelegram)
+  // Build opt-in public social links (respecting showX / showFarcaster / showTelegram).
+  // Match `playerFaces` identity resolution: only read the canonical account's Farcaster face,
+  // never an arbitrary secondary wallet's handle.
   const socials: PublicSocialLinks = {};
   if (prefs.showX && dbFacts.profileRow?.xUsername) {
     socials.x = dbFacts.profileRow.xUsername;
   }
-  const fcFace = Object.values(fcMap).find((f) => f?.username);
+  const fcFace = fcMap[canonical];
   if (prefs.showFarcaster && fcFace?.username) {
     socials.farcaster = fcFace.username;
   }
@@ -429,7 +561,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       awake: awakeCount,
       staked: stakedCount,
       wins: jackpotWins + dbFacts.bountyCount,
-      streak: Math.max(wakeStreak, bestWakeStreak),
+      streak: currentStreak,
     },
     topWords: selectTopWords(cardCandidates, 2),
     wordmarks,

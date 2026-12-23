@@ -21,6 +21,7 @@ import {
   scanWorld,
   type BoardKey,
   type BoardRow,
+  type WalletLetterHistory,
   type WorldDraw,
   type WorldWord,
 } from "@/lib/world";
@@ -84,6 +85,14 @@ export interface WorldNow {
   letters: Record<string, { lower: number; upper: number }>;
   /** Distinct loose letter indices (0..25) per wallet from `scanWorld()`. */
   letterIds: Record<string, number[]>;
+  /** Historical letter milestones per lowercase wallet from full transfer logs. */
+  letterEver: Record<string, WalletLetterHistory>;
+  /** Every distinct word each lowercase wallet has ever claimed onchain. */
+  claimedEver: Record<string, string[]>;
+  /** Earliest Words.Claimed block number per lowercase wallet. */
+  firstClaimBlock: Record<string, number>;
+  /** Highest block number within Base mainnet launch week (or MAX_SAFE_INTEGER during launch week). */
+  launchWeekEndBlock: number | null;
   /** Jackpot wins per wallet from `scanWorld()`. */
   wins: Record<string, { count: number; amount: number }>;
   /** Maps any wallet address to its canonical account address (lowercase). */
@@ -188,6 +197,10 @@ async function build(): Promise<WorldNow> {
     allWords: snap.words,
     letters: snap.letters,
     letterIds: snap.letterIds ?? {},
+    letterEver: snap.letterEver ?? {},
+    claimedEver: snap.claimedEver ?? {},
+    firstClaimBlock: snap.firstClaimBlock ?? {},
+    launchWeekEndBlock: snap.launchWeekEndBlock ?? null,
     wins: snap.wins,
     accountOf: links.accountOf,
     lookedUpFaces,

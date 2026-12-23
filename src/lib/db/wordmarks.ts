@@ -127,37 +127,40 @@ export async function updatePlayerCardPrefs(
   const db = getDb();
   if (!db) throw new Error("db_unconfigured");
   const acct = account.toLowerCase();
-  const current = await getPlayerCardPrefs(acct);
-  const next: PlayerCardPrefsView = {
-    pinnedWordmark: "pinnedWordmark" in patch ? (patch.pinnedWordmark ?? null) : current.pinnedWordmark,
-    showX: typeof patch.showX === "boolean" ? patch.showX : current.showX,
-    showFarcaster: typeof patch.showFarcaster === "boolean" ? patch.showFarcaster : current.showFarcaster,
-    showTelegram: typeof patch.showTelegram === "boolean" ? patch.showTelegram : current.showTelegram,
-  };
   const now = new Date();
-  await db
+  // Atomic partial-column upsert: only columns present in `patch` are updated on conflict,
+  // preventing concurrent saves (e.g. pinning a Wordmark + toggling a social link) from
+  // overwriting each other with stale reads.
+  const setFields: Partial<typeof playerCardPrefs.$inferInsert> = { updatedAt: now };
+  if ("pinnedWordmark" in patch) setFields.pinnedWordmark = patch.pinnedWordmark ?? null;
+  if (typeof patch.showX === "boolean") setFields.showX = patch.showX;
+  if (typeof patch.showFarcaster === "boolean") setFields.showFarcaster = patch.showFarcaster;
+  if (typeof patch.showTelegram === "boolean") setFields.showTelegram = patch.showTelegram;
+
+  const [saved] = await db
     .insert(playerCardPrefs)
     .values({
       account: acct,
-      pinnedWordmark: next.pinnedWordmark,
-      showX: next.showX,
-      showFarcaster: next.showFarcaster,
-      showTelegram: next.showTelegram,
+      pinnedWordmark: "pinnedWordmark" in patch ? (patch.pinnedWordmark ?? null) : DEFAULT_CARD_PREFS.pinnedWordmark,
+      showX: typeof patch.showX === "boolean" ? patch.showX : DEFAULT_CARD_PREFS.showX,
+      showFarcaster: typeof patch.showFarcaster === "boolean" ? patch.showFarcaster : DEFAULT_CARD_PREFS.showFarcaster,
+      showTelegram: typeof patch.showTelegram === "boolean" ? patch.showTelegram : DEFAULT_CARD_PREFS.showTelegram,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: playerCardPrefs.account,
-      set: {
-        pinnedWordmark: next.pinnedWordmark,
-        showX: next.showX,
-        showFarcaster: next.showFarcaster,
-        showTelegram: next.showTelegram,
-        updatedAt: now,
-      },
-    });
+      set: setFields,
+    })
+    .returning();
+
   return {
-    ...current,
-    ...next,
+    pinnedWordmark: isWordmarkId(saved.pinnedWordmark) ? saved.pinnedWordmark : null,
+    showX: saved.showX,
+    showFarcaster: saved.showFarcaster,
+    showTelegram: saved.showTelegram,
+    wakeStreak: saved.wakeStreak,
+    bestWakeStreak: saved.bestWakeStreak,
+    lastWakeDay: saved.lastWakeDay ?? null,
   };
 }
 
