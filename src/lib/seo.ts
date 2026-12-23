@@ -230,6 +230,7 @@ export function buildLlmsTxt(): string {
     `- [Player Documentation](${DOCS_URL}): Complete guide to letters, rolls, words, care, jackpot, bounty, $WORD, and fairness`,
     `- [Docs LLMs Index](${DOCS_URL}/llms.txt): Full machine-readable documentation index`,
     `- [Quickstart](${DOCS_URL}/quickstart): Connect a wallet and collect your first letters`,
+    `- [Your first week](${DOCS_URL}/first-week): What to do each day, and what it costs`,
     `- [FAQ](${DOCS_URL}/faq): Detailed answers to common player questions`,
     `- [Terms of Service](${TERMS_URL}): Rules, fees, jackpot disclosure, and owner-key scope`,
     `- [Privacy Policy](${PRIVACY_URL}): Data retention, processors, and player privacy`,

@@ -30,7 +30,7 @@ rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead
 - **No eyebrow above a page's title** (decisions.md #113): Mintlify prints the page's group name
   there, and `docs.json`'s `styling.eyebrows` has no off value, so `docs-site/style.css` hides
   `#header .eyebrow` (`tests/no-eyebrows.test.ts` holds the rule).
-- **The launch counts** (decisions.md #97): the docs and the landing page say "Lexigotchi launches
+- **The launch counts** (decisions.md #97): the docs and the landing page say "Lexigotchi opened
   with 4,060 claimable words" and, where the whole dictionary matters, "a 4,382-word dictionary, with
   322 words held back for themed sets and partner collabs". Those numbers come from
   `src/lib/launchCounts.ts` (counts only, never a word: the held lists live in the database), and
