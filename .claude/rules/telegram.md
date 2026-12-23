@@ -113,7 +113,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Link Telegram (`/api/profile/config` says `"telegram": true`).
   **The operator can post as the bot** from the console's Broadcast tab (`tabs/TelegramBroadcast.tsx`,
   `POST /api/admin/telegram`, gated on the server like Players): the composer's text as a message,
-  or a poll. Every send is typed-to-confirm, goes out as typed (no parse mode, no link preview),
+  or a poll. Every send is typed-to-confirm, goes out as typed (no parse mode, no link preview; `marked` turns a message's
+  `**bold**` and `` `code` `` into entities, for the operator's words only),
   and is tried once (after a timeout it may be in the group). `pollError` in `lib/telegram.ts` is
   the app's twin of the workflows' `pollProblem` (plain JavaScript, so they can't share code):
   `tests/telegram-broadcast.test.ts` holds the two to the same answers.

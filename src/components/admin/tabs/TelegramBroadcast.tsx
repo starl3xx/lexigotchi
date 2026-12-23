@@ -5,7 +5,7 @@
  * because this speaks to every tester in the game's name.
  *
  * Every send asks for a typed word first: it reaches real people at once and can't be taken back
- * from here. The words go out as typed (no formatting, no link preview).
+ * from here. The words go out as typed (no link preview); a message may mark **bold** and `code`.
  */
 import { useState } from "react";
 import type { TelegramBroadcastState } from "@/app/api/admin/telegram/route";
@@ -60,7 +60,7 @@ export function TelegramBroadcast({ text }: { text: string }) {
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
           Goes to the Lexigotchi Telegram group at once, as @lexigotchi_bot{api.data?.members ? ` (${api.data.members} members, you and the bot included)` : ""}. It
-          can&apos;t be edited or taken back from here. Sent as typed: no formatting, no link preview.
+          can&apos;t be edited or taken back from here. Sent as typed, with no link preview. In a message, **two stars** make bold and `backticks` make text that a tap copies.
         </span>
       </Banner>
 

@@ -9,7 +9,7 @@ Everything you own in Lexigotchi is a standard token in your own wallet, and eve
 
 Lexigotchi runs on [Base](https://docs.base.org), an Ethereum layer 2.
 
-The game runs on **Base mainnet** (chain ID 8453). [Connect to Base](https://docs.base.org/base-chain/quickstart/connecting-to-base) lists the network’s settings. Your wallet needs a little ETH on Base for gas.
+The game runs on **Base mainnet** (chain ID 8453). [Connect to Base](https://docs.base.org/get-started/connect-to-base) lists the network’s settings. Your wallet needs a little ETH on Base for gas.
 
 ## Tokens
 
@@ -46,8 +46,8 @@ The Words contract checks every claim against the dictionary, and charges a fee 
 - **A claim names its tier, and the proof checks it.** A claim is `Words.claim(word, tier, salt, upperMask, proof, maxFee)`: `maxFee` is the most it may charge, so a claim never costs more than you agreed to, even if the price moves first. While the owner holds a word behind a gate (`gatedUntil`, at most 7 days ahead), its claim also carries a voucher from the game: `claim(word, tier, salt, upperMask, proof, deadline, sig, maxFee)`. The proof covers the tier, so a claimer can’t understate a word’s tier to pay less: a wrong tier fails the proof.
 - **The fee is a multiple of the base.** `claimPrice` is the base fee, Common’s. `tierMultiplierBps(tier)` holds each tier’s multiple in basis points of the base: `10000`, `20000`, `30000`, `50000`, and `80000` by default (1×, 2×, 3×, 5×, and 8×). These are the claim fee’s own ladder, not the tiers’ earning weights (1, 1.25, 1.75, 2.5, and 4), which the keeper applies off chain when it builds each day’s payout and never reach this contract. A claim pays `claimFee(tier)`, which is `claimPrice * tierMultiplierBps(tier) / 10000`. The owner can set each multiple between 1× and 20× with `setTierMultiplier`, which emits `TierMultiplierSet`. The game’s keeper moves `claimPrice` toward \$0.50 in \$WORD (`repegClaimPrice`), and every tier’s fee moves with it. The contract holds the keeper to a daily band: its first move opens a 24-hour window, and until that window ends no move may take the price more than 25% from where it began.
 - **The fee splits like every paid action**: 75% to the Rewards Pool, 10% to the jackpot, 10% burned, and 5% to the treasury. See [where fees go](/fees).
-- **Events.** Each claim emits `Claimed(tokenId, owner, word, upperMask)`, as before, and `ClaimFeePaid(tokenId, payer, tier, fee)` beside it.
-- **The tier never changes the ID.** A word’s token ID is still `keccak256(word)`, whatever its tier. The gate’s voucher names the caller and the word, never the tier.
+- **Events.** Each claim emits `Claimed(tokenId, owner, word, upperMask)`, and `ClaimFeePaid(tokenId, payer, tier, fee)` beside it.
+- **The tier never changes the ID.** A word’s token ID is `keccak256(word)`, whatever its tier. The gate’s voucher names the caller and the word, never the tier.
 - **Claiming again pays again.** Dissolve a word and claim it again, and the claim pays that tier’s fee again.
 
 ## Signatures and approvals
