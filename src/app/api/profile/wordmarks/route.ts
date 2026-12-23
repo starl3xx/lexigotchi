@@ -104,7 +104,7 @@ export async function POST(req: Request) {
   if (!account) return json({ ok: false, error: "no_session" }, 401);
   if (!(await allow("profile", clientIp(req)))) return json({ ok: false, error: "rate_limited" }, 429);
   try {
-    const data = await loadPlayerCollector(account, { verifyLiveWake: true });
+    const data = await loadPlayerCollector(account);
     return json({ ok: true, data });
   } catch (err) {
     if (isMissingTable(err)) return json({ ok: false, error: "not_configured" }, 503);

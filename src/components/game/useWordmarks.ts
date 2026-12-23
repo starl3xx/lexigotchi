@@ -31,19 +31,11 @@ const PRACTICE_PIN_KEY = "lexigotchi:practice:pinnedWordmark";
  * post-pin, post-social-toggle, and post-wake reads always bypass the edge cache cleanly.
  */
 let collectorBust = 0;
-let collectorWakeBust = 0;
-export function bustPlayerCollector(opts?: { wake?: boolean }): void {
-  const now = Date.now();
-  collectorBust = now;
-  if (opts?.wake) collectorWakeBust = now;
+export function bustPlayerCollector(): void {
+  collectorBust = Date.now();
 }
-const collectorUrl = (addr: string) => {
-  const qs = new URLSearchParams();
-  if (collectorBust) qs.set("t", String(collectorBust));
-  if (collectorWakeBust && collectorWakeBust === collectorBust) qs.set("wake", "1");
-  const s = qs.toString();
-  return `/api/player/${encodeURIComponent(addr)}${s ? `?${s}` : ""}`;
-};
+const collectorUrl = (addr: string) =>
+  `/api/player/${encodeURIComponent(addr)}${collectorBust ? `?t=${collectorBust}` : ""}`;
 
 function readPracticePin(): WordmarkId | null {
   try {

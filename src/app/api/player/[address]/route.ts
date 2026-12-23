@@ -13,17 +13,15 @@ const ETH_ADDR_RE = /^0x[0-9a-f]{40}$/i;
  * and the clickable Leaderboard Player Peek.
  */
 export async function GET(
-  req: Request,
+  _req: Request,
   context: { params: Promise<{ address: string }> },
 ) {
   const { address } = await context.params;
   if (!address || !ETH_ADDR_RE.test(address)) {
     return NextResponse.json({ ok: false, error: "invalid_address" }, { status: 400 });
   }
-  const params = new URL(req.url).searchParams;
-  const verifyLiveWake = params.get("wake") === "1";
   try {
-    const data = await loadPlayerCollector(address, { verifyLiveWake });
+    const data = await loadPlayerCollector(address);
     return NextResponse.json(data, {
       headers: {
         // Never serve stale edge-cached copies so social link opt-outs and fresh pins take effect immediately.

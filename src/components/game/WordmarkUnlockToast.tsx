@@ -71,7 +71,7 @@ export function WordmarkUnlockToast() {
     if (!g.state.chainBacked || !addrLower) return;
     if (wake?.phase !== "landed" || wake.id === lastWakeId.current) return;
     lastWakeId.current = wake.id;
-    bustPlayerCollector({ wake: true });
+    bustPlayerCollector();
     collector.refetch();
   }, [g.state.chainBacked, addrLower, wake?.phase, wake?.id, collector]);
 
