@@ -128,7 +128,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   keeps a post for good, so never a guess). The job's function ships the fonts (`outputFileTracingIncludes`). If it can't be drawn,
   the saved card goes up instead (`showcaseCardUrl(…, saved)`, about 1 MB), as it does for a Mythic
   word. Upload BYTES to Typefully, never a Blob: fetch sends a Blob's type as a Content-Type, which
-  breaks the upload address's signature.
+  breaks the upload address's signature. **Both automated posts keep their native media on Tweet 1
+  and attach an immediate self-reply (`posts[1]`, `shareCardReply`)** carrying the word's clickable
+  share card link (`/s/<word>?scene=<face>`, or `/play` on a held-back reveal day, never naming a
+  held word), so Tweet 1 keeps native-media reach and the floating X popup (`xFeed.ts`, which reads
+  `posts[0]`) stays clean while readers on X still get a direct tap into the word.
   **The reveal carries the share video when it can** (decisions.md #132; `lib/videoRun`,
   `.github/workflows/reveal-video.yml`): the job reads the card's facts whole, dispatches the
   "Reveal video" run (the word, the day, the tier, the stage), and waits up to 20 minutes for its
@@ -216,7 +220,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   a new page that should preview as itself names its title, its address, `siteName`, and
   `SITE_CARD_IMAGE`.
   **The player docs have one link picture of their own** (decisions.md #74, 3B;
-  `lib/cardArt/docsCard`, `docs-site/images/docs-card-1.png`, named by `seo.metatags` in
+  `lib/cardArt/docsCard`, `docs-site/images/docs-card-2.png`, named by `seo.metatags` in
   docs.json): paper, the lockup, and "Docs" on an ink pill, made by `npm run brand:art`. Its
   look's number is in its NAME: to change the picture, raise `DOCS_CARD_LOOK`, run the script,
   and docs.json follows by `tests/docs-card.test.ts`. Never put new bytes in a shipped file.

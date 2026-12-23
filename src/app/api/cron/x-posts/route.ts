@@ -7,11 +7,12 @@ import { ALERT_CARD_WAIT_MS, alertMark, leftAt, readAlertClaims, readFace, readO
 import { collabSoon } from "@/lib/raritySoon";
 import { tierWith } from "@/lib/rarity";
 import { DEFAULT_SCENE } from "@/lib/scenes";
-import { showcaseCardUrl, showcaseWordText } from "@/lib/showcase";
+import { SITE_URL } from "@/lib/site";
+import { showcaseCardUrl, showcaseUrl, showcaseWordText } from "@/lib/showcase";
 import { claimMark, hasMark, markAgeSeconds, releaseMark } from "@/lib/db/reminderMarks";
 import { TypefullyPostFailed, TypefullyRefused, VIDEO_READY_MS, publishPost, typefullyConfigured, uploadMedia } from "@/lib/typefully";
 import { readVideoRun, startVideoRun, videoRunsConfigured } from "@/lib/videoRun";
-import { mythicXPost, revealXPost, type XPost } from "@/lib/xPosts";
+import { mythicXPost, revealXPost, shareCardReply, type XPost } from "@/lib/xPosts";
 import { revealPictureText } from "@/lib/revealPicture";
 import { RevealFactsUnread, drawRevealPicture, readRevealCard } from "@/app/_og/revealPicture";
 
@@ -110,10 +111,10 @@ async function picture(card: NonNullable<XPost["card"]>, url: string): Promise<s
  * Claims the mark, then publishes. "posted", "taken" (made already, or can't tell), "refused"
  * (Typefully or X said no: the mark is given back), or "failed" (it may be out: the mark stays).
  */
-async function send(kind: "reveal" | "mythic", mark: string, post: XPost, mediaIds: string[]): Promise<"posted" | "taken" | "refused" | "failed"> {
+async function send(kind: "reveal" | "mythic", mark: string, post: XPost, mediaIds: string[], reply?: string | null): Promise<"posted" | "taken" | "refused" | "failed"> {
   if ((await claimMark(X_MARK_ACCOUNT, kind, mark)) !== "claimed") return "taken";
   try {
-    const { url } = await publishPost(post.text, mediaIds);
+    const { url } = await publishPost(post.text, mediaIds, fetch, undefined, reply);
     console.log(`[cron/x-posts] ${kind} ${mark}: ${url ? `published (${url})` : "handed to X; not published yet when we stopped asking"}${mediaIds.length ? "" : ", without a picture"}`);
     return "posted";
   } catch (err) {
@@ -133,6 +134,9 @@ async function postReveal(): Promise<string> {
   const { draw, pot, newTheme } = recap.facts;
   if (!draw.held && !draw.word) return "word_unread";
   const post = revealXPost(draw, pot, newTheme, NETWORK.isTestnet);
+  const reply = draw.held || !draw.word
+    ? shareCardReply(null, `${SITE_URL}/play`)
+    : shareCardReply(draw.word, showcaseUrl(draw.word.toLowerCase(), DEFAULT_SCENE));
   const video = await revealVideo(draw, recap.day);
   // A fact on the card couldn't be read: nothing is claimed or started, and the next run tries again.
   if (video === "facts_unread") return video;
@@ -141,7 +145,7 @@ async function postReveal(): Promise<string> {
     return "video_pending";
   }
   if (video.state === "ready") {
-    const sent = await send("reveal", String(recap.day), post, [video.mediaId]);
+    const sent = await send("reveal", String(recap.day), post, [video.mediaId], reply);
     if (sent !== "refused") return sent;
     // Turned down with the video: the post goes with its picture, now and at every later run today.
     await claimMark(X_MARK_ACCOUNT, "reveal-video", `${recap.day}:picture`);
@@ -150,7 +154,7 @@ async function postReveal(): Promise<string> {
   const media = await revealMedia(draw, pot, recap.day, post);
   // A fact on the card couldn't be read: nothing is claimed, and the next run tries again.
   if (media === "facts_unread") return media;
-  return send("reveal", String(recap.day), post, media);
+  return send("reveal", String(recap.day), post, media, reply);
 }
 
 type RevealVideo = { state: "none"; why: string | null } | { state: "pending"; why: string } | { state: "ready"; mediaId: string };
@@ -259,10 +263,13 @@ async function postMythic(lastStart: number): Promise<{ posted: string[]; failed
       console.warn(`[cron/x-posts] ${claim.word}: the maker's face couldn't be read; trying at the next run`);
       continue;
     }
+    const wordText = showcaseWordText(claim.word, claim.upper);
+    const scene = face ?? DEFAULT_SCENE;
     const post = mythicXPost(claim.word, tier, facts?.counts[tier] ?? null, left, NETWORK.isTestnet);
-    const url = showcaseCardUrl(showcaseWordText(claim.word, claim.upper), "x", face ?? DEFAULT_SCENE, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark);
+    const url = showcaseCardUrl(wordText, "x", scene, true, undefined, collab.get?.(claim.word.toUpperCase())?.mark);
+    const reply = shareCardReply(claim.word, showcaseUrl(wordText, scene));
     const media = post.card ? await picture(post.card, url) : [];
-    const sent = await send("mythic", mark, post, media);
+    const sent = await send("mythic", mark, post, media, reply);
     if (sent === "posted") out.posted.push(claim.word);
     if (sent === "failed" || sent === "refused") out.failed++;
   }

@@ -42,7 +42,7 @@ vi.mock("@/lib/telegramAlerts", async (orig) => ({
 }));
 vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoon: async () => ({ has: () => false, get: () => undefined }) }));
 
-const tf = vi.hoisted(() => ({ published: [] as { text: string; media: readonly string[] }[], uploads: [] as string[], waits: [] as (number | undefined)[], fail: null as Error | null, failOnce: null as Error | null }));
+const tf = vi.hoisted(() => ({ published: [] as { text: string; media: readonly string[]; reply?: string | null }[], uploads: [] as string[], waits: [] as (number | undefined)[], fail: null as Error | null, failOnce: null as Error | null }));
 vi.mock("@/lib/typefully", async (orig) => {
   const real = await orig<typeof import("@/lib/typefully")>();
   return {
@@ -52,14 +52,14 @@ vi.mock("@/lib/typefully", async (orig) => {
       tf.waits.push(waitMs);
       return `media-${name}`;
     },
-    publishPost: async (text: string, media: readonly string[] = []) => {
+    publishPost: async (text: string, media: readonly string[] = [], _f?: unknown, _waitMs?: number, reply?: string | null) => {
       if (tf.fail) throw tf.fail;
       if (tf.failOnce) {
         const once = tf.failOnce;
         tf.failOnce = null;
         throw once;
       }
-      tf.published.push({ text, media });
+      tf.published.push({ text, media, ...(reply !== undefined ? { reply } : {}) });
       return { id: 1, url: "https://x.com/lexigotchi/status/1" };
     },
   };
@@ -96,7 +96,7 @@ vi.mock("@/lib/videoRun", async (orig) => ({
   readVideoRun: async () => gh.run,
 }));
 
-const { revealXPost, mythicXPost, xLength, X_MAX, TESTNET_LINE } = await import("@/lib/xPosts");
+const { revealXPost, mythicXPost, shareCardReply, xLength, X_MAX, TESTNET_LINE } = await import("@/lib/xPosts");
 
 /** The house rules every post keeps (docs/messaging.md). */
 function houseRules(text: string) {
@@ -182,6 +182,16 @@ describe("the posts' words", () => {
     expect(mythicXPost("OXBOW", "Mythic", null, null, false).text).toBe("OXBOW has an owner. It’s a Mythic word.");
     for (const t of [p.text, mythicXPost("OXBOW", "Mythic", 44, 37, true).text]) houseRules(t);
   });
+
+  it("builds a clean self-reply carrying the word's share card link, or /play on a held day", () => {
+    const wordReply = shareCardReply("oxbow", "https://lexigotchi.fun/s/Oxbow?scene=stock");
+    expect(wordReply).toBe("See OXBOW on Lexigotchi:\nhttps://lexigotchi.fun/s/Oxbow?scene=stock");
+    houseRules(wordReply);
+
+    const playReply = shareCardReply(null, "https://lexigotchi.fun/play");
+    expect(playReply).toBe("Play Lexigotchi:\nhttps://lexigotchi.fun/play");
+    houseRules(playReply);
+  });
 });
 
 describe("the Typefully client", () => {
@@ -230,6 +240,24 @@ describe("the Typefully client", () => {
     expect(await publishPost("Today’s word: CRANE.", ["m1"], f, 10_000)).toEqual({ id: 7, url: "https://x.com/lexigotchi/status/9" });
     expect(JSON.parse(String(calls[0].body))).toEqual({ platforms: { x: { enabled: true, posts: [{ text: "Today’s word: CRANE.", media_ids: ["m1"] }] } }, publish_at: "now" });
     expect(calls[1].url).toBe("https://api.typefully.com/v2/social-sets/372033/drafts/7");
+  }, 15_000);
+
+  it("attaches a second post as an immediate self-reply when given", async () => {
+    const { publishPost } = await real();
+    const { f, calls } = fake([{ status: 201, json: { id: 8, status: "published", publish_state: "finished", x_published_url: "https://x.com/lexigotchi/status/10" } }]);
+    expect(await publishPost("OXBOW has an owner.", ["m1"], f, 10_000, "See OXBOW on Lexigotchi:\nhttps://lexigotchi.fun/s/Oxbow?scene=stock")).toEqual({ id: 8, url: "https://x.com/lexigotchi/status/10" });
+    expect(JSON.parse(String(calls[0].body))).toEqual({
+      platforms: {
+        x: {
+          enabled: true,
+          posts: [
+            { text: "OXBOW has an owner.", media_ids: ["m1"] },
+            { text: "See OXBOW on Lexigotchi:\nhttps://lexigotchi.fun/s/Oxbow?scene=stock" },
+          ],
+        },
+      },
+      publish_at: "now",
+    });
   }, 15_000);
 
   it("tells a refusal, and a post X refused, from a post that may be out", async () => {
@@ -307,7 +335,7 @@ describe("the route", () => {
     expect(marks.log).toContain("claim x:lexigotchi reveal 20792");
     expect(drawn.texts).toEqual([expect.objectContaining({ word: "CRANE", alt: "The Lexigotchi card for CRANE beside a tag: today’s word, Sat, Dec 5. Rolled over to 221.65M test $WORD." })]);
     expect(cards).toEqual([]); // drawn here: no picture fetched
-    expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"] }]);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"], reply: expect.stringMatching(/^See CRANE on Lexigotchi:\nhttps?:\/\/.+\/s\/crane\?scene=stock$/) }]);
     expect(tf.published[0].text).toContain("test $WORD");
   });
 
@@ -320,7 +348,7 @@ describe("the route", () => {
       expect((await run()).body).toMatchObject({ reveal: "posted" });
       expect(gh.started).toEqual([]);
       expect(marks.log.some(video)).toBe(false);
-      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"] }]);
+      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"], reply: expect.stringContaining("/s/crane?scene=stock") }]);
     });
 
     it("starts the day's run with the facts read whole, and posts nothing yet", async () => {
@@ -345,7 +373,7 @@ describe("the route", () => {
       expect(tf.published).toEqual([]);
       marks.age = 21 * 60;
       expect((await run()).body).toMatchObject({ reveal: "posted" });
-      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"] }]);
+      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"], reply: expect.stringContaining("/s/crane?scene=stock") }]);
       expect(gh.started).toEqual([]); // never started twice
     });
 
@@ -355,7 +383,7 @@ describe("the route", () => {
       expect((await run()).body).toMatchObject({ ok: true, reveal: "posted" });
       expect(tf.uploads).toEqual(["crane.mp4"]);
       expect(tf.waits).toEqual([90_000]);
-      expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.mp4"] }]);
+      expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.mp4"], reply: expect.stringContaining("/s/crane?scene=stock") }]);
       expect(drawn.texts).toEqual([]); // no picture drawn
     });
 
@@ -397,7 +425,7 @@ describe("the route", () => {
       expect((await run()).body).toMatchObject({ ok: true, reveal: "posted" });
       expect(marks.log).toContain("release x:lexigotchi reveal 20792");
       expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792:picture");
-      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"] }]);
+      expect(tf.published).toEqual([{ text: expect.any(String), media: ["media-crane.png"], reply: expect.stringContaining("/s/crane?scene=stock") }]);
 
       // a later run that day (the picture's post refused too, say) goes straight to the picture
       tf.published = [];
@@ -420,7 +448,7 @@ describe("the route", () => {
     drawn.fail = true;
     expect((await run()).body).toMatchObject({ reveal: "posted" });
     expect(cards[0]).toMatch(/\/s\/crane\/card\?saved=1&v=\d+&scene=stock$/);
-    expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"] }]);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"], reply: expect.stringMatching(/^See CRANE on Lexigotchi:\nhttps?:\/\/.+\/s\/crane\?scene=stock$/) }]);
   });
 
   it("refuses a caller without the cron secret", async () => {
@@ -466,14 +494,14 @@ describe("the route", () => {
     expect(drawn.texts).toEqual([expect.objectContaining({ word: null, alt: expect.stringMatching(/^A Lexigotchi card lying face down/) })]);
     expect(cards).toEqual([]);
     expect(tf.uploads).toEqual(["reveal.png"]);
-    expect(tf.published).toEqual([{ text: expect.stringContaining("upcoming themed set"), media: ["media-reveal.png"] }]);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("upcoming themed set"), media: ["media-reveal.png"], reply: expect.stringMatching(/^Play Lexigotchi:\nhttps?:\/\/.+\/play$/) }]);
     // and with no picture drawn, there is no word's picture to fall back to
     drawn.fail = true;
     marks.log = [];
     tf.published = [];
     await run();
     expect(cards).toEqual([]);
-    expect(tf.published).toEqual([{ text: expect.stringContaining("upcoming themed set"), media: [] }]);
+    expect(tf.published).toEqual([{ text: expect.stringContaining("upcoming themed set"), media: [], reply: expect.stringMatching(/^Play Lexigotchi:\nhttps?:\/\/.+\/play$/) }]);
   });
 
   it("posts once: a taken mark posts nothing", async () => {
@@ -496,15 +524,17 @@ describe("the route", () => {
     expect(marks.log.some((l) => l.startsWith("release"))).toBe(false);
   });
 
-  it("posts a fresh Mythic claim once, never naming its maker", async () => {
+  it("posts a fresh Mythic claim once, never naming its maker, with its share card in a self-reply", async () => {
     marks.has = false;
+    face.next = "space";
     alerts.claims = [{ word: "OXBOW", upper: [true, false, false, false, false], owner: "0x00000000000000000000000000000000000000aa", transactionHash: "0xabc", logIndex: 3 }];
     const r = await run();
     expect(r.body).toMatchObject({ mythic: ["OXBOW"] });
     const post = tf.published.find((p) => p.text.startsWith("OXBOW"));
     expect(post?.text).toContain("one of the game’s 44 Mythic words, and 37 are left to claim.");
     expect(post?.text).not.toMatch(/0x/);
-    expect(cards.some((c) => /\/s\/Oxbow\/card\?saved=1/.test(c))).toBe(true);
+    expect(post?.reply).toMatch(/^See OXBOW on Lexigotchi:\nhttps?:\/\/.+\/s\/Oxbow\?scene=space$/);
+    expect(cards.some((c) => /\/s\/Oxbow\/card\?saved=1.*scene=space/.test(c))).toBe(true);
   });
 
   it("waits a run when the maker's face can't be read, claiming nothing, never posting the stock card in its place (Bugbot on #586)", async () => {
