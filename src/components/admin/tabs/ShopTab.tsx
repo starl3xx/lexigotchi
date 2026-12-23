@@ -2,7 +2,8 @@
 /**
  * Shop — the cosmetics shop's numbers and its owner actions (decisions.md #22): revenue to date,
  * $WORD sent to the Rewards Pool, USDC waiting for a sweep, sales per item, the live settings, and
- * the transaction builders (add, update, on/off sale, revenue wallet, split, pause, the route).
+ * the transaction builders (add, update, on/off sale, revenue wallet, split, pause, the route), and
+ * the card that gifts a face to a list of wallets (GiftFacesCard).
  *
  * Adding an item takes two steps: `addItem` here, then its row in the `shop_items` table (name, kind,
  * art; a card face is still kind "scene" in the table). The game shows nothing without that row, except a plain "Test item" card on a test network.
@@ -15,6 +16,7 @@ import { fmtUsdc } from "@/lib/shop/rules";
 import { useDeployments } from "../useDeployments";
 import { AdminCard, Banner, ErrorState, KeyVal, MetricCard, SectionLabel, Spinner, useFetch } from "../ui";
 import { OperationForm } from "../TxPlan";
+import { GiftFacesCard } from "../GiftFacesCard";
 import { Coins, CurrencyDollar, Info, Storefront, Warning } from "../icons";
 import { when, zoneName } from "../time";
 import { NETWORK } from "@/lib/onchain/network";
@@ -194,6 +196,8 @@ export function ShopTab() {
           </AdminCard>
         </>
       )}
+
+      <GiftFacesCard />
 
       {groups.map(([group, fns]) => (
         <section key={`shop:${group}`} className="space-y-3">
