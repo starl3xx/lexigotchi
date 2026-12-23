@@ -39,6 +39,7 @@ export function ShowcaseCase({
     <div className="w-full max-w-3xl">
       <CaseSlab
         drag
+        className="cc-showcase"
         code={word}
         ink={ink}
         since={sinceMs}

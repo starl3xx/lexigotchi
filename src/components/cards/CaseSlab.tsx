@@ -25,7 +25,17 @@ const DRAG_START = 5;
 /** Degrees turned per pixel dragged sideways, and tilted per pixel up or down (a mouse only). */
 const TURN_PER_PX = 0.55;
 const TILT_PER_PX = 0.3;
-const TILT_MAX = 22;
+export const TILT_MAX = 12;
+
+/**
+ * Vertical tilt for a mouse drag: full ±TILT_MAX when inspecting front or back, tapering gently
+ * toward upright as the slab turns edge-on (90°/270°) so corners never seesaw outside the stage.
+ */
+export function dragTilt(dy: number, yDeg: number): number {
+  const clamped = Math.max(-TILT_MAX, Math.min(TILT_MAX, CASE_REST.x - dy * TILT_PER_PX));
+  const edgeScale = 0.25 + 0.75 * Math.abs(Math.cos((yDeg * Math.PI) / 180));
+  return clamped * edgeScale;
+}
 
 /** The angle the case rests at on a side (degrees round its upright axis): `turns` half-turns from the front. */
 export function restAngle(turns: number): number {
@@ -254,7 +264,8 @@ export function CaseSlab({
       }
       return;
     }
-    draw(f.y + dx * TURN_PER_PX, f.tilt ? Math.max(-TILT_MAX, Math.min(TILT_MAX, CASE_REST.x - dy * TILT_PER_PX)) : CASE_REST.x);
+    const nextY = f.y + dx * TURN_PER_PX;
+    draw(nextY, f.tilt ? dragTilt(dy, nextY) : CASE_REST.x);
   };
 
   const W = code ?? "case";

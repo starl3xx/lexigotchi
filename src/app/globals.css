@@ -1979,10 +1979,14 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
      doesn't hide these from behind, and drew the back mirrored over the front); the back starts
      hidden here, for the first paint.
    - Nothing here loops: the case moves only while it is being turned. */
-.cc { position: relative; width: 100%; padding: 2% 2.5%; perspective: 1500px; }
-/* a drag turns the case: it must not select the label's words on the way, and a finger's up-and-down still scrolls the page */
-.cc-drag { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.cc { position: relative; width: 100%; padding: 2% 2.5%; perspective: 2200px; }
+/* a drag turns the case: it must not select the label's words on the way, and a finger's up-and-down still scrolls the page.
+   overflow: clip isolates the 3D slab's projected bounds so spinning never expands a Sheet's scrollHeight or flashes a scrollbar;
+   padding-block gives the near edge vertical clearance at every turn angle so corners never clip or overlap copy below. */
+.cc-drag { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; overflow: clip; padding-block: 10%; }
 .cc-drag.is-dragging { cursor: grabbing; }
+/* wider standalone share stage (/s/[text], max-w-3xl): extra vertical clearance for a 768px slab's edge-on overhang */
+.cc-showcase { padding-block: 11.5%; }
 .cc-slab { --cc-t: clamp(10px, 3cqw, 18px); --cc-r: calc(5.71cqw + 5px); position: relative; container-type: inline-size; transform-style: preserve-3d; transform: rotateX(-5deg) rotateY(-14deg); }
 .cc-face { display: grid; grid-template-rows: auto auto; gap: 2cqw; padding: 2.6cqw; border: 3px solid #1b1714; border-radius: var(--cc-r); overflow: hidden; }
 .cc-frontface { position: relative; transform: translateZ(calc(var(--cc-t) / 2)); }
