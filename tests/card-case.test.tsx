@@ -23,7 +23,7 @@ vi.setConfig({ testTimeout: 60_000 });
 vi.mock("@/components/cards/CardBack", () => ({
   CardBack: ({ word, live }: { word: OwnedWord; live?: boolean }) => <div data-testid="back">{`${word.word} back${live ? " live" : ""}`}</div>,
 }));
-const { BAR_MODULES, CORNER_STEPS, CardCase, CaseThumb, CASE_REST, barcodeBars, caseCorners, isBackSide, nearestSide, restAngle, showsBack } = await import("@/components/cards/CardCase");
+const { BAR_MODULES, CORNER_STEPS, CardCase, CaseThumb, CASE_REST, TILT_MAX, barcodeBars, caseCorners, dragTilt, isBackSide, nearestSide, restAngle, settleTilt, showsBack } = await import("@/components/cards/CardCase");
 const { flipKey, useFlipOf } = await import("@/components/cards/useFlipOf");
 
 // jsdom has no matchMedia. This viewer doesn't ask for reduced motion, unless a test says so.
@@ -380,8 +380,23 @@ describe("the case's styles", () => {
     expect(css).toMatch(/\.cc-backface \{[^}]*visibility: hidden/);
   });
 
-  it("let a finger scroll the page over a draggable case, and keep a drag from selecting the label", () => {
+  it("let a finger scroll the page over a draggable case, keep a drag from selecting the label, and isolate 3D spin overflow from scroll sheets", () => {
     expect(css).toMatch(/\.cc-drag \{[^}]*touch-action: pan-y;[^}]*user-select: none/);
+    expect(css).toMatch(/\.cc-drag \{[^}]*overflow: clip;[^}]*padding-block: 10%;/);
+    expect(css).toMatch(/\.cc-showcase \{[^}]*padding-block: 11\.5%;/);
+  });
+
+  it("bounds mouse vertical tilt and tapers it near edge-on during both drag and mid-settle flips", () => {
+    expect(Math.abs(dragTilt(-999, 0))).toBeCloseTo(TILT_MAX, 5);
+    expect(Math.abs(dragTilt(999, 0))).toBeCloseTo(TILT_MAX, 5);
+    // Turning edge-on (90° / 270°) tapers vertical tilt down to 25% of full range
+    expect(Math.abs(dragTilt(-999, 90))).toBeCloseTo(TILT_MAX * 0.25, 5);
+    expect(Math.abs(dragTilt(999, 270))).toBeCloseTo(TILT_MAX * 0.25, 5);
+    // A flip started while tilted near ±TILT_MAX is capped to CASE_REST.x magnitude through edge-on
+    expect(settleTilt(-TILT_MAX, 90)).toBe(-Math.abs(CASE_REST.x));
+    expect(settleTilt(TILT_MAX, 270)).toBe(Math.abs(CASE_REST.x));
+    // A normal flip from rest stays steady at CASE_REST.x throughout
+    expect(settleTilt(CASE_REST.x, 90)).toBe(CASE_REST.x);
   });
 
   it("keep listing a cased card's dropped rows until its back is the full one (the two widths must agree)", () => {

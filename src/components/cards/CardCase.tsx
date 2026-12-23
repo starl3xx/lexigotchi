@@ -20,11 +20,14 @@ export {
   CORNER_STEPS,
   CaseSlab,
   CaseThumb,
+  TILT_MAX,
   barcodeBars,
   caseCorners,
+  dragTilt,
   isBackSide,
   nearestSide,
   restAngle,
+  settleTilt,
   showsBack,
 } from "./CaseSlab";
 
