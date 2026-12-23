@@ -30,6 +30,7 @@ import { Button } from "../primitives";
 import { Lockup } from "../../brand/Lockup";
 import { Check, CircleNotch, Plus, ShareNetwork } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
+import { OpeningCountdown } from "../../OpeningCountdown";
 import { PreLaunchWeb } from "./PreLaunchWeb";
 import { SHARE_TEXT } from "./prelaunchShare";
 
@@ -124,7 +125,7 @@ function FarcasterChecklist() {
 
   const heroSub = done
     ? "You’re on the list. You were here before the doors opened. See you on opening night."
-    : "The beta is closed, and Lexigotchi opens on Base soon. Add the app and share a cast now to be there for opening night.";
+    : "The beta is closed, and the real game is about to open on Base. Add the app and share a cast now to be there for opening night.";
 
   return (
     <div className="tabletop-surface fixed inset-0 z-50 flex justify-center">
@@ -143,6 +144,7 @@ function FarcasterChecklist() {
             <div>
               <h1 className="font-display text-4xl font-extrabold leading-tight">Coming soon</h1>
               <p className="mx-auto mt-1.5 max-w-[22rem] text-sm leading-relaxed text-ink/70">{heroSub}</p>
+              <OpeningCountdown className="mt-4" />
             </div>
           </div>
 

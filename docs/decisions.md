@@ -7610,6 +7610,13 @@ setter. All small, riding existing suite patterns.
       service, with no package, cookie, or browser storage.
     - **Surfaces:** `/privacy` and its date. `/terms` says nothing about data beyond its link to the
       policy, so it stays. The player docs are Mintlify's and are not counted.
+141. **The closed game counts down to its hour: 9:00pm CST on December 22 (03:00 UTC on December
+    23).** (starl3xx, 2026-12-22: "can we put out something that says the game will open at 9pm cst
+    [...] and a countdown on the websites".) This replaces #138's "names no date".
+    - The homepage and both closed `/play` pages (the web's and Farcaster's) show one clock
+      (`OpeningCountdown`), and its hour is in one place (`src/lib/opening.ts`).
+    - **The clock opens nothing.** The game opens with the build that has no `NEXT_PUBLIC_PRELAUNCH`.
+      At zero, while the game is still closed, it says "Opening any minute now" and asks for a refresh.
 
 ## Pricing & launch economics (decided June 2026)
 
