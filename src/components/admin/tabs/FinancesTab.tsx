@@ -417,8 +417,9 @@ export function FinancesTab() {
             <div aria-live="polite">{api.loading ? "Refreshing…" : `Live figures as of ${when(data.fetchedAt)}`}</div>
             {data.saved && <div>Costs last edited {when(data.saved.at)}</div>}
           </div>
-          {/* `data` is whichever answer is newer, so a save just made stays on screen if this fails. */}
-          <RefreshButton onClick={() => api.reload(true)} loading={api.loading} />
+          {/* `data` is whichever answer is newer, so a save just made stays on screen if this fails. It waits
+              for a save in flight, whose answer would clear this refresh's failure. */}
+          <RefreshButton onClick={() => api.reload(true)} loading={api.loading || saving} />
         </div>
       </div>
 

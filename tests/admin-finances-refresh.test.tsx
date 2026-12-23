@@ -90,6 +90,14 @@ describe("the Finances refresh", () => {
     }
   });
 
+  it("waits for a save in flight, so its answer can't hide a newer failure (Bugbot on #654)", async () => {
+    await show({ data: { ...PAYLOAD, isStarter: true }, send: () => new Promise(() => {}) });
+    const refresh = screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement;
+    expect(refresh.disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save starter ledger" }));
+    expect(refresh.disabled).toBe(true);
+  });
+
   it("says when Clanker's fees are old ones, and nothing when they are a minute's cache", async () => {
     expect(await show({ data: { ...PAYLOAD, clanker: { ...CLANKER, readAt: NOW - 3_600_000 } } })).toContain("Clanker didn’t answer");
     cleanup();
