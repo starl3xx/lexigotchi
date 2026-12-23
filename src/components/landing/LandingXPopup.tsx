@@ -7,6 +7,8 @@
  * - Waits 1.5 s after posts load, then follows hero & footer visibility via IntersectionObserver:
  *   on wide desktop (>= 1320 px) it shows over the hero and hides at the footer; on narrower
  *   viewports it stays off the hero until you scroll past, and hides at the footer.
+ * - On a phone it is one line, the newest post, so it never covers the page (the owner, 2026-12-23:
+ *   the full card took the bottom quarter of the screen).
  * - Uses native horizontal scroll snap with 7 s auto-advance, pause on hover/focus, reduced-motion
  *   respect, clickable segment markers, and session-scoped dismissal via sessionStorage.
  * - Zero wallet imports (tests/landing.test.ts).
@@ -20,6 +22,8 @@ export const X_POPUP_DISMISS_KEY = "lexigotchi:x-popup-dismissed";
 const REVEAL_DELAY_MS = 1_500;
 const AUTO_ADVANCE_MS = 7_000;
 const WIDE_BREAKPOINT_PX = 1_320;
+/** Up to here the popup spans the screen (globals.css), and is one line. */
+const COMPACT_MAX_PX = 700;
 const FOLLOW_URL = `https://x.com/intent/follow?screen_name=${X_HANDLE}`;
 
 function readDismissed(): boolean {
@@ -52,6 +56,7 @@ export function LandingXPopup({
   const [inHero, setInHero] = useState(false);
   const [inFooter, setInFooter] = useState(false);
   const [wide, setWide] = useState(true);
+  const [compact, setCompact] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -95,6 +100,7 @@ export function LandingXPopup({
   useEffect(() => {
     const syncWidth = () => {
       setWide(window.innerWidth >= WIDE_BREAKPOINT_PX);
+      setCompact(window.innerWidth <= COMPACT_MAX_PX);
       const track = trackRef.current;
       if (!track || track.clientWidth <= 0) return;
       const prevWidth = lastTrackWidthRef.current;
@@ -226,6 +232,19 @@ export function LandingXPopup({
     [posts.length, reducedMotion, activeIndex],
   );
 
+  // The one line is always the newest post, so the full card starts there too when a turned phone
+  // brings it back: its track is a new one, at its start (Bugbot on #664).
+  useEffect(() => {
+    if (!compact) return;
+    setActiveIndex(0);
+    // The card leaves without saying the pointer or the focus left it, which would pause it for good.
+    setHovered(false);
+    setFocused(false);
+    settledIndexRef.current = 0;
+    pendingTargetRef.current = null;
+    lastTrackWidthRef.current = 0;
+  }, [compact]);
+
   // Sync active marker with manual horizontal scroll + announce settled changes (Modern Web Guidance).
   useEffect(() => {
     const track = trackRef.current;
@@ -305,17 +324,17 @@ export function LandingXPopup({
         settleTimerRef.current = null;
       }
     };
-  }, [posts.length]);
+  }, [posts.length, compact]);
 
   // Auto-advance every 7 seconds while visible, unpaused, and motion is allowed.
   useEffect(() => {
-    if (!visible || paused || reducedMotion || posts.length <= 1) return;
+    if (!visible || compact || paused || reducedMotion || posts.length <= 1) return;
     const id = window.setInterval(() => {
       if (document.hidden) return;
       goTo(activeIndex + 1);
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(id);
-  }, [visible, paused, reducedMotion, posts.length, activeIndex, goTo]);
+  }, [visible, compact, paused, reducedMotion, posts.length, activeIndex, goTo]);
 
   const dismiss = useCallback(() => {
     writeDismissed();
@@ -326,6 +345,24 @@ export function LandingXPopup({
 
   const active = posts[Math.min(activeIndex, posts.length - 1)];
   const postedOn = formatXPostDate(active.publishedAt);
+
+  if (compact) {
+    return (
+      <aside
+        aria-label={`Latest from @${X_HANDLE} on X`}
+        data-testid="landing-x-popup"
+        className={`x-popup cel flex items-center gap-1 rounded-2xl bg-card py-1 pl-3 pr-1 text-ink${visible ? " is-visible" : ""}`}
+      >
+        <a href={posts[0].url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-sm">
+          <XLogo weight="bold" size={16} aria-hidden className="shrink-0 text-ink/70" />
+          <span className="truncate">{posts[0].text.replace(/\s+/g, " ")}</span>
+        </a>
+        <button type="button" onClick={dismiss} aria-label="Dismiss X updates" className="x-popup-icon-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink/70">
+          <X weight="bold" size={16} aria-hidden />
+        </button>
+      </aside>
+    );
+  }
 
   return (
     <aside

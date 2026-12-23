@@ -7618,6 +7618,18 @@ setter. All small, riding existing suite patterns.
       (`OpeningCountdown`), and its hour is in one place (`src/lib/opening.ts`).
     - **The clock opens nothing.** The game opens with the build that has no `NEXT_PUBLIC_PRELAUNCH`.
       At zero, while the game is still closed, it says "Opening any minute now" and asks for a refresh.
+142. **After launch night: the first screens lead with the free letters.** (starl3xx, 2026-12-23:
+     "fix 3-7 while I sleep please", on five suggestions.) On the first night most new wallets
+     connected and stopped before their free letters.
+    - **The connect screen's heading is the offer** ("Get your free letters"), with the wallet named
+      as the first step. A browser that has played before reads "Welcome back".
+    - **The intro isn't shown to somebody whose tab has shown the homepage:** both tell the same four
+      steps (`lib/sawHome`).
+    - **The homepage counts live** (`lib/sets/landingOffer`): the words on offer, and "22 of 44 Mythic
+      words left to claim". The launch's own counts (#111) stay for when the live ones can't be read.
+      The partner lines name no time.
+    - **On a phone the X popup is one line,** the newest post: the full card covered the bottom
+      quarter of the page.
 
 ## Pricing & launch economics (decided June 2026)
 
