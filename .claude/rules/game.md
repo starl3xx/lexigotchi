@@ -100,7 +100,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   that accepts it and stays put never finishes connecting (wagmi waits for a change event).
   `ConnectPanel.tsx` (the web front door: wallet required,
   via the RainbowKit modal or "Sign in with Coinbase Wallet" in `SignInWithCoinbaseWallet.tsx`, our own button for the Base Account connector under Coinbase's new name, decisions.md #13; Farcaster an optional
-  link — decisions.md #9), `useViewer.ts` (FID/identity),
+  link — decisions.md #9; **it opens with the free letters** (starl3xx, 2026-12-23), and with "Welcome
+  back" where the browser holds a sighting mark; a visitor whose tab has shown `/` skips the intro,
+  whose four steps `/` has just told, `lib/sawHome`), `useViewer.ts` (FID/identity),
   `useShare.ts` (`usePostToX` first, then composeCast), `screens/`, `sheets/` (incl. `BalanceSheet.tsx` and `CheatSheet.tsx`: a two-tab reference behind the rail's "Cheat sheet" on desktop and the header's "?" on phones — **How to play** + **Prices & odds** with live prices, rarity weights, roll/ascension ladders, Grail pull summary + Mint jump, fee splits, and the canonical `UsdNote`; the docs and intro replay are one tap inside it). **Contextual `?` jump pills (`CheatLink.tsx`, decisions.md #120):** place them sparingly — only where players genuinely have a mid-flow question (~4–5 spots across the app as guidance, not a hard cap) so screens stay calm instead of sprouting `?` pills on every card. The old in-game FAQ is gone: the player docs at lexigotchi.fun/docs (`docs-site/`) replace it, opened with `useOpenUrl` (`useShare.ts`; `DOCS_URL` in `site.ts`) so a mini-app host keeps the game.
 - `/api/word` + `WordScreen` → the in-game **$WORD** page (rail: "$WORD universe", above LHAW): the
   real token on Base mainnet whatever NETWORK is (`lib/onchain/mainnet.ts`). Price and market cap from

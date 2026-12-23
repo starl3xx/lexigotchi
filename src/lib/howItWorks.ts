@@ -101,7 +101,7 @@ export const HOW_IT_WORKS: readonly HowItWorksStep[] = [
     n: 3,
     id: "spell",
     title: "Spell words",
-    body: `Five letters make a word, and that word is yours alone: every word has one owner. Lexigotchi launches with ${CLAIMABLE} claimable words, and themed sets add new ones over time. ${claimLadderLive() ? `Claiming one costs from ${CLAIM_FROM} in $WORD, and a rarer word costs more.` : `Claiming one costs about ${CLAIM_FROM} in $WORD.`}`,
+    body: `Five letters make a word, and that word is yours alone: every word has one owner. ${claimLadderLive() ? `Claiming one costs from ${CLAIM_FROM} in $WORD, and a rarer word costs more.` : `Claiming one costs about ${CLAIM_FROM} in $WORD.`}`,
   },
   {
     n: 4,

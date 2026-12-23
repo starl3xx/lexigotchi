@@ -23,6 +23,7 @@ import { Tooltip } from "./Tooltip";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 const QuickJumpContext = createContext<() => void>(() => {});
+import { sawHome } from "@/lib/sawHome";
 import { OnboardingContext } from "./onboardingContext";
 import { markOnboardedServer, postFarcasterWalletsSync } from "./campaignClient";
 import { forgetVerifiedWallets } from "./useVerifiedWallet";
@@ -181,7 +182,10 @@ function OnboardingHost() {
   const [onboarded, setOnboarded] = useState(true);
   useEffect(() => {
     try {
-      if (localStorage.getItem(ONBOARDED_KEY) !== "1") setOnboarded(false);
+      if (localStorage.getItem(ONBOARDED_KEY) === "1") return;
+      // The homepage just told the same four steps: straight to the door (lib/sawHome).
+      if (sawHome()) localStorage.setItem(ONBOARDED_KEY, "1");
+      else setOnboarded(false);
     } catch {
       /* storage unavailable — just skip onboarding */
     }
