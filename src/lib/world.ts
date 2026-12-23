@@ -157,9 +157,9 @@ export interface WorldSnapshot {
   claimedEver?: Record<string, string[]>;
   /** Wallets with a confirmed onchain letter transfer or word claim strictly within Base mainnet launch week. */
   launchWeekWallets?: Record<string, true>;
-  /** Distinct UTC calendar days (`Math.floor(at / 86400)`) each lowercase staker woke a word onchain (`Staking.Fed`). */
-  fedDays?: Record<string, number[]>;
-  /** Latest chain block timestamp in unix seconds at scan time (same clock as `Staking.Fed.at`). */
+  /** Distinct UTC calendar days each lowercase staker woke a word (`Staking.Fed`), bundled atomically with the matching `chainNowSec` clock. Absent when the Fed log read failed. */
+  fedSnapshot?: { days: Record<string, number[]>; chainNowSec: number };
+  /** Latest chain block timestamp in unix seconds at scan time. */
   chainNowSec?: number;
   /** Jackpot wins per wallet: how many, and the whole $WORD they paid. */
   wins: Record<string, { count: number; amount: number }>;
@@ -303,7 +303,7 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     client.getLogs({ address: letters, event: TRANSFER_SINGLE, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: letters, event: TRANSFER_BATCH, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: addressOf("jackpot"), event: JACKPOT_WON, fromBlock, toBlock: "latest" }),
-    client.getLogs({ address: addressOf("staking"), event: STAKING_FED, fromBlock, toBlock: "latest" }),
+    client.getLogs({ address: addressOf("staking"), event: STAKING_FED, fromBlock, toBlock: "latest" }).catch(() => null),
     readChainTime().catch(() => Math.floor(Date.now() / 1000)),
   ]);
   const keeperWords = wordsScan.words;
@@ -415,21 +415,27 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     }
   }
 
-  const fedDaySets = new Map<string, Set<number>>();
-  for (const l of fedLogs) {
-    const staker = String(l.args.staker ?? "").toLowerCase();
-    const atSec = Number(l.args.at ?? 0n);
-    if (!staker || skip.has(staker) || atSec <= 0) continue;
-    let s = fedDaySets.get(staker);
-    if (!s) {
-      s = new Set();
-      fedDaySets.set(staker, s);
+  // Best-effort: a Fed-only RPC failure never takes down `/api/world` or the leaderboard.
+  // Bundle `days` with its matching `chainNowSec` so callers never pair stale Fed days with a newer clock.
+  let fedSnapshot: WorldSnapshot["fedSnapshot"];
+  if (fedLogs !== null) {
+    const fedDaySets = new Map<string, Set<number>>();
+    for (const l of fedLogs) {
+      const staker = String(l.args.staker ?? "").toLowerCase();
+      const atSec = Number(l.args.at ?? 0n);
+      if (!staker || skip.has(staker) || atSec <= 0) continue;
+      let s = fedDaySets.get(staker);
+      if (!s) {
+        s = new Set();
+        fedDaySets.set(staker, s);
+      }
+      s.add(Math.floor(atSec / DAY_SECONDS));
     }
-    s.add(Math.floor(atSec / DAY_SECONDS));
-  }
-  const fedDays: Record<string, number[]> = {};
-  for (const [staker, set] of fedDaySets) {
-    fedDays[staker] = [...set].sort((a, b) => a - b);
+    const days: Record<string, number[]> = {};
+    for (const [staker, set] of fedDaySets) {
+      days[staker] = [...set].sort((a, b) => a - b);
+    }
+    fedSnapshot = { days, chainNowSec };
   }
 
   return {
@@ -449,7 +455,7 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     letterEver,
     claimedEver: wordsScan.claimedEver,
     launchWeekWallets,
-    fedDays,
+    fedSnapshot,
     chainNowSec,
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),

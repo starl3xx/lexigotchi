@@ -101,8 +101,8 @@ export interface WorldNow {
   claimedEver: Record<string, string[]>;
   /** Lowercase wallets with confirmed onchain letter/claim activity strictly inside Base mainnet launch week. */
   launchWeekWallets: Record<string, true>;
-  /** Distinct UTC calendar days each lowercase staker woke a word onchain (`Staking.Fed`). */
-  fedDays: Record<string, number[]>;
+  /** Onchain `Staking.Fed` UTC days paired atomically with the matching `chainNowSec` clock; absent when Fed logs failed and no fresh cached pair exists. */
+  fedSnapshot?: { days: Record<string, number[]>; chainNowSec: number };
   /** Chain unix timestamp in seconds captured during the snapshot scan. */
   chainNowSec: number;
   /** Jackpot wins per wallet from `scanWorld()`. */
@@ -190,6 +190,13 @@ async function build(): Promise<WorldNow> {
   const theme = themes && resolveThemeForPeriod(period, themes.overrides);
   const bounty = theme === null ? undefined : bountyFieldOf({ period, theme, weights: snap.bountyWeights, owners, matches: THEMES[theme].test, accountOf: links.accountOf, pot: bountyPot });
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
+  const nowSec = snap.chainNowSec ?? Math.floor(Date.now() / 1000);
+  // Keep the previous atomic `{ days, chainNowSec }` pair for up to STALE_OK_MS if this scan's
+  // Fed read failed transiently; its days stay paired with its own clock, never a newer one.
+  const prevFed = cached?.fedSnapshot;
+  const freshPrevFed =
+    prevFed && nowSec - prevFed.chainNowSec <= Math.floor(STALE_OK_MS / 1000) ? prevFed : undefined;
+
   return {
     body: {
       ok: true,
@@ -219,8 +226,8 @@ async function build(): Promise<WorldNow> {
     letterEver: snap.letterEver ?? {},
     claimedEver: snap.claimedEver ?? {},
     launchWeekWallets: snap.launchWeekWallets ?? {},
-    fedDays: snap.fedDays ?? {},
-    chainNowSec: snap.chainNowSec ?? Math.floor(Date.now() / 1000),
+    fedSnapshot: snap.fedSnapshot ?? freshPrevFed,
+    chainNowSec: nowSec,
     wins: snap.wins,
     accountOf: links.accountOf,
     lookedUpFaces,

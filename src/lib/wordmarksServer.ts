@@ -396,25 +396,33 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     null,
   );
   const seenBeforeLaunch = earliestSeenMs !== null && earliestSeenMs < MAINNET_LAUNCH_MS;
-  // Compute Clockwork wake streak directly from the shared 60s `worldNow()` onchain `Staking.Fed`
-  // UTC calendar days using the matching `world.chainNowSec` clock (zero extra RPC calls per request).
-  const fedDaySet = new Set<number>();
-  for (const w of allWallets) {
-    for (const d of world.fedDays[w] ?? []) fedDaySet.add(d);
-  }
-  const todayChainDay = Math.floor(world.chainNowSec / 86_400);
-  const computedStreak = computeWakeStreak(fedDaySet, todayChainDay);
-  const bestWakeStreak = Math.max(computedStreak.best, prefs.bestWakeStreak);
-  const currentStreak = computedStreak.current;
-  const latestFedDay = fedDaySet.size > 0 ? Math.max(...fedDaySet) : null;
+  // Compute Clockwork wake streak from the atomic `world.fedSnapshot` (`{ days, chainNowSec }`)
+  // so Fed days are always evaluated against their matching chain clock. When the Fed scan was
+  // unavailable (e.g. cold instance RPC hiccup), fall back to persisted streak columns cleanly.
+  const fallbackTodayDay = Math.floor(world.chainNowSec / 86_400);
+  let bestWakeStreak = prefs.bestWakeStreak;
+  let currentStreak =
+    prefs.lastWakeDay !== null && prefs.lastWakeDay >= fallbackTodayDay - 1 ? prefs.wakeStreak : 0;
 
-  if (
-    linkLookupOk &&
-    (computedStreak.best > prefs.bestWakeStreak ||
-      computedStreak.current !== prefs.wakeStreak ||
-      (latestFedDay !== null && latestFedDay > (prefs.lastWakeDay ?? -1)))
-  ) {
-    await safeDb(() => ratchetWakeStreak(canonical, currentStreak, bestWakeStreak, latestFedDay), undefined);
+  if (world.fedSnapshot) {
+    const fedDaySet = new Set<number>();
+    for (const w of allWallets) {
+      for (const d of world.fedSnapshot.days[w] ?? []) fedDaySet.add(d);
+    }
+    const todayChainDay = Math.floor(world.fedSnapshot.chainNowSec / 86_400);
+    const computedStreak = computeWakeStreak(fedDaySet, todayChainDay);
+    bestWakeStreak = Math.max(computedStreak.best, prefs.bestWakeStreak);
+    currentStreak = computedStreak.current;
+    const latestFedDay = fedDaySet.size > 0 ? Math.max(...fedDaySet) : null;
+
+    if (
+      linkLookupOk &&
+      (computedStreak.best > prefs.bestWakeStreak ||
+        computedStreak.current !== prefs.wakeStreak ||
+        (latestFedDay !== null && latestFedDay > (prefs.lastWakeDay ?? -1)))
+    ) {
+      await safeDb(() => ratchetWakeStreak(canonical, currentStreak, bestWakeStreak, latestFedDay), undefined);
+    }
   }
 
   const facts: WordmarkFacts = {
