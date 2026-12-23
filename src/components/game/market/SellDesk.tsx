@@ -17,6 +17,7 @@ import type { Gild } from "../TileCharacter";
 import { Button, Pill, Segmented } from "../primitives";
 import { FilterChip } from "../controls";
 import { LetterTile } from "../LetterTile";
+import { TierMark } from "../TierMark";
 import { isSignedOut } from "../signedOut";
 import { fmtWord, idxToChar, mineLower, mineUpper, useGame, wordUnit } from "../state";
 import { UsdFig } from "../UsdNote";
@@ -130,7 +131,13 @@ export function SellDesk({
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-display text-sm font-extrabold text-ink">{w.word}</span>
+                            <span className="inline-flex items-center gap-1 font-display text-sm font-extrabold text-ink">
+                              <span title={w.tier} className="inline-flex">
+                                <TierMark tier={w.tier} size={14} />
+                                <span className="sr-only">{w.tier}</span>
+                              </span>
+                              {w.word}
+                            </span>
                             {w.staked && <Pill tone="neutral">Staked</Pill>}
                           </div>
                           {Number.isFinite(make) && make > 0 && (
@@ -254,7 +261,13 @@ export function SellDesk({
                       <SceneFrame scene="stock" word={l.word} upper={l.upper} gild={gild} tier={tier} animated={false} small />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-display text-sm font-extrabold text-ink">{l.word}</div>
+                      <div className="inline-flex items-center gap-1 font-display text-sm font-extrabold text-ink">
+                        <span title={tier} className="inline-flex">
+                          <TierMark tier={tier} size={14} />
+                          <span className="sr-only">{tier}</span>
+                        </span>
+                        {l.word}
+                      </div>
                       <div className="text-xs">
                         <span className="fig text-sm text-ink">{fmtWord(l.price)}</span>{" "}
                         <span className="text-ink/70">{wordUnit(g.state)}</span> <UsdFig word={l.price} inline />

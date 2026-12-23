@@ -725,9 +725,15 @@ function WordShowcaseCard({
       {/* Identity & Collector Traits */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => openWord(l.word)} className="font-display text-base font-extrabold leading-none text-ink hover:underline">
-            {l.word}
-          </button>
+          <span className="inline-flex items-center gap-1">
+            <span title={tier} className="inline-flex">
+              <TierMark tier={tier} size={15} />
+              <span className="sr-only">{tier}</span>
+            </span>
+            <button type="button" onClick={() => openWord(l.word)} className="font-display text-base font-extrabold leading-none text-ink hover:underline">
+              {l.word}
+            </button>
+          </span>
           {isBounty && <Pill tone="gold">Bounty</Pill>}
           {l.prestigePity > 0 && (
             <Pill tone="neutral" title={`${l.prestigePity} failed ascension${l.prestigePity === 1 ? "" : "s"}: +${l.prestigePity * 10}% odds next try`}>
