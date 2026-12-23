@@ -1,8 +1,9 @@
 "use client";
 /**
- * "Buy $WORD", wherever the player is. Inside a Farcaster client: the host's own swap modal, USDC to
- * $WORD pre-filled (older hosts: the token page). Anywhere else: Matcha's swap page, which routes
- * $WORD's Uniswap v4 (Clanker) pool. Pinned to Base MAINNET whatever network the game runs on: this
+ * "Buy $WORD" inside a Farcaster client: the host's own swap modal, USDC to $WORD pre-filled (older
+ * hosts: the token page, then Matcha). On the web `buy` does nothing: a web Buy button shows the game's
+ * own swap (`SwapCard`), which keeps the player in the game and carries our builder code (the owner,
+ * 2026-12-23). `BUY_URL` is Matcha's page for $WORD's Uniswap v4 (Clanker) pool, "Other ways to buy". Pinned to Base MAINNET whatever network the game runs on: this
  * is the real token, which exists only there.
  */
 import { useEffect, useState } from "react";
@@ -36,12 +37,8 @@ export function useBuyWord(): { buy: () => Promise<void>; env: "loading" | "farc
   }, []);
 
   const buy = async () => {
-    // The host's swap only when we've DEFINITELY detected a mini app; the web (and the unresolved
-    // case) goes to Matcha.
-    if (env !== "farcaster") {
-      openBuy();
-      return;
-    }
+    // The host's swap only when we've DEFINITELY detected a mini app.
+    if (env !== "farcaster") return;
     try {
       const sdk = (await import("@farcaster/miniapp-sdk")).default;
       await sdk.actions.swapToken({ sellToken: CAIP_USDC, buyToken: CAIP_WORD });

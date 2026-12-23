@@ -109,7 +109,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the app's oracle (one price source per page), supply and both kinds of burn (`lib/wordStats.ts`:
   destroyed = 100B minted − totalSupply; the dead address holds LHAW's old V2 "burns"), the deepest
   pool from GeckoTerminal (its token-level `total_reserve_in_usd` is only the $WORD side; the pool's
-  `reserve_in_usd` is both), and LHAW's staked total and burn counter. `useBuyWord` is the shared Buy.
+  `reserve_in_usd` is both), and LHAW's staked total and burn counter. `useBuyWord` is Farcaster's Buy; on the web
+  a Buy button shows `SwapCard` where it stands (Your $WORD's sheet too), never an outside swap: only ours carries the builder code.
   **Swap** (`SwapCard`, web only; Farcaster uses the host's swapToken): KyberSwap quotes and calldata
   via `/api/swap/{quote,build,balances}` with the rules in `lib/swap/kyber.ts` (ETH/USDC ⇄ $WORD
   only, router pinned to `KYBER_ROUTER` and refused otherwise, recipient = sender, exact-amount
