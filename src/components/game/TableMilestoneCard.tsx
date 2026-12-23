@@ -46,7 +46,7 @@ export function TableMilestoneCard() {
           </Pill>
           <span className="font-display text-sm font-extrabold text-ink">{q.data.title}</span>
         </div>
-        <span className="fig text-xs font-bold text-ink">
+        <span className="fig text-xs text-ink">
           {progress.current.toLocaleString("en-US")} / {progress.target.toLocaleString("en-US")} words
         </span>
       </div>
@@ -65,9 +65,9 @@ export function TableMilestoneCard() {
         />
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink/75">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink/70">
         <span>Unlock: {q.data.rewardText}</span>
-        <span className="fig shrink-0 font-medium text-ink/70">
+        <span className="fig shrink-0 text-ink/70">
           {progress.reached
             ? "100%"
             : `${progress.remaining.toLocaleString("en-US")} more to go`}

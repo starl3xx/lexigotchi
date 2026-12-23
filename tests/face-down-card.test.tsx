@@ -125,7 +125,7 @@ describe("the Jackpot page's secret word", () => {
 
   it("is a card face down before it is revealed, given nothing of the word", () => {
     expect(hidden.length).toBeGreaterThan(100);
-    expect(hidden).toMatch(/<WaitingFaceDown\s+label=\{state\.chainBacked \? "[^"{]*" : "[^"{]*"\}\s+className="[^"{]*"\s+\/>/);
+    expect(hidden).toMatch(/<WaitingFaceDown\s+label=\{state\.chainBacked(?: \|\| process\.env\.NEXT_PUBLIC_DOCS_SHOTS === "1")? \? "[^"{]*" : "[^"{]*"\}\s+className="[^"{]*"\s+\/>/);
     // the word reaches nothing in this branch but the reveal's own toast wording
     expect(hidden).not.toMatch(/state\.jackpotWord|wordTier/);
     // no row of dark tiles with a "?"

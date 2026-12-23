@@ -249,7 +249,7 @@ function ReminderSetupRow({ hasActivity }: { hasActivity: boolean }) {
   return (
     <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-ink/15 pt-2.5 text-xs text-ink/70">
       <span className="inline-flex min-w-0 items-center gap-1.5">
-        <Bell weight="bold" size={13} className="shrink-0 text-ink/60" />
+        <Bell weight="bold" size={13} className="shrink-0 text-ink/70" />
         <span className="truncate">
           {hasStaked ? "Want a nudge before a word gets sleepy?" : "Want a nudge for tomorrow’s free letter?"}
         </span>
@@ -266,7 +266,7 @@ function ReminderSetupRow({ hasActivity }: { hasActivity: boolean }) {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss reminders suggestion"
-          className="round-btn flex h-6 w-6 items-center justify-center rounded-md text-ink/50 hover:bg-ink/10 hover:text-ink"
+          className="round-btn flex h-6 w-6 items-center justify-center rounded-md text-ink/70 hover:bg-ink/10 hover:text-ink"
         >
           <X size={12} weight="bold" />
         </button>

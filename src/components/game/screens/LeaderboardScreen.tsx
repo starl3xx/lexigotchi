@@ -240,7 +240,7 @@ export function LeaderboardScreen() {
             size={16}
             weight="bold"
             aria-hidden
-            className="pointer-events-none absolute left-3 text-ink/55"
+            className="pointer-events-none absolute left-3 text-ink/70"
           />
           <input
             type="search"
@@ -259,7 +259,7 @@ export function LeaderboardScreen() {
               type="button"
               onClick={clearSearch}
               aria-label="Clear search"
-              className="absolute right-2 inline-flex size-7 items-center justify-center rounded-lg text-ink/60 hover:text-ink"
+              className="absolute right-2 inline-flex size-7 items-center justify-center rounded-lg text-ink/70 hover:text-ink"
             >
               <X size={15} weight="bold" aria-hidden />
             </button>

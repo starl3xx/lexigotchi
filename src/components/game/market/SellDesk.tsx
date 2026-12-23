@@ -205,7 +205,7 @@ export function SellDesk({
                           )}
                         </span>
                         {looking && (
-                          <span className="rounded-full bg-teal/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-teal-ink">
+                          <span className="rounded-full bg-teal/20 px-1.5 py-0.5 text-[10px] font-medium leading-none text-teal-ink">
                             {looking}
                           </span>
                         )}
