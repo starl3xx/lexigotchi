@@ -19,3 +19,8 @@ Read `CLAUDE.md` (and relevant files under `.claude/rules/`) before making chang
 - Only `**bold**`, `` `code` ``, and `[links](https://...)` render as Telegram formatting; dry-run `.github/scripts/tester-note.mjs` when unsure.
 - Skip `## Tester note` on internal-only or non-gameplay PRs (e.g., partner pitch pages under `/collab/*`, refactors, or test-only changes).
 - Optional: add a `## Tester poll` section (question followed by 2–12 list-item options; anonymous by default, or `(named)` / `(multiple)`) when asking testers a quick question on a PR that has a tester note.
+
+## Promo Videos & Typefully Social (`@lexigotchi`)
+- Read `.claude/rules/shares.md` (“Promo & Typefully video design language and X voice”) before building or editing any Lexigotchi promo video, Remotion cutdown, or Typefully draft.
+- Non-negotiables across **every** video and cutdown: replace ALL Söhne square dots (`·`, `•`, `...`, `.`) with round SVG circles; generate card fronts from the live repo’s concentric corner geometry (`CARD_CORNER = 26 / 1200`, `outerR = innerR + bw`, full `#1b1714` border — never stale `0.026` vendor snapshots); use beat-locked Option B (`music2-b.mp3` starting on the bass pickup/drop) with zero-choir real `public/sfx/` cues.
+- Never publish or promote a `planned` Typefully draft to `scheduled` without the owner’s explicit go-ahead.
