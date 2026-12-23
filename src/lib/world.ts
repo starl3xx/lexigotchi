@@ -13,15 +13,14 @@
  * it. Fine for months; later it belongs on the event indexer (decisions.md #10).
  */
 import { getAbiItem, parseAbiItem } from "viem";
-import { getPublicClient } from "@/lib/onchain/reads";
+import { getPublicClient, readChainTime, toWholeWord } from "@/lib/onchain/reads";
 import { addressOf, allAddresses, deployBlock } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { scanAllWordsWithHistory } from "@/lib/keeper/scan";
 import { bountyWeight, yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { answerChainAbi, bountyAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
-import { toWholeWord } from "@/lib/onchain/reads";
+import { answerChainAbi, bountyAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, stakingAbi, wordsAbi } from "@/lib/onchain/abis";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
 import { bountyPotOf } from "@/lib/bountyField";
@@ -42,6 +41,7 @@ const WORD_REVEALED = getAbiItem({ abi: answerChainAbi, name: "WordRevealed" });
 const WORD_CLAIMED = getAbiItem({ abi: wordsAbi, name: "Claimed" });
 const LETTERS_REVEALED = getAbiItem({ abi: lettersAbi, name: "Revealed" });
 const ROLL_SUCCEEDED = getAbiItem({ abi: rollsAbi, name: "RollSucceeded" });
+const STAKING_FED = getAbiItem({ abi: stakingAbi, name: "Fed" });
 const ZERO = "0x0000000000000000000000000000000000000000";
 const WEI = 10n ** 18n;
 const DAY_SECONDS = 86_400;
@@ -157,6 +157,10 @@ export interface WorldSnapshot {
   claimedEver?: Record<string, string[]>;
   /** Wallets with a confirmed onchain letter transfer or word claim strictly within Base mainnet launch week. */
   launchWeekWallets?: Record<string, true>;
+  /** Distinct UTC calendar days (`Math.floor(at / 86400)`) each lowercase staker woke a word onchain (`Staking.Fed`). */
+  fedDays?: Record<string, number[]>;
+  /** Latest chain block timestamp in unix seconds at scan time (same clock as `Staking.Fed.at`). */
+  chainNowSec?: number;
   /** Jackpot wins per wallet: how many, and the whole $WORD they paid. */
   wins: Record<string, { count: number; amount: number }>;
   /** The keeper's total yield weight right now (Σ `yieldWeight` over every word). */
@@ -294,11 +298,13 @@ export async function scanWorld(): Promise<WorldSnapshot> {
   const client = getPublicClient();
   const fromBlock = deployBlock();
   const letters = addressOf("letters");
-  const [wordsScan, singles, batches, won] = await Promise.all([
+  const [wordsScan, singles, batches, won, fedLogs, chainNowSec] = await Promise.all([
     scanAllWordsWithHistory(),
     client.getLogs({ address: letters, event: TRANSFER_SINGLE, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: letters, event: TRANSFER_BATCH, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: addressOf("jackpot"), event: JACKPOT_WON, fromBlock, toBlock: "latest" }),
+    client.getLogs({ address: addressOf("staking"), event: STAKING_FED, fromBlock, toBlock: "latest" }).catch(() => []),
+    readChainTime().catch(() => Math.floor(Date.now() / 1000)),
   ]);
   const keeperWords = wordsScan.words;
 
@@ -409,6 +415,23 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     }
   }
 
+  const fedDaySets = new Map<string, Set<number>>();
+  for (const l of fedLogs) {
+    const staker = String(l.args.staker ?? "").toLowerCase();
+    const atSec = Number(l.args.at ?? 0n);
+    if (!staker || skip.has(staker) || atSec <= 0) continue;
+    let s = fedDaySets.get(staker);
+    if (!s) {
+      s = new Set();
+      fedDaySets.set(staker, s);
+    }
+    s.add(Math.floor(atSec / DAY_SECONDS));
+  }
+  const fedDays: Record<string, number[]> = {};
+  for (const [staker, set] of fedDaySets) {
+    fedDays[staker] = [...set].sort((a, b) => a - b);
+  }
+
   return {
     words: keeperWords.map((w) => ({
       word: w.word,
@@ -426,6 +449,8 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     letterEver,
     claimedEver: wordsScan.claimedEver,
     launchWeekWallets,
+    fedDays,
+    chainNowSec,
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),

@@ -23,7 +23,7 @@ import {
 } from "@/lib/db/schema";
 import { isMissingTable } from "@/lib/db/profiles";
 import { walletsOfAccount } from "@/lib/db/walletLinks";
-import { getPlayerCardPrefs, getPlayerWordmarks, recordWakeDay, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
+import { getPlayerCardPrefs, getPlayerWordmarks, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { NETWORK } from "@/lib/onchain/network";
 import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
@@ -36,6 +36,7 @@ import { playerFaces } from "@/lib/profile/faces";
 import { profilesByAddress } from "@/lib/neynar";
 import { isSceneId, type SceneId } from "@/lib/scenes";
 import {
+  computeWakeStreak,
   evaluateWordmarks,
   GRAIL_LETTER_INDICES,
   LAUNCH_WEEK_END_MS,
@@ -400,25 +401,16 @@ export async function loadPlayerCollector(
     null,
   );
   const seenBeforeLaunch = earliestSeenMs !== null && earliestSeenMs < MAINNET_LAUNCH_MS;
-  const nowMs = Date.now();
-
-  // Record Clockwork wake day using the EXACT unclamped UTC calendar day of the newest onchain
-  // `lastFed` timestamp (provided every staked word is awake). Only credit a wake from today's
-  // UTC day (including a few seconds of chain-clock lead without clamping, so one feed can never
-  // count twice) or a wake within the last 10 minutes that just crossed UTC midnight (so unstaking
-  // a hungry word later cannot backfill an earlier day).
-  const nowSec = Math.floor(nowMs / 1000);
-  const todayUtc = Math.floor(nowSec / 86_400);
-  let latestFedSec = 0;
-  if (stakedCount > 0 && awakeCount === stakedCount) {
-    for (const w of ownedWords) {
-      if (w.staked && (w.lastFed ?? 0) > latestFedSec) {
-        latestFedSec = w.lastFed ?? 0;
-      }
-    }
+  // Compute Clockwork wake streak directly from onchain `Staking.Fed` UTC calendar days using
+  // the chain's own clock (`world.chainNowSec`). Zero clock-skew, zero midnight-race, zero
+  // unstaking-backfill edge cases, and works even if the player wakes and never opens Profile.
+  const fedDaySet = new Set<number>();
+  for (const w of allWallets) {
+    for (const d of world.fedDays[w] ?? []) fedDaySet.add(d);
   }
+  let chainClockSec = world.chainNowSec;
 
-  if (opts.verifyLiveWake && stakedCount > 0 && Math.floor(latestFedSec / 86_400) < todayUtc) {
+  if (opts.verifyLiveWake && stakedCount > 0) {
     try {
       const stakedWords = ownedWords.filter((w) => w.staked);
       const client = getPublicClient();
@@ -435,43 +427,21 @@ export async function loadPlayerCollector(
           })),
         }),
       ]);
-      const allAwakeLive = fedRes.every((r) => {
-        if (r.status !== "success") return false;
+      chainClockSec = chainNow;
+      for (const r of fedRes) {
+        if (r.status !== "success") continue;
         const lf = Number(r.result);
-        return lf === 0 || Math.floor(Math.max(0, chainNow - lf) / 86_400) < 3;
-      });
-      if (allAwakeLive) {
-        for (const r of fedRes) {
-          if (r.status !== "success") continue;
-          const lf = Number(r.result);
-          if (lf > latestFedSec) latestFedSec = lf;
-        }
+        if (lf > 0) fedDaySet.add(Math.floor(lf / 86_400));
       }
     } catch {
-      // Fall back cleanly to snapshot-derived `latestFedSec`
+      // Fall back cleanly to `world.fedDays`
     }
   }
 
-  const latestFedDay = latestFedSec > 0 ? Math.floor(latestFedSec / 86_400) : null;
-  const freshWakeEligible =
-    latestFedDay !== null &&
-    (latestFedDay >= todayUtc || (latestFedDay === todayUtc - 1 && nowSec - latestFedSec <= 600));
-
-  let wakeStreak = prefs.wakeStreak;
-  let bestWakeStreak = prefs.bestWakeStreak;
-  let lastWakeDay = prefs.lastWakeDay;
-  if (freshWakeEligible && latestFedDay !== null && linkLookupOk && latestFedDay > (lastWakeDay ?? -1)) {
-    const updated = await safeDb(() => recordWakeDay(canonical, latestFedDay), {
-      streak: wakeStreak,
-      best: bestWakeStreak,
-      lastWakeDay: lastWakeDay ?? latestFedDay,
-    });
-    wakeStreak = updated.streak;
-    bestWakeStreak = updated.best;
-    lastWakeDay = updated.lastWakeDay;
-  }
-  // Honest current streak: if a UTC day was missed (last wake older than yesterday), current streak is 0.
-  const currentStreak = lastWakeDay !== null && lastWakeDay >= todayUtc - 1 ? wakeStreak : 0;
+  const todayChainDay = Math.floor(chainClockSec / 86_400);
+  const computedStreak = computeWakeStreak(fedDaySet, todayChainDay);
+  const bestWakeStreak = Math.max(computedStreak.best, prefs.bestWakeStreak);
+  const currentStreak = computedStreak.current;
 
   const facts: WordmarkFacts = {
     openingNight: openingNightViaCampaign,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeWakeStreak,
   evaluateWordmarks,
   GRAIL_LETTER_INDICES,
   isWordmarkId,
@@ -164,5 +165,24 @@ describe("Wordmarks catalog & evaluator", () => {
     expect(hist[ALICE]).toEqual({ any: true, upper: true, grail: true, inLaunchWeek: true });
     expect(hist[PRELAUNCH]).toEqual({ any: true, upper: false, grail: false });
     expect(hist[ZERO]).toBeUndefined();
+  });
+
+  it("computes deterministic onchain Clockwork streaks from Fed UTC days without clock skew", () => {
+    expect(computeWakeStreak([], 20_800)).toEqual({ current: 0, best: 0 });
+    // 7-day run ending yesterday is still active today
+    expect(computeWakeStreak([20_793, 20_794, 20_795, 20_796, 20_797, 20_798, 20_799], 20_800)).toEqual({
+      current: 7,
+      best: 7,
+    });
+    // Missing a full UTC day drops current to 0 while preserving historical best
+    expect(computeWakeStreak([20_790, 20_791, 20_792, 20_793, 20_794, 20_795, 20_796], 20_800)).toEqual({
+      current: 0,
+      best: 7,
+    });
+    // Duplicate feeds on the same UTC day count once, and a later shorter run keeps the higher best
+    expect(computeWakeStreak([100, 101, 101, 102, 103, 104, 110, 111], 111)).toEqual({
+      current: 2,
+      best: 5,
+    });
   });
 });

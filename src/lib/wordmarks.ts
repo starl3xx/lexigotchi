@@ -473,6 +473,32 @@ export function selectTopWords(words: readonly TopWordCard[], limit = 2): TopWor
     .slice(0, limit);
 }
 
+/**
+ * Pure Clockwork wake-streak calculator from distinct onchain UTC wake days (`Math.floor(at / 86400)`).
+ * Both `days` and `todayDay` use the chain's own UTC day clock so server/chain skew can never split
+ * or double-credit a day. `current` stays active through `todayDay - 1` and drops to 0 after a missed day.
+ */
+export function computeWakeStreak(
+  days: Iterable<number>,
+  todayDay: number,
+): { current: number; best: number } {
+  const unique = [...new Set([...days].filter((d) => Number.isInteger(d) && d > 0))].sort((a, b) => a - b);
+  if (unique.length === 0) return { current: 0, best: 0 };
+  let best = 1;
+  let run = 1;
+  for (let i = 1; i < unique.length; i++) {
+    if (unique[i] === unique[i - 1] + 1) {
+      run += 1;
+      if (run > best) best = run;
+    } else {
+      run = 1;
+    }
+  }
+  const lastDay = unique[unique.length - 1];
+  const current = lastDay >= todayDay - 1 ? run : 0;
+  return { current, best };
+}
+
 export interface PublicSocialLinks {
   x?: string;
   farcaster?: string;
