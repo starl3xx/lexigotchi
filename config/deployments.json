@@ -5,7 +5,7 @@
   "deployedAt": null,
   "deployBlock": null,
   "wordsGate": false,
-  "claimTiers": false,
+  "claimTiers": true,
   "answerPool": "v3",
   "rollRounds": false,
   "wordRollRounds": false,

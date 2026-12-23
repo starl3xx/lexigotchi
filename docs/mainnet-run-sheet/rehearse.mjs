@@ -54,7 +54,7 @@ for (const s of sheet.sections) for (const st of s.steps) if (st.choice && !(st.
 
 const deployerKey = generatePrivateKey();
 const deployer = privateKeyToAccount(deployerKey).address;
-if (!vals.DEPLOYER) vals.DEPLOYER = deployer;
+vals.DEPLOYER = deployer; // the throwaway key, never the day's own deployer, whose key no script has
 
 /** The block as the page writes it. */
 function blockText(b) {
