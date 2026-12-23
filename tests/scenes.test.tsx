@@ -490,7 +490,9 @@ describe("the card's art (lib/cardArt)", () => {
     telephonewire: 311,
     zengarden: 331,
     synthwave: 346,
-    gondola: 205, // 203 until its poles moved behind the boat (decisions.md #125): each pole is now one group, made smaller
+    // 203 until its poles moved behind the boat, 205 until its version 4 (both decisions.md #125): the poles'
+    // reflections are eight strokes longer each, and the boat's has one more layer
+    gondola: 222,
     newyear2027: 211,
   };
 
