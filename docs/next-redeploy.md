@@ -999,7 +999,8 @@ for any file that names the redeploy and isn't here.
   1. Replace each `TODO_<key>` in `contracts.mdx` with the registry's address, and delete the row of a
      contract that did not deploy. `tests/next-redeploy.test.ts` fails until the table and
      `config/deployments.json` name the same contracts, so the PR can't pass with a placeholder.
-  2. If the Collector's case waits (run sheet step 0.9), take it out of `shop.mdx`. If Letterpress
-     waits (step 0.8), the letter totals lose its 877 (`letters.mdx`, `faq.mdx`).
-  3. If "Move here" is not sponsored (step 0.11), take "With Coinbase Wallet the move is free" out of
-     `profile.mdx`. The game's own line follows the setting (`Wallets.tsx`); the docs do not.
+  2. Keep the copy on the owner's choices of 2026-12-22 (run sheet section 0): Letterpress is on the
+     day, "Move here" is not sponsored, and the Collector's case waits. If one changes, change the page.
+
+  **When the Collector's case launches**, bring back what this PR took out: its parts of `shop.mdx`,
+  its two sentences in `showcase-and-swap.mdx`, and the ItemFees row of `contracts.mdx`.
