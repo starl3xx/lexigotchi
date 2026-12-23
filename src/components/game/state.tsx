@@ -399,6 +399,8 @@ export interface GameState {
   dailyLetter?: number | null;
   /** Daily/pack mints made this session — drives the one-time "add the mini app" nudge. */
   mintCount: number;
+  /** The player's own stakes and wakes that landed this session (chain store only): the second nudge. */
+  careCount?: number;
   freeSnackUsed: boolean;
   /**
    * Authoritative server-verified daily free-wake status for the connected wallet's profile

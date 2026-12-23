@@ -5,22 +5,21 @@ import { act, cleanup, render } from "@testing-library/react";
 
 const openSheet = vi.hoisted(() => vi.fn());
 const now = vi.hoisted(() => ({ state: {} as Record<string, unknown>, mini: {} as Record<string, unknown> }));
-vi.mock("@/components/game/state", () => ({ useGame: () => ({ state: now.state, openSheet }) }));
+// `openSheet` is a new function on every render, as the store's is on every update.
+vi.mock("@/components/game/state", () => ({ useGame: () => ({ state: now.state, openSheet: (s: unknown) => openSheet(s) }) }));
 vi.mock("@/components/game/useAddMiniApp", () => ({ useAddMiniApp: () => now.mini }));
-
-const word = (o: Record<string, unknown> = {}) => ({ word: "CRANE", staked: false, lastFedAt: 0, ...o });
 
 /** A fresh visit: what was shown in this one is kept outside the component. */
 async function visit() {
   cleanup();
   vi.resetModules();
-  now.state = { mintCount: 0, sheet: null, words: [word()], wordsLoading: false };
+  now.state = { mintCount: 0, careCount: 0, sheet: null };
   const { AddAppHost } = await import("@/components/game/AddAppHost");
   const view = render(<AddAppHost />);
-  return (change: Record<string, unknown>) => {
+  return (change: Record<string, unknown>, ms = 10_000) => {
     now.state = { ...now.state, ...change };
     view.rerender(<AddAppHost />);
-    act(() => void vi.advanceTimersByTime(10_000));
+    act(() => void vi.advanceTimersByTime(ms));
   };
 }
 
@@ -41,7 +40,7 @@ describe("AddAppHost", () => {
     expect(openSheet).not.toHaveBeenCalled();
     then({ mintCount: 1 });
     expect(openSheet.mock.calls).toEqual([[{ kind: "addapp" }]]);
-    then({ words: [word({ staked: true })] });
+    then({ careCount: 1 });
     expect(openSheet).toHaveBeenCalledTimes(1);
   });
 
@@ -51,22 +50,22 @@ describe("AddAppHost", () => {
     let then = await visit();
     then({ mintCount: 1 }); // another mint is no reason
     expect(openSheet).not.toHaveBeenCalled();
-    then({ words: [word({ staked: true })] });
+    then({ careCount: 1 });
     expect(openSheet).toHaveBeenCalledTimes(1);
     then = await visit();
-    then({ words: [word({ staked: true })] });
-    then({ words: [word({ staked: true, lastFedAt: 99 })] });
+    then({ careCount: 1 });
+    then({ careCount: 2 });
     expect(openSheet).toHaveBeenCalledTimes(1);
   });
 
-  it("never takes the first read of the words for a stake, and waits for an open sheet", async () => {
+  it("waits for an open sheet, and an update of the game never starts the wait again", async () => {
     localStorage.setItem("lexigotchi:addapp-prompted:v1", "1");
     const then = await visit();
-    then({ words: [word(), { ...word({ staked: true, lastFedAt: 5 }), word: "OXBOW" }] }); // a word that arrives staked
+    then({ sheet: { kind: "word" }, careCount: 1 });
     expect(openSheet).not.toHaveBeenCalled();
-    then({ sheet: { kind: "word" }, words: [word(), { ...word({ staked: true, lastFedAt: 50 }), word: "OXBOW" }] });
+    then({ sheet: null }, 3_000);
     expect(openSheet).not.toHaveBeenCalled();
-    then({ sheet: null });
+    then({}, 3_000); // 6 s in all, with a new openSheet halfway
     expect(openSheet).toHaveBeenCalledTimes(1);
   });
 
@@ -74,9 +73,9 @@ describe("AddAppHost", () => {
     now.mini = { ready: true, inFarcaster: false, added: false };
     (await visit())({ mintCount: 1 });
     now.mini = { ready: true, inFarcaster: true, added: true };
-    (await visit())({ mintCount: 1, words: [word({ staked: true })] });
+    (await visit())({ mintCount: 1, careCount: 1 });
     now.mini = { ready: true, inFarcaster: true, added: false }; // took it off later
-    (await visit())({ mintCount: 1 });
+    (await visit())({ mintCount: 1, careCount: 1 });
     expect(openSheet).not.toHaveBeenCalled();
   });
 });

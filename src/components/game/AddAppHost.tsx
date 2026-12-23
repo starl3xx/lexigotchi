@@ -8,14 +8,15 @@
  *      needs them every day, and the app added is how Farcaster can remind them.
  *
  * What was shown lives in localStorage — the no-backend stand-in for LHAW's "has seen onboarding" /
- * "has added mini app" rows.
+ * "has added mini app" rows. A player who added the app and took it off before the second nudge
+ * existed (2026-12-23) has only the first mark, so they can be asked that once more.
  *
  * It deliberately waits until no sheet is open, so the nudge slides up AFTER the player has enjoyed
  * their pack reveal rather than interrupting it, and the second one lets the wake finish. Renders
  * nothing.
  */
-import { useEffect, useRef, useState } from "react";
-import { useGame, type OwnedWord } from "./state";
+import { useEffect, useRef } from "react";
+import { useGame } from "./state";
 import { useAddMiniApp } from "./useAddMiniApp";
 
 const FIRST_KEY = "lexigotchi:addapp-prompted:v1";
@@ -38,32 +39,21 @@ function markPrompted(key: string) {
   }
 }
 
-/** Was a word of the player's staked or woken between two reads of the bag? Never on the first read. */
-export function caredFor(before: readonly OwnedWord[] | null, now: readonly OwnedWord[]): boolean {
-  if (!before) return false;
-  const was = new Map(before.map((w) => [w.word, w]));
-  return now.some((w) => {
-    const b = was.get(w.word);
-    return Boolean(b && w.staked && (!b.staked || (w.lastFedAt ?? 0) > (b.lastFedAt ?? 0)));
-  });
-}
-
 /** One nudge a visit, however often this mounts. */
 let shownThisVisit = false;
 
 export function AddAppHost() {
   const { state, openSheet } = useGame();
   const { added, inFarcaster, ready } = useAddMiniApp();
-  const { mintCount, sheet, words, wordsLoading } = state;
+  const { mintCount, careCount = 0, sheet } = state;
+  const cared = careCount > 0;
 
-  // A stake or a wake in this visit, told from two reads of the player's words.
-  const [cared, setCared] = useState(false);
-  const last = useRef<readonly OwnedWord[] | null>(null);
+  // The store makes a new `openSheet` on every update: read through a ref, so an update never
+  // starts the wait below again.
+  const open = useRef(openSheet);
   useEffect(() => {
-    if (wordsLoading) return;
-    if (caredFor(last.current, words)) setCared(true);
-    last.current = words;
-  }, [words, wordsLoading]);
+    open.current = openSheet;
+  });
 
   useEffect(() => {
     if (!ready || !inFarcaster) return; // addMiniApp only works inside a Farcaster client
@@ -78,17 +68,17 @@ export function AddAppHost() {
       if (mintCount < 1) return; // wait for their first daily/pack mint
       shownThisVisit = true;
       markPrompted(FIRST_KEY);
-      openSheet({ kind: "addapp" });
+      open.current({ kind: "addapp" });
       return;
     }
     if (!cared || wasPrompted(CARE_KEY)) return;
     const id = window.setTimeout(() => {
       shownThisVisit = true;
       markPrompted(CARE_KEY);
-      openSheet({ kind: "addapp" });
+      open.current({ kind: "addapp" });
     }, CARE_SETTLE_MS);
     return () => window.clearTimeout(id);
-  }, [ready, inFarcaster, added, mintCount, sheet, cared, openSheet]);
+  }, [ready, inFarcaster, added, mintCount, sheet, cared]);
 
   return null;
 }
