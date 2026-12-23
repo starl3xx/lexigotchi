@@ -40,10 +40,11 @@ export const emptyActivity = (t: number): ChainActivity => ({
 
 export interface SightingInput {
   address: string;
-  firstSeenAt: number;
+  /** Null, with `daysSeen` and `firstVia`: first seen before the game opened here (`sightingsSince`). */
+  firstSeenAt: number | null;
   lastSeenAt: number;
-  daysSeen: number;
-  firstVia: string;
+  daysSeen: number | null;
+  firstVia: string | null;
   lastVia: string;
   fid: number | null;
 }
@@ -99,7 +100,8 @@ export interface PlayerRow {
   /** Earliest and latest trace of any kind (ISO). */
   firstSeen: string | null;
   lastSeen: string | null;
-  sighting: { first: string; last: string; days: number; firstVia: string; lastVia: string } | null;
+  /** `first`, `days`, and `firstVia` are null for a wallet first seen before the opening (`sightingsSince`). */
+  sighting: { first: string | null; last: string; days: number | null; firstVia: string | null; lastVia: string } | null;
   onchain: { first: string; last: string } | null;
   faucet: number;
   packs: number;
@@ -126,11 +128,6 @@ export interface Funnel {
   any: number;
   /** Players the game saw connected (the unverified count; needs migration 0012). */
   seen: number;
-  /**
-   * Players with a trace since the game opened on this network (0 where no hour was given). Sightings
-   * carry no chain, so on Base `seen` holds every beta tester; this is the count that starts at zero.
-   */
-  sinceOpening: number;
   faucet: number;
   letters: number;
   words: number;
@@ -145,6 +142,28 @@ export interface Funnel {
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
+
+/**
+ * The sightings that belong to a game opened at `openedAt`. A sighting names no network, and the
+ * table holds the beta's too, so on Base only a wallet seen from the opening on counts (the owner,
+ * 2026-12-22: "i don't really care about beta players anymore, only mainnet"). One row a wallet keeps
+ * its first visit, its last, and a count of days, so for a wallet first seen before the opening (in
+ * the beta, or on the closed game's page that day) the last visit is all that is known about Base:
+ * the rest is null, and such a player counts as new only from their first action on Base.
+ */
+export function sightingsSince(sightings: readonly SightingInput[], openedAt: number): SightingInput[] {
+  return sightings
+    .filter((s) => s.lastSeenAt >= openedAt)
+    .map((s) => (s.firstSeenAt !== null && s.firstSeenAt >= openedAt ? s : { ...s, firstSeenAt: null, daysSeen: null, firstVia: null }));
+}
+
+/**
+ * Whether a row did anything in this game: a visit, an onchain action, a letter or a word held, or a
+ * listing. A profile or a reminder alone is no trace: both are kept from the beta.
+ */
+export function hasTrace(r: Pick<PlayerRow, "lastSeen" | "holds" | "listings">): boolean {
+  return r.lastSeen !== null || r.holds.letters + r.holds.words > 0 || r.listings > 0;
+}
 
 export function buildPlayerRows(input: PlayerInputs): PlayerRow[] {
   const lower = (a: string) => a.toLowerCase();
@@ -199,7 +218,7 @@ export function buildPlayerRows(input: PlayerInputs): PlayerRow[] {
       firstSeen: firsts.length ? iso(Math.min(...firsts)) : null,
       lastSeen: lasts.length ? iso(Math.max(...lasts)) : null,
       sighting: s
-        ? { first: iso(s.firstSeenAt), last: iso(s.lastSeenAt), days: s.daysSeen, firstVia: s.firstVia, lastVia: s.lastVia }
+        ? { first: s.firstSeenAt === null ? null : iso(s.firstSeenAt), last: iso(s.lastSeenAt), days: s.daysSeen, firstVia: s.firstVia, lastVia: s.lastVia }
         : null,
       onchain: c ? { first: iso(c.first), last: iso(c.last) } : null,
       faucet: c?.faucet ?? 0,
@@ -270,7 +289,8 @@ export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: s
     const min = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x).sort()[0] ?? null;
     const max = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x).sort().at(-1) ?? null;
     const seen = list.filter((r) => r.sighting);
-    const firstSighting = [...seen].sort((a, b) => a.sighting!.first.localeCompare(b.sighting!.first))[0];
+    // The earliest first visit that is known; a wallet from before the opening has none (`sightingsSince`).
+    const firstSighting = seen.filter((r) => r.sighting!.first).sort((a, b) => a.sighting!.first!.localeCompare(b.sighting!.first!))[0];
     const lastSighting = [...seen].sort((a, b) => b.sighting!.last.localeCompare(a.sighting!.last))[0];
     const onchain = list.filter((r) => r.onchain);
     out.push({
@@ -292,12 +312,13 @@ export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: s
       firstSeen: min(list.map((r) => r.firstSeen)),
       lastSeen: max(list.map((r) => r.lastSeen)),
       // Days are counted per wallet: the player's busiest wallet is a floor, never a sum (one day, two wallets).
-      sighting: firstSighting
+      sighting: lastSighting
         ? {
-            first: firstSighting.sighting!.first,
+            first: firstSighting?.sighting!.first ?? null,
             last: lastSighting.sighting!.last,
-            days: Math.max(...seen.map((r) => r.sighting!.days)),
-            firstVia: firstSighting.sighting!.firstVia,
+            // Null only when no wallet's days are known: an unknown one never hides another's floor.
+            days: seen.reduce<number | null>((most, r) => (r.sighting!.days === null ? most : Math.max(most ?? 0, r.sighting!.days)), null),
+            firstVia: firstSighting?.sighting!.firstVia ?? null,
             lastVia: lastSighting.sighting!.lastVia,
           }
         : null,
@@ -329,15 +350,12 @@ export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: s
 }
 
 /** How far players got, counting each row once (pass players, so linked wallets count once) and leaving the team out. */
-export function funnelOf(rows: readonly Counted[], openedAt: number | null = null): Funnel {
+export function funnelOf(rows: readonly Counted[]): Funnel {
   const t = rows.filter((r) => !r.operator);
   const n = (f: (r: Counted) => boolean) => t.filter(f).length;
   return {
     any: t.length,
     seen: n((r) => r.sighting !== null),
-    // A sighting names no network, so a visit to a test build after the hour counts here too. Only a
-    // local server can make one: production and the previews run on Base from the opening.
-    sinceOpening: openedAt === null ? 0 : n((r) => r.lastSeen !== null && Date.parse(r.lastSeen) >= openedAt),
     faucet: n((r) => r.faucet > 0),
     letters: n((r) => r.packs + r.dailies > 0 || r.holds.letters > 0),
     words: n((r) => r.claims > 0 || r.holds.words > 0),

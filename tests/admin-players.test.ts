@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { buildPlayerRows, emptyActivity, funnelOf, groupPlayers, newSince, type PlayerInputs } from "@/lib/admin/playerRows";
+import { buildPlayerRows, emptyActivity, funnelOf, groupPlayers, hasTrace, newSince, sightingsSince, type PlayerInputs } from "@/lib/admin/playerRows";
 import { parseSighting, utcDay } from "@/lib/sightings";
 import { serverKey } from "@/lib/admin/serverKeys";
 
@@ -85,13 +85,51 @@ describe("funnelOf and newSince", () => {
   });
 });
 
-describe("players since the game opened", () => {
-  it("counts whoever left a trace from that hour on, not the beta's sightings, and never the team", () => {
-    const rows = buildPlayerRows(inputs()); // A was last seen at T0 + 2 min, B at T0 + 5 s, the team at T0
-    expect(funnelOf(rows, T0 + 60_000)).toMatchObject({ seen: 2, sinceOpening: 1 });
-    expect(funnelOf(rows, T0 + 60 * 60_000).sinceOpening).toBe(0);
-    expect(funnelOf(rows, T0).sinceOpening).toBe(2);
-    expect(funnelOf(rows).sinceOpening).toBe(0);
+describe("players since the game opened (the owner, 2026-12-22: mainnet players only)", () => {
+  const OPEN = T0 + 60_000;
+  const onBase = (over: Partial<PlayerInputs> = {}) => {
+    const base = inputs({ chain: new Map(), holdings: { letters: {}, words: [] }, ...over });
+    const players = groupPlayers(buildPlayerRows({ ...base, sightings: sightingsSince(base.sightings, OPEN) }));
+    return players.filter(hasTrace);
+  };
+
+  it("leaves out a wallet last seen before the opening, and one with only a profile from the beta", () => {
+    const players = onBase({ profiles: [{ address: TEAM, xUsername: "old", emailConfirmed: true, emailReminders: true }] });
+    expect(players.map((p) => p.address)).toEqual([A]); // seen at T0 + 2 min; B only at T0 + 5 s
+    expect(funnelOf(players)).toMatchObject({ any: 1, seen: 1, linkedX: 0 });
+  });
+
+  it("keeps a tester who came back, without the beta's first visit or its days, and not as new", () => {
+    const [a] = onBase();
+    expect(a.firstSeen).toBeNull();
+    expect(a.sighting).toEqual({ first: null, last: new Date(T0 + 120_000).toISOString(), days: null, firstVia: null, lastVia: "web" });
+    expect(newSince([a], T0 + 180_000, 86_400_000)).toBe(0);
+  });
+
+  it("dates a returning tester from their first action on Base", () => {
+    const [a] = onBase({ chain: new Map([[A, { ...emptyActivity(T0 + 90_000), packs: 1 }]]) });
+    expect(a.firstSeen).toBe(new Date(T0 + 90_000).toISOString());
+    expect(newSince([a], T0 + 180_000, 86_400_000)).toBe(1);
+  });
+
+  it("counts someone who only holds or only acts on Base, though never seen since the opening", () => {
+    const held = onBase({ holdings: { letters: { [B]: { lower: 1, upper: 0 } }, words: [] } });
+    expect(held.map((p) => p.address).sort()).toEqual([A, B].sort());
+  });
+
+  it("keeps the days known on Base when another of the player's wallets has none (Bugbot on #652)", () => {
+    const base = inputs();
+    const [a] = onBase({
+      accountOf: (x) => (x === B ? A : x),
+      sightings: [base.sightings[0], { address: B, firstSeenAt: OPEN, lastSeenAt: OPEN + 86_400_000, daysSeen: 2, firstVia: "farcaster", lastVia: "farcaster", fid: null }],
+    });
+    expect(a.sighting).toMatchObject({ first: new Date(OPEN).toISOString(), days: 2, firstVia: "farcaster" });
+    expect(a.seenWallets).toBe(2); // so the tab shows "2+": a floor
+  });
+
+  it("leaves a wallet first seen after the opening whole", () => {
+    const s = { address: B, firstSeenAt: OPEN, lastSeenAt: OPEN + 5, daysSeen: 1, firstVia: "web", lastVia: "web", fid: null };
+    expect(sightingsSince([s], OPEN)).toEqual([s]);
   });
 });
 

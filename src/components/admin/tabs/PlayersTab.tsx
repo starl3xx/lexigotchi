@@ -5,7 +5,8 @@
  * (lib/admin/playersData.ts). Gated on the server (useAdminApi), because it says who visited and when.
  *
  * The team's own wallets (the console's allowlist, the registry's roles, the server's keys) are
- * marked and left out of every count, so the numbers are players only.
+ * marked and left out of every count, so the numbers are players only. On Base the beta is left out
+ * too: a player is here once they visit, act, or hold something since the opening (`data.since`).
  *
  * Linked accounts, reminder channels, and reminder choices are per PLAYER (PlayerReach.tsx), never
  * in the wallet table: they belong to the account, so a linked wallet's row would disagree.
@@ -32,9 +33,11 @@ export function ago(iso: string | null, now: number): string {
   return `${Math.floor(s / 86_400)} d ago`;
 }
 
-const FUNNEL_STEPS: { key: keyof Funnel; label: string; note?: string; testnetOnly?: boolean; mainnetOnly?: boolean }[] = [
+/** A count, or "–" when it couldn't be read. */
+const count = (n: number | null) => (n === null ? "–" : fmtNum(n));
+
+const FUNNEL_STEPS: { key: keyof Funnel; label: string; note?: string; testnetOnly?: boolean }[] = [
   { key: "seen", label: "Seen connecting", note: "the game reports it; unverified" },
-  { key: "sinceOpening", label: "Here since opening", note: "by last visit; a visit names no network", mainnetOnly: true },
   { key: "faucet", label: "Took test $WORD", testnetOnly: true },
   { key: "letters", label: "Got letters", note: "a pack or a daily letter" },
   { key: "words", label: "Claimed a word" },
@@ -52,6 +55,10 @@ export function PlayersTab() {
   const [showTeam, setShowTeam] = useState(false);
   const data = api.data;
   const players = useMemo(() => (data?.players ?? []).filter((p) => showTeam || !p.operator), [data, showTeam]);
+  const farcaster =
+    data?.since === null
+      ? { users: data.farcaster?.users ?? null, added: data.farcaster?.added ?? null }
+      : { users: data?.reach.summary.accounts.farcaster ?? null, added: data?.reach.summary.channels.farcasterApp ?? null };
   const teamCount = data?.players.filter((p) => p.operator).length ?? 0;
 
   return (
@@ -86,7 +93,7 @@ export function PlayersTab() {
           <SourceBanners data={data} />
 
           <section>
-            <SectionLabel>{data.network.isTestnet ? "Testers" : "Players"} · counted by player (linked wallets are one) · the team left out</SectionLabel>
+            <SectionLabel>{data.since === null ? "Testers" : `Since opening on ${data.network.name}, ${when(data.since)}`} · counted by player (linked wallets are one) · the team left out</SectionLabel>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <MetricCard
                 icon={<TelegramLogo weight="bold" size={14} />}
@@ -106,18 +113,19 @@ export function PlayersTab() {
                 label="Seen connecting"
                 value={data.sources.sightings === "ok" ? fmtNum(data.funnel.seen) : "–"}
                 sub={
-                  data.sources.sightings !== "ok"
+                  data.sources.sightings === "not_migrated"
                     ? "needs migration 0012"
-                    : data.network.isTestnet
+                    : data.sources.sightings === "ok"
                       ? "unverified: the game reports it"
-                      : `${data.funnelKnown.sinceOpening ? "" : "at least "}${fmtNum(data.funnel.sinceOpening)} since opening · the rest from the beta`
+                      : "database not readable"
                 }
               />
+              {/* The Farcaster users table counts everyone since the beta, so on Base the players below are counted instead. */}
               <MetricCard
                 icon={<Users weight="bold" size={14} />}
-                label="Farcaster players"
-                value={data.farcaster ? fmtNum(data.farcaster.users) : "–"}
-                sub={data.farcaster ? `${data.farcaster.added} added the mini app` : "database not readable"}
+                label={data.since === null ? "Farcaster players" : "On Farcaster"}
+                value={count(farcaster.users)}
+                sub={farcaster.added === null ? "who added the mini app: not readable" : `${fmtNum(farcaster.added)} added the mini app`}
               />
             </div>
           </section>
@@ -126,7 +134,7 @@ export function PlayersTab() {
 
           {data.network.isTestnet && <BetaSnapshotCard showTeam={showTeam} />}
 
-          {data.reach && <PlayerReach reach={data.reach} showTeam={showTeam} farcasterUsers={data.farcaster?.users ?? null} />}
+          {data.reach && <PlayerReach reach={data.reach} showTeam={showTeam} farcasterUsers={data.since === null ? (data.farcaster?.users ?? null) : null} />}
 
           <section className="space-y-2">
             <SectionLabel>
@@ -182,7 +190,7 @@ function FunnelCard({
   sightingsOk: boolean;
 }) {
   const top = Math.max(1, funnel.any);
-  const steps = FUNNEL_STEPS.filter((s) => (testnet ? !s.mainnetOnly : !s.testnetOnly)).filter((s) => s.key !== "seen" || sightingsOk);
+  const steps = FUNNEL_STEPS.filter((s) => testnet || !s.testnetOnly).filter((s) => s.key !== "seen" || sightingsOk);
   return (
     <AdminCard title={`How far players got · of ${known.any ? "" : "at least "}${fmtNum(funnel.any)} players`}>
       <div className="space-y-1.5">
@@ -295,15 +303,16 @@ function PlayerTable({ rows, now, testnet }: { rows: PlayerGroup[]; now: number;
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   {when(r.firstSeen)}
-                  {r.sighting && <div className="text-[11px] text-ink/45">via {r.sighting.firstVia}</div>}
+                  {r.sighting && <div className="text-[11px] text-ink/45">{r.sighting.firstVia ? `via ${r.sighting.firstVia}` : "here before the opening"}</div>}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   {ago(r.lastSeen, now)}
                   {r.sighting && (
                     <div className="text-[11px] text-ink/45">
                       {/* Days are counted per wallet: with two wallets seen, the busiest one's days are a floor. */}
-                      {r.sighting.days}
-                      {r.seenWallets > 1 ? "+" : ""} day{r.sighting.days === 1 && r.seenWallets < 2 ? "" : "s"} · last via {r.sighting.lastVia}
+                      {r.sighting.days !== null &&
+                        `${r.sighting.days}${r.seenWallets > 1 ? "+" : ""} day${r.sighting.days === 1 && r.seenWallets < 2 ? "" : "s"} · `}
+                      last via {r.sighting.lastVia}
                     </div>
                   )}
                 </td>
