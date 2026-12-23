@@ -103,7 +103,9 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   // #125). Only the poles changed, and he approved it the same day ("gondola and rooftop look good"). The picture
   // locked on 2026-11-29 was
   // bf028632489bab431410f1ed6d7a1d4308204505e78b79f44d792ec08fe06662.
-  gondola: { sha256: "e488e404ec5da5bcba7f96cc166c275dd5d759ac243b3966ad0005cdb180160a", length: 83968 },
+  // Then details, before its release: "ship gondola version 4" (2026-12-23). The picture before was
+  // e488e404ec5da5bcba7f96cc166c275dd5d759ac243b3966ad0005cdb180160a.
+  gondola: { sha256: "b639f1fb8ba5dcbb4e2cb63c74f8d849df7585d4c91eca455b08ecc21f68043b", length: 86910 },
 };
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");

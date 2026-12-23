@@ -67,6 +67,12 @@ measured in the game on 2026-11-29: check one again before you lean on it.
   little bit off of the frame".
   - *Exception:* a matched PAIR matches, whole. "The pole on the right should be the same as the
     pole on the left"; "the gondola's ends should both look like the left one."
+- **One eye and one light for the whole picture** (decisions.md #125, #143: the harbor's posts
+  "seem subtly off somehow"; "these are the kinds of details that really matter"). A level circle
+  opens by ry / rx = (y - eye line) / k, with ONE k in a face: nearly flat near the eye line, and
+  bowed the other way above it. Rims, feet, collars, bands, and ropes all follow it. Every lit side
+  and shadow comes from the one light, and a reflection is the whole thing turned over at the
+  waterline. Check it from the file's own numbers before you call it wrong by eye.
 - **Modest space over the letters' heads,** balanced across the width. He reads empty or heavy
   space above the word as imbalance.
 
