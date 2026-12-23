@@ -85,12 +85,13 @@ vi.mock("@/lib/typefully", async (orig) => {
   return {
     ...real,
     typefullyConfigured: () => true,
+    listFailedAutoPosts: async () => [],
     uploadMedia: async (_buf: ArrayBuffer, name: string, alt: string) => {
       tf.uploads.push({ name, alt });
       return `media-${name}`;
     },
-    publishPost: async (text: string, media: readonly string[] = [], _f?: unknown, _w?: number, reply?: string | null) => {
-      tf.published.push({ text, media, reply });
+    publishPost: async (text: string, media: readonly string[] = [], _f?: unknown, _w?: number, reply?: { text: string } | null) => {
+      tf.published.push({ text, media, reply: reply?.text });
       return { id: 42, url: "https://x.com/lexigotchi/status/42" };
     },
   };

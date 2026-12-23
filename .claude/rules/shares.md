@@ -128,11 +128,15 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   keeps a post for good, so never a guess). The job's function ships the fonts (`outputFileTracingIncludes`). If it can't be drawn,
   the saved card goes up instead (`showcaseCardUrl(…, saved)`, about 1 MB), as it does for a Mythic
   word. Upload BYTES to Typefully, never a Blob: fetch sends a Blob's type as a Content-Type, which
-  breaks the upload address's signature. **Both automated posts keep their native media on Tweet 1
-  and attach an immediate self-reply (`posts[1]`, `shareCardReply`)** carrying the word's clickable
+  breaks the upload address's signature. **Every automated post keeps its native media on Tweet 1
+  and attaches a self-reply (`posts[1]`, `shareCardReply`)** carrying the word's clickable
   share card link (`/s/<word>?scene=<face>`, or `/play` on a held-back reveal day, never naming a
   held word), so Tweet 1 keeps native-media reach and the floating X popup (`xFeed.ts`, which reads
-  `posts[0]`) stays clean while readers on X still get a direct tap into the word.
+  `posts[0]`) stays clean while readers on X still get a direct tap into the word. **A post with a link is scheduled 90 seconds ahead, never
+  sent "now"** (`publishPost`, `LINK_LEAD_MS`): X's rules make Typefully refuse a link in a post sent
+  "now" (403; it stopped six Mythic posts on launch night, #650), and refuse any `reply_to_url`. If
+  the scheduled one is refused, the post goes at once without its link; if it fails when it is due,
+  a later run sends it again without it (`resendWithoutLinks`; again at the next run after a plain no). Never send a link "now".
   **The reveal carries the share video when it can** (decisions.md #132; `lib/videoRun`,
   `.github/workflows/reveal-video.yml`): the job reads the card's facts whole, dispatches the
   "Reveal video" run (the word, the day, the tier, the stage), and waits up to 20 minutes for its

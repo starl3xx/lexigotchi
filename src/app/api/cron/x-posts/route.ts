@@ -10,7 +10,7 @@ import { DEFAULT_SCENE } from "@/lib/scenes";
 import { SITE_URL } from "@/lib/site";
 import { showcaseCardUrl, showcaseUrl, showcaseWordText } from "@/lib/showcase";
 import { claimMark, hasMark, markAgeSeconds, releaseMark } from "@/lib/db/reminderMarks";
-import { TypefullyPostFailed, TypefullyRefused, VIDEO_READY_MS, publishPost, typefullyConfigured, uploadMedia } from "@/lib/typefully";
+import { TypefullyPostFailed, TypefullyRefused, VIDEO_READY_MS, listFailedAutoPosts, publishPost, typefullyConfigured, uploadMedia } from "@/lib/typefully";
 import { readVideoRun, startVideoRun, videoRunsConfigured } from "@/lib/videoRun";
 import { mythicXPost, revealXPost, shareCardReply, type XPost } from "@/lib/xPosts";
 import { findCrossedMilestones, MILESTONE_THRESHOLDS, milestoneMark, milestoneXPost } from "@/lib/xMilestones";
@@ -52,6 +52,9 @@ const VIDEO_WAIT_S = 20 * 60;
  * - **A post Typefully or X refused gives the mark back** (`TypefullyRefused`, `TypefullyPostFailed`):
  *   nothing was posted, so a later run tries again. After a timeout or a 5xx it may be on X, so
  *   the mark stays.
+ * - **A post with its link is scheduled, about 90 seconds ahead:** X's rules refuse a link in a post
+ *   sent "now" (lib/typefully). One that fails then goes out at a later run without its link
+ *   (`resendWithoutLinks`).
  * - **Only after today's reveal** (lib/telegramRecap `readRecap`), and never a word held back in a
  *   set (decisions.md #97): that day's post names no word, and its card lies face down. A reveal
  *   whose word couldn't be read waits for a later run.
@@ -91,6 +94,7 @@ export async function GET(req: Request) {
   if (!typefullyConfigured()) return skip("typefully_not_configured");
   if (!isChainBacked()) return skip("practice_mode");
 
+  await resendWithoutLinks();
   const reveal = await postReveal();
   const mythic = await postMythic(lastStart);
   const milestone = await postMilestone(lastStart);
@@ -118,8 +122,10 @@ async function picture(card: NonNullable<XPost["card"]>, url: string): Promise<s
 async function send(kind: "reveal" | "mythic" | "milestone", mark: string, post: XPost, mediaIds: string[], reply?: string | null): Promise<"posted" | "taken" | "refused" | "failed"> {
   if ((await claimMark(X_MARK_ACCOUNT, kind, mark)) !== "claimed") return "taken";
   try {
-    const { url } = await publishPost(post.text, mediaIds, fetch, undefined, reply);
-    console.log(`[cron/x-posts] ${kind} ${mark}: ${url ? `published (${url})` : "handed to X; not published yet when we stopped asking"}${mediaIds.length ? "" : ", without a picture"}`);
+    // A Mythic word's mark holds its player's transaction, and no player data goes to Typefully.
+    const named = kind === "mythic" ? "claim" : mark;
+    const { url, scheduledFor } = await publishPost(post.text, mediaIds, fetch, undefined, reply ? { text: reply, kind, mark: named } : null);
+    console.log(`[cron/x-posts] ${kind} ${mark}: ${scheduledFor ? `scheduled with its link for ${scheduledFor}` : url ? `published (${url})` : "handed to X; not published yet when we stopped asking"}${mediaIds.length ? "" : ", without a picture"}`);
     return "posted";
   } catch (err) {
     // Typefully's or X's own "no": nothing was posted, so a later run may try again.
@@ -127,6 +133,37 @@ async function send(kind: "reveal" | "mythic" | "milestone", mark: string, post:
     if (refused) await releaseMark(X_MARK_ACCOUNT, kind, mark);
     console.error(`[cron/x-posts] ${kind} ${mark} not posted:`, String(err instanceof Error ? err.message : err).slice(0, 300));
     return refused ? "refused" : "failed";
+  }
+}
+
+/**
+ * A scheduled post that X turned down after all (lib/typefully): it goes out now without its link.
+ * A plain no from Typefully (a rate limit, say) made nothing, so the next run tries again, for the
+ * hour the failed post is listed. The second try is titled too: if X turns that down as well, a
+ * later run finds it. The daily reveal may have failed over its video, so today's mark is then given
+ * back, once, and the day is posted with its picture. Never in the way of today's posts.
+ */
+async function resendWithoutLinks(): Promise<void> {
+  try {
+    for (const p of await listFailedAutoPosts()) {
+      if ((await claimMark(X_MARK_ACCOUNT, "resend", String(p.id))) !== "claimed") continue;
+      if (p.again) {
+        console.error(`[cron/x-posts] ${p.kind} ${p.mark}: failed as scheduled, and again without its link`);
+        // Only today's: postReveal never goes back to a past day.
+        const today = p.kind === "reveal" && p.mark === String(Math.floor(Date.now() / DAY_MS));
+        if (today && (await claimMark(X_MARK_ACCOUNT, "reveal-video", `${p.mark}:picture`)) === "claimed") await releaseMark(X_MARK_ACCOUNT, "reveal", p.mark);
+        continue;
+      }
+      try {
+        const { url } = await publishPost(p.text, p.mediaIds, fetch, undefined, { text: null, kind: p.kind, mark: p.mark });
+        console.warn(`[cron/x-posts] ${p.kind} ${p.mark}: failed as scheduled, sent again without its link${url ? ` (${url})` : ""}`);
+      } catch (err) {
+        if (err instanceof TypefullyRefused) await releaseMark(X_MARK_ACCOUNT, "resend", String(p.id));
+        console.error(`[cron/x-posts] ${p.kind} ${p.mark}: failed as scheduled, and the second try didn't go:`, String(err instanceof Error ? err.message : err).slice(0, 300));
+      }
+    }
+  } catch (err) {
+    console.warn("[cron/x-posts] couldn't ask for failed posts:", String(err instanceof Error ? err.message : err).slice(0, 200));
   }
 }
 
