@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CASE_STYLE, caseOffer, caseOnSale, caseSale, casesBought, casesShown, casesState, isCaseItem, type CaseFee } from "@/lib/shop/cases";
 import { caseFeeOf } from "@/lib/shop/caseFee";
+import { buyOffer } from "@/lib/shop/offer";
 import type { ItemMeta, RegistryItem } from "@/lib/shop/rules";
 
 const meta = (kind: string, art: string | null = null): ItemMeta => ({ name: "x", kind: kind as ItemMeta["kind"], art });
@@ -64,14 +65,19 @@ describe("a word's case fee, from the chain", () => {
 
 describe("a case is bought once", () => {
   it("is had once the profile holds one: a second gets the player nothing", () => {
-    expect(caseSale({ held: 1, checking: false })).toBe("have");
-    expect(caseSale({ held: 3, checking: true })).toBe("have");
+    expect(caseSale({ held: 1, checking: false, wallets: 1 })).toBe("have");
+    expect(caseSale({ held: 3, checking: true, wallets: 1 })).toBe("have");
   });
 
   it("is sold only on a positive \"you hold none\", never on a guess", () => {
-    expect(caseSale({ held: 0, checking: false })).toBe("sell");
-    expect(caseSale({ held: null, checking: true })).toBe("checking");
-    expect(caseSale({ held: null, checking: false })).toBe("unknown");
+    expect(caseSale({ held: 0, checking: false, wallets: 1 })).toBe("sell");
+    expect(caseSale({ held: null, checking: true, wallets: 1 })).toBe("checking");
+    expect(caseSale({ held: null, checking: false, wallets: 1 })).toBe("unknown");
+  });
+
+  it("asks a visitor with no wallet to connect, not to come back", () => {
+    const sale = caseSale({ held: null, checking: false, wallets: 0 });
+    expect(buyOffer({ sale, status: "on_sale", wallet: false, paused: false, short: false })).toEqual({ kind: "connect" });
   });
 });
 

@@ -38,9 +38,12 @@ export function casesBought(owned: ReadonlyMap<number, number>, metaOf: (itemId:
  * Whether the Shop sells this player a case (pure, tested): a case is bought ONCE (decisions.md #90;
  * the owner: "yes, one-time $5 per player"), since one case goes on any number of words and a
  * second gets the player nothing. "have" once the profile holds one; never sold on a guess while
- * what it holds isn't known (the same answers as a face's, lib/shop/scenes `sceneSale`).
+ * what it holds isn't known (the same answers as a face's, lib/shop/scenes `sceneSale`). With no
+ * wallet at all (`wallets`: the profile's, connected or linked) nothing is read and nothing is
+ * held: that is an answer, so the visitor is asked to connect.
  */
-export function caseSale(a: { held: number | null; checking: boolean }): "have" | "sell" | "checking" | "unknown" {
+export function caseSale(a: { held: number | null; checking: boolean; wallets: number }): "have" | "sell" | "checking" | "unknown" {
+  if (a.wallets === 0) return "sell";
   if (a.held !== null && a.held > 0) return "have";
   if (a.held !== null) return "sell";
   return a.checking ? "checking" : "unknown";

@@ -402,6 +402,8 @@ export interface ItemAbout {
  */
 export function useShopView() {
   const { address } = useAccount();
+  // the wallets the wardrobe is read for: a linked wallet counts with none connected
+  const wallets = usePlayerWallets();
   const shopQ = useShopRegistry();
   const wardrobeQ = useWardrobe();
   const scenes = useShopScenes();
@@ -439,7 +441,7 @@ export function useShopView() {
     const sale = scene
       ? sceneSale({ known: scenes.known, bought: scenes.bought.has(scene), checking })
       : isCase
-        ? caseSale({ held: casesHeld, checking })
+        ? caseSale({ held: casesHeld, checking, wallets: wallets.length })
         : "sell";
     return {
       name: card.kind === "item" ? card.meta.name : card.name,
