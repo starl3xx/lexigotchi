@@ -335,6 +335,8 @@ export function funnelOf(rows: readonly Counted[], openedAt: number | null = nul
   return {
     any: t.length,
     seen: n((r) => r.sighting !== null),
+    // A sighting names no network, so a visit to a test build after the hour counts here too. Only a
+    // local server can make one: production and the previews run on Base from the opening.
     sinceOpening: openedAt === null ? 0 : n((r) => r.lastSeen !== null && Date.parse(r.lastSeen) >= openedAt),
     faucet: n((r) => r.faucet > 0),
     letters: n((r) => r.packs + r.dailies > 0 || r.holds.letters > 0),

@@ -143,6 +143,17 @@ describe("featureSwitches", () => {
     for (const v of ["x-secret-value-123", "re_secret_value_456", "999:bot-token-value"]) expect(json).not.toContain(v);
     expect(json).toContain("PROFILES_ENABLED=true");
   });
+
+  it("ask for no sponsorship settings on Base, where it is off on purpose, and do on a testnet", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PAYMASTER_ENABLED", "");
+    vi.stubEnv("PAYMASTER_URL", "");
+    for (const [chain, needs] of [["8453", 0], ["84532", 2]] as const) {
+      vi.resetModules();
+      vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", chain);
+      const { featureSwitches } = await import("@/lib/admin/switches");
+      expect(featureSwitches().find((s) => s.key === "paymaster")).toMatchObject({ on: false, missing: { length: needs } });
+    }
+  });
 });
 
 describe("team wallets", () => {

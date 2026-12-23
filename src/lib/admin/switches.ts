@@ -210,11 +210,14 @@ export function featureSwitches(): Switch[] {
       on: is("NEXT_PUBLIC_PAYMASTER_ENABLED", "1") && set("PAYMASTER_URL"),
       detail: NETWORK.isTestnet
         ? "Sponsors gas for smart wallets that support it (never the swap)."
-        : "Off on Base on purpose (the owner, 2026-12-22): players pay their own gas, for “Move here” too.",
-      missing: need([
-        [is("NEXT_PUBLIC_PAYMASTER_ENABLED", "1"), "NEXT_PUBLIC_PAYMASTER_ENABLED=1"],
-        [set("PAYMASTER_URL"), "PAYMASTER_URL"],
-      ]),
+        : "Meant to be off on Base (the owner, 2026-12-22): players pay their own gas, for “Move here” too.",
+      // Off on purpose needs nothing: a "Needs" list there would ask the operator to turn it on.
+      missing: NETWORK.isTestnet
+        ? need([
+            [is("NEXT_PUBLIC_PAYMASTER_ENABLED", "1"), "NEXT_PUBLIC_PAYMASTER_ENABLED=1"],
+            [set("PAYMASTER_URL"), "PAYMASTER_URL"],
+          ])
+        : [],
     },
     {
       key: "shop",

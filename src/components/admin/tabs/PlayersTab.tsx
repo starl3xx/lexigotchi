@@ -34,7 +34,7 @@ export function ago(iso: string | null, now: number): string {
 
 const FUNNEL_STEPS: { key: keyof Funnel; label: string; note?: string; testnetOnly?: boolean; mainnetOnly?: boolean }[] = [
   { key: "seen", label: "Seen connecting", note: "the game reports it; unverified" },
-  { key: "sinceOpening", label: "Here since opening", note: "the rest are from the beta", mainnetOnly: true },
+  { key: "sinceOpening", label: "Here since opening", note: "by last visit; a visit names no network", mainnetOnly: true },
   { key: "faucet", label: "Took test $WORD", testnetOnly: true },
   { key: "letters", label: "Got letters", note: "a pack or a daily letter" },
   { key: "words", label: "Claimed a word" },
