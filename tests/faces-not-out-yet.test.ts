@@ -1,8 +1,6 @@
 /**
- * Two card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86):
+ * One card face is in the game's code and can't be had by anyone yet (decisions.md #81, #86):
  *
- * - **Holidays 2026** is a surprise. The owner sends it to every mailbox himself, after the
- *   redeploy, and until then nothing a player reads may name it or hint at it.
  * - **Gondola** is a Shop face the Shop holds back: the redeploy of 2026-12-02 listed it, and the
  *   owner switched it off the same day ("let's not release gondola in the shop yet"). Until he
  *   switches it on, nobody can get it, so nothing a player reads may say it exists, is on sale,
@@ -15,7 +13,9 @@
  * the shop ($5, unlimited)." So **the Sea Floor left this list on 2026-11-29, in the pull request
  * that added Synthwave to the game, and Synthwave was never on it**: he listed those two that day,
  * once that pull request was deployed. Night Rooftop and the Zen Garden left it on 2026-12-02, when
- * the redeploy listed them.
+ * the redeploy listed them. **Holidays 2026**, the gift-only face, was a surprise until it was sent:
+ * on 2026-12-22, opening night, to the testers who finished the beta checklist, as a token in their
+ * wallets with a note in their mailboxes.
  *
  * The game itself is safe by its rules (the face picker shows such a face only to a profile that
  * HAS it: lib/scenes `needsRecord`, tests/scenes.test.tsx). This test holds the places that are
@@ -74,7 +74,7 @@ describe("the faces nobody can get yet", () => {
     expect(NOT_OUT_YET).not.toContain("space");
   });
 
-  it("is only the Gondola, which the Shop still holds back (Holidays 2026 is live for the Dec 22 beta campaign)", () => {
+  it("is only the Gondola, which the Shop still holds back (Holidays 2026 was sent on 2026-12-22)", () => {
     expect([...NOT_OUT_YET].sort()).toEqual(["gondola"]);
     expect(GIFT_SCENES).toContain("holidays2026");
     expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave"]);
