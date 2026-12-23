@@ -871,7 +871,7 @@ for any file that names the redeploy and isn't here.
      (`npm run tiers:freeze -- --network base`), the reserve root (`npm run sets -- reserve`), and
      `Deploy.s.sol` (the caps). Vercel's `ANSWER_CHAIN_DAYS` is 4382 or empty.
   4. The mainnet run sheet (PR #599) expects this PR's numbers since 2026-12-17: `65730`, `877`, and
-     `4382` in `economy.json`, and a seed that prints `answerPool: "v3"` and 4,382 days. Its step 3.4
+     `4382` in `economy.json`, and a seed that prints `answerPool: "v3"` and 4,382 days. Its step 3.5
      merges this PR, then the tier freeze stacked on it, after the beta snapshot closes.
   5. Let's Have A Word (#343's description has the same steps): date its README changelog heading,
      merge #343, and wait until its `/api/wheel` says 4,382 words. Round 42 draws its answer, bonus,
