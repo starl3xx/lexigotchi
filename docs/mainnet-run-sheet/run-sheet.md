@@ -1,8 +1,8 @@
 ---
 title: Lexigotchi mainnet run sheet
 lede: The whole suite on Base mainnet, with real $WORD, then handed to the owner’s Ledger, and the game switched from the test build to the real one. Decide first, then go down the list in order, and tick each step when its check passes.
-deadline: 2026-12-22T00:00:00Z
-deadline-label: until Tuesday, December 22 begins (00:00 UTC), the launch day the game already shows (src/lib/betaCampaign.ts). The launch hour is not chosen yet (step 0.1).
+deadline: 2026-12-23T03:00:00Z
+deadline-label: until the game opens on Base mainnet: 9:00pm CST on Tuesday, December 22 (03:00 UTC on December 23, step 0.1).
 updated: 2026-12-22
 storage: lexi-mainnet-run-sheet
 ---
@@ -68,9 +68,10 @@ What the owner settles before anything is built for the day. Each one changes la
 
 ### The launch hour on December 22 {#hour}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: 9:00pm CST, if the work is done by then. That is 03:00 UTC on December 23.
 - source: `src/lib/betaCampaign.ts` (MAINNET_LAUNCH_DATE, BETA_SNAPSHOT_ISO); `docs/next-redeploy.md` section 0 (the Sepolia day waited for the 00:05 UTC keeper run)
-The game tells testers “Base mainnet opens December 22”, and the beta snapshot closes December 21 at 23:59 UTC. The beta is closed since December 22, and `/play` and the homepage say “Coming soon” with no date, so the hour is free to move. The owner, 2026-12-22: the hour is set later, once it is clear how long the work takes. Then choose the hour the deploy starts and the hour the game switches. Two things fix the order. The gift list must be saved after the snapshot closes and before the switch (step 10.1), because after it the snapshot reads mainnet and finds nobody. And the keeper runs at 00:05 UTC, so the first mainnet run after the switch starts the jackpot’s chain. The dictionary PR merged first (step 3.5), and Let’s Have A Word’s round 42 starts by hand the same day (step 10.6). Tell Claude the hour; it sets this page’s clock to it.
+The game opens when the registry PR’s build is live (step 10.4), so 9:00pm CST is the hour for that, and the deploy starts as soon as the wallets are funded and the seed is backed up. The homepage and `/play` count down to it (`src/lib/opening.ts`, decisions.md #141). If a check fails, the hour moves and the check stays: change `src/lib/opening.ts`, and say the new hour where the old one was posted. Two things fix the order. The gift list is saved before the switch (step 10.1), because after it the snapshot reads mainnet and finds nobody. And the keeper runs at 00:05 UTC, so the first mainnet run is at 00:05 UTC on December 24 (6:05pm CST on December 23), and it starts the jackpot’s chain. Let’s Have A Word’s round 42 starts by hand when round 41 ends (step 10.6), and this hour does not wait for it.
 
 ### Wallets for mainnet: new hot keys, the same Ledger? {#wallets}
 - who: you
@@ -244,7 +245,7 @@ No contract names the relayer, and its key is in Vercel already. Fund it like th
 - who: you
 - status: rehearsed
 - source: `docs/web3-runtime-plan.md` section 2 (“Fund it with a little ETH”); `docs/next-redeploy.md` “The wallets” (balances read on chain before the Sepolia day)
-**The Ledger, the keeper, the price keeper, and the relayer are all empty on Base** (read on 2026-12-22), so nothing can be sent until this is done. Send Base ETH to five wallets: the deployer, the Ledger, the keeper, the price keeper, and the relayer. Send the pool’s $WORD (step 0.4) to the wallet that seeds it: the deployer. The signer and revenue wallets never send, so they need nothing. In the rehearsal, the suite’s deploy used 21.9M gas, the Shop’s 5.5M, and Letterpress’s 3.1M: well under 0.001 ETH in all at that day’s gas price, so 0.02 ETH in each is a wide margin. Then read the balances. This runs before the day, so the block loads the RPC itself, as step 3.1 does (it needs the key of step 2.14).
+**The Ledger, the keeper, the price keeper, and the relayer are all empty on Base** (read on 2026-12-22), so nothing can be sent until this is done. Send Base ETH to five wallets: the deployer, the Ledger, the keeper, the price keeper, and the relayer. Send the pool’s $WORD (step 0.4) to the wallet that seeds it: the deployer. The signer and revenue wallets never send, so they need nothing. In the rehearsal, the suite’s deploy used 21.9M gas, the Shop’s 5.5M, and Letterpress’s 3.1M: well under 0.001 ETH in all at that day’s gas price, so 0.02 ETH is a wide margin for four of them. The relayer gets **0.05 ETH**: it sends every player’s reveal, about 100,000 to 150,000 gas each. Then read the balances. This runs before the day, so the block loads the RPC itself, as step 3.1 does (it needs the key of step 2.14).
 
 ```sh label="Read the balances" needs="DEPLOYER LEDGER KEEPER_ADDR PRICE_KEEPER_ADDR RELAYER_ADDR"
 export BASE_DEPLOY_RPC_URL="$(grep '^BASE_DEPLOY_RPC_URL=' ~/.paradev/projects/lexigotchi/.env.local | cut -d= -f2-)"

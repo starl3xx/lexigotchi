@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, u
 import { createPortal } from "react-dom";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+import { formatCountdown } from "@/lib/countdown";
 import type { Tier } from "@/lib/economy";
 import { CheckCircle, CircleNotch, Info, WarningCircle, X } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
@@ -296,14 +297,7 @@ export function msUntilUtcMidnight(now: Date): number {
   return mid - now.getTime();
 }
 
-/** `12h 34m 05s`. Exported for test. */
-export function formatCountdown(ms: number): string {
-  const clamped = Math.max(0, ms);
-  const h = Math.floor(clamped / 3.6e6);
-  const m = Math.floor((clamped % 3.6e6) / 6e4);
-  const sec = Math.floor((clamped % 6e4) / 1000);
-  return `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`;
-}
+export { formatCountdown };
 
 export function Countdown({ className = "" }: { className?: string }) {
   const [left, setLeft] = useState("");

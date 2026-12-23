@@ -55,7 +55,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
 - **The game can be closed** (decisions.md #138): `NEXT_PUBLIC_PRELAUNCH=1` shows
   `PreLaunchScreen` ("Coming soon") at `/play` (`PreLaunchWeb`, which asks for no Farcaster, for
   everyone on the web; the add-and-share checklist only inside Farcaster), turns every play link on the web pages into "Coming
-  soon", hides the landing page's X corner, and stops everything the game sends by itself. Pages read
+  soon", puts the opening hour's countdown on `/` and `/play` (`lib/opening.ts`, `OpeningCountdown`,
+  decisions.md #141), hides the landing page's X corner, and stops everything the game sends by itself. Pages read
   `PRELAUNCH` (built in); senders ask `isPrelaunch()`, inside the four senders (`sendNotification`,
   `sendWebPush`, `sendEmails`, `telegramRemindersOn`) and `mayPostUnasked`, so a new cron is quiet
   too. A NEW sender must ask it. The keeper's chain jobs, the confirmation code, and `/admin` go on.
