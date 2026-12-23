@@ -103,4 +103,31 @@ describe("LandingXPopup", () => {
     expect(screen.queryByTestId("landing-x-popup")).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("is one line on a phone: the newest post, a way to close it, and nothing that moves", () => {
+    Object.defineProperty(window, "innerWidth", { value: 390, writable: true, configurable: true });
+    render(<LandingXPopup initialPosts={SAMPLE_POSTS} revealDelayMs={100} />);
+    act(() => void vi.advanceTimersByTime(20_000));
+    const popup = screen.getByTestId("landing-x-popup");
+    expect(popup.querySelectorAll("a")).toHaveLength(1);
+    expect(popup.querySelector("a")?.getAttribute("href")).toBe(SAMPLE_POSTS[0].url);
+    expect(popup.textContent).toBe(SAMPLE_POSTS[0].text);
+    fireEvent.click(screen.getByLabelText("Dismiss X updates"));
+    expect(screen.queryByTestId("landing-x-popup")).toBeNull();
+    expect(window.sessionStorage.getItem(X_POPUP_DISMISS_KEY)).toBe("1");
+  });
+
+  it("starts at the newest post again when a turned phone brings the full card back", () => {
+    render(<LandingXPopup initialPosts={SAMPLE_POSTS} revealDelayMs={100} />);
+    act(() => void vi.advanceTimersByTime(200));
+    fireEvent.click(screen.getByLabelText("Show post 2 of 2"));
+    const turn = (w: number) => {
+      Object.defineProperty(window, "innerWidth", { value: w, writable: true, configurable: true });
+      act(() => void window.dispatchEvent(new Event("resize")));
+    };
+    turn(390);
+    turn(844);
+    expect(screen.getByLabelText("Show post 1 of 2").getAttribute("aria-current")).toBe("true");
+    expect(screen.getByText("View on X").closest("a")?.getAttribute("href")).toBe(SAMPLE_POSTS[0].url);
+  });
 });
