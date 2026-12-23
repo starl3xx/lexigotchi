@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "@/styles/icon-motion.css";
+import "@/styles/wordmark-motion.css";
 import { SITE_CARD_IMAGE } from "@/lib/site";
 import { SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/themeInit";

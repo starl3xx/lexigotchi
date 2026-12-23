@@ -108,7 +108,7 @@ function plateImage(key: string, make: () => string): string {
  * with no material, no frame line of its own (the plate's border is its frame), and nothing drawn
  * live. A collab word's plate is in its set's two inks.
  */
-export function CardBack({ word, mini = false }: { word: OwnedWord; mini?: boolean }) {
+export function CardBack({ word, mini = false, publicView = false }: { word: OwnedWord; mini?: boolean; publicView?: boolean }) {
   const m = materialOf(word.tier);
   const collab = useCollabBack(word.word);
   const plate = collab ? plateImage(`collab:${collab.base}:${collab.base2}:${collab.line}`, () => collabPlate(collab)) : plateImage(m, () => materialPlate(m));
@@ -119,7 +119,7 @@ export function CardBack({ word, mini = false }: { word: OwnedWord; mini?: boole
       </div>
       {/* the game's seal, pressed into the plate's field, behind the facts: the same on every rarity */}
       <div aria-hidden className="cb-seal" style={{ backgroundImage: sealImage(collab?.line ?? MATERIAL_LINE[m]) }} />
-      {mini ? <MiniBody word={word} /> : <FullBody word={word} />}
+      {mini ? <MiniBody word={word} publicView={publicView} /> : <FullBody word={word} />}
     </div>
   );
 }
@@ -180,9 +180,10 @@ function Number({ n, stamp }: { n: number | null; stamp?: ReactNode }) {
 }
 
 /** A thumbnail's back (a Bag card): the rarity, the number, one line, and the tiles on their rack. */
-function MiniBody({ word }: { word: OwnedWord }) {
+function MiniBody({ word, publicView = false }: { word: OwnedWord; publicView?: boolean }) {
   const number = useCardNumber(word.word);
-  const stamp = useMyStamp();
+  const myStamp = useMyStamp();
+  const stamp = publicView ? null : myStamp;
   const ink = useBackInk(word);
   return (
     <>

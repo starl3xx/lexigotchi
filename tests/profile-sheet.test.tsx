@@ -136,12 +136,17 @@ function his(over: Partial<typeof env> = {}) {
   });
 }
 
-const draw = () =>
-  render(
+const draw = (tab: "collector" | "settings" = "settings") => {
+  const res = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ProfileSheet />
     </QueryClientProvider>,
   );
+  if (tab === "settings" && !env.focus) {
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  }
+  return res;
+};
 const part = (id: string) => document.getElementById(`profile-${id}`)!;
 
 beforeEach(() => {
@@ -154,8 +159,21 @@ beforeEach(() => {
       ? { ok: true, linked: { name: "Quill" } }
       : u.includes("/api/profile/reminders")
         ? { ok: true, kinds: effectiveKinds(null), emailCadence: "each" }
-        : { ok: true, achievements: [] };
-    return { status: 200, json: async () => body } as Response;
+        : u.includes("/api/profile/wordmarks")
+          ? { ok: true, prefs: { pinnedWordmark: null, showX: true, showFarcaster: true, showTelegram: false } }
+          : u.includes("/api/player/")
+            ? {
+                ok: true,
+                live: true,
+                account: G,
+                pinnedWordmark: null,
+                socials: {},
+                stats: { words: 0, dictionaryPct: 0, rank: null, awake: 0, staked: 0, wins: 0, streak: 0 },
+                topWords: [],
+                wordmarks: [],
+              }
+            : { ok: true, achievements: [] };
+    return { ok: true, status: 200, json: async () => body } as Response;
   });
 });
 afterEach(() => {
@@ -165,6 +183,16 @@ afterEach(() => {
 });
 
 describe("the profile's parts", () => {
+  it("opens on the Collector tab by default and switches to Settings when asked", () => {
+    his();
+    draw("collector");
+    expect(screen.getByRole("button", { name: "Collector" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Settings" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("button", { name: "Settings" }).getAttribute("aria-pressed")).toBe("true");
+    expect(part("accounts")).toBeTruthy();
+  });
+
   it("are You, then Accounts, Wallets, Reminders, This device, in that order", () => {
     his();
     draw();

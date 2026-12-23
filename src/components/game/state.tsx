@@ -273,9 +273,11 @@ export type Sheet =
   // `need` = the action the player just got price-blocked on; BalanceSheet renders the shortfall
   // banner so every "not enough $WORD" moment lands on the Buy path instead of a dead toast.
   | { kind: "balance"; need?: { amount: number; action: string } }
-  /** You, Accounts, Wallets, Reminders, This device (sheets/ProfileSheet; decisions.md #68). */
-  /** `focus` brings a part into view: "reminders" (More), "wallets", or "move", which also opens the Move panel (a game wallet notice sends players there). */
-  | { kind: "profile"; focus?: "move" | "wallets" | "reminders" }
+  /** Collector card (stats, Top Words, Wordmarks) & Settings (Accounts, Wallets, Reminders, This device) (sheets/ProfileSheet; decisions.md #68). */
+  /** `focus` opens Settings and brings a part into view: "reminders" (More), "wallets", or "move", which also opens the Move panel. */
+  | { kind: "profile"; tab?: "collector" | "settings"; focus?: "move" | "wallets" | "reminders" }
+  /** Another player’s read-only Collector card opened from the Leaderboard (sheets/PlayerSheet). */
+  | { kind: "player"; address: string }
   /** The core loop + live prices, odds, rates & fee splits (sheets/CheatSheet), behind the header's "?". */
   | { kind: "cheatsheet"; tab?: CheatSheetTab; focus?: CheatSheetFocus }
   /** Road to Opening Night (Dec 22) testnet beta checklist for the free Holidays 2026 card face. */

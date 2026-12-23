@@ -1,53 +1,113 @@
 "use client";
 /**
- * Your profile, opened from the picture in the header (decisions.md #68). Grouped by the question a
- * player brings, one part each:
+ * Your profile, opened from the picture in the header (decisions.md #68).
  *
- *   You           who the game says you are: picture, name, wallet, where the name comes from, badges
- *   Accounts      what unlocks the free letters: Farcaster, X, Coinbase
- *   Wallets       where your things are: the game wallet first, link another, disconnect
- *   Reminders     how to reach me (browser, email, Telegram, Farcaster) and what to tell me
- *   This device   what this browser keeps: sound, your picture on your cards
+ * Organized into two clean tabs under the compact `You` header:
+ *   - Collector   stats strip, Top 2 motion-responsive Word Cards, and your 20 Wordmarks shelf
+ *   - Settings    Accounts (including public social link toggles), Wallets, Reminders, This device
  *
- * It was thirteen boxes in one column, with the reminders in four of them. On a computer it is a
- * wide dialog in two columns. A link into it names a part with `focus` ("reminders", "wallets",
- * "move"), and the sheet brings that part into view; "move" also opens the Move panel (Wallets).
- * "Your $WORD" (balance, buy) stays on the balance pill, and is linked at the foot.
+ * A deep link with `focus` ("reminders", "wallets", "move") opens straight to Settings and brings
+ * that part into view; "move" also opens the Move panel (Wallets).
  */
-import { useEffect } from "react";
-import { Sheet } from "../primitives";
+import { useEffect, useState } from "react";
+import { useAccount } from "wagmi";
+import { Segmented, Sheet } from "../primitives";
 import { Wallet } from "../ui/icons";
 import { useGame } from "../state";
+import { CollectorView } from "../CollectorView";
+import { usePlayerCollector, useWordmarkPrefs } from "../useWordmarks";
 import { You } from "../profile/You";
 import { Accounts } from "../profile/Accounts";
 import { Wallets } from "../profile/Wallets";
 import { Reminders } from "../profile/Reminders";
 import { ThisDevice } from "../profile/ThisDevice";
+import type { WordmarkId } from "@/lib/wordmarks";
+
+type ProfileTab = "collector" | "settings";
 
 export function ProfileSheet() {
   const g = useGame();
-  const focus = g.state.sheet?.kind === "profile" ? g.state.sheet.focus : undefined;
-  // Bring the part a link named into view, once, after the sheet has laid out.
+  const { address } = useAccount();
+  const sheet = g.state.sheet?.kind === "profile" ? g.state.sheet : null;
+  const focus = sheet?.focus;
+  const requestedTab: ProfileTab | undefined = focus ? "settings" : sheet?.tab;
+
+  const [tab, setTab] = useState<ProfileTab>(requestedTab ?? "collector");
+
+  // Honor deep links (e.g. "reminders", "wallets", "move") whenever focus or explicit tab changes.
   useEffect(() => {
-    if (!focus) return;
-    const t = setTimeout(() => document.getElementById(focus === "reminders" ? "profile-reminders" : "profile-wallets")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120);
+    if (requestedTab) setTab(requestedTab);
+  }, [requestedTab]);
+
+  // Bring the part a link named into view once Settings has laid out.
+  useEffect(() => {
+    if (!focus || tab !== "settings") return;
+    const t = setTimeout(
+      () =>
+        document
+          .getElementById(focus === "reminders" ? "profile-reminders" : "profile-wallets")
+          ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      120,
+    );
     return () => clearTimeout(t);
-  }, [focus]);
+  }, [focus, tab]);
+
+  const collector = usePlayerCollector(address);
+  const wmPrefs = useWordmarkPrefs();
+
+  const handlePin = async (id: WordmarkId | null) => {
+    const ok = await wmPrefs.pinWordmark(id);
+    if (ok) {
+      collector.refetch();
+      g.toast(id ? "Pinned to your profile" : "Wordmark unpinned", "good");
+    }
+  };
 
   return (
     <Sheet open onClose={g.closeSheet} title="Your profile" wide>
-      <You />
-      <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
-        <div className="min-w-0">
-          <Accounts />
-          <Wallets />
-        </div>
-        <div className="min-w-0">
-          <Reminders />
-          <ThisDevice />
-        </div>
+      <You pinned={collector.data?.pinnedWordmark ?? null} />
+
+      <div className="mb-4">
+        <Segmented<ProfileTab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "collector", label: "Collector" },
+            { value: "settings", label: "Settings" },
+          ]}
+        />
       </div>
-      <button onClick={() => g.openSheet({ kind: "balance" })} className="mx-auto mt-4 flex items-center gap-1.5 text-sm font-medium text-ink/70 underline">
+
+      {tab === "collector" ? (
+        <CollectorView
+          mode="owner"
+          data={collector.data}
+          loading={collector.isLoading}
+          error={collector.isError}
+          onPin={(id) => void handlePin(id)}
+          pinBusy={wmPrefs.saving}
+          pinError={wmPrefs.error}
+          onOpenWord={(word) => g.openSheet({ kind: "word", word })}
+          onSpellCta={() => g.nav("claim")}
+        />
+      ) : (
+        <div className="lg:grid lg:grid-cols-2 lg:gap-x-10">
+          <div className="min-w-0">
+            <Accounts />
+            <Wallets />
+          </div>
+          <div className="min-w-0">
+            <Reminders />
+            <ThisDevice />
+          </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => g.openSheet({ kind: "balance" })}
+        className="mx-auto mt-5 flex items-center gap-1.5 text-sm font-medium text-ink/70 underline"
+      >
         <Wallet weight="bold" /> Your $WORD
       </button>
     </Sheet>

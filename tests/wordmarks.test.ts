@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import {
+  evaluateWordmarks,
+  GRAIL_LETTER_INDICES,
+  isWordmarkId,
+  LEXICOGRAPHER_THRESHOLDS,
+  selectTopWords,
+  tierMetal,
+  tierRoman,
+  WORDMARKS,
+  type TopWordCard,
+  type WordmarkFacts,
+} from "@/lib/wordmarks";
+
+const EMPTY_FACTS: WordmarkFacts = {
+  openingNight: false,
+  proofreader: false,
+  lexiOg: false,
+  wordsOwned: 0,
+  hasClaimedWord: false,
+  distinctLettersHeld: 0,
+  hasGrailLetter: false,
+  raritiesOwned: 0,
+  hasMythic: false,
+  hasCollabWord: false,
+  hasUppercaseLetter: false,
+  maxPrestige: 0,
+  bestWakeStreak: 0,
+  hasCasedWord: false,
+  jackpotWins: 0,
+  bountyWins: 0,
+  marketTrades: 0,
+  hasWordUniverseSibling: false,
+};
+
+describe("Wordmarks catalog & evaluator", () => {
+  it("contains exactly the 20 locked Wordmarks with unique ids", () => {
+    expect(WORDMARKS).toHaveLength(20);
+    const ids = new Set(WORDMARKS.map((w) => w.id));
+    expect(ids.size).toBe(20);
+    expect(isWordmarkId("lexi-og")).toBe(true);
+    expect(isWordmarkId("word-nerd")).toBe(true);
+    expect(isWordmarkId("holidays-2026")).toBe(false);
+    expect(isWordmarkId("five-grails")).toBe(false);
+  });
+
+  it("maps tiers to roman numerals and metals cleanly", () => {
+    expect(tierRoman(0)).toBeNull();
+    expect(tierRoman(1)).toBe("I");
+    expect(tierRoman(2)).toBe("II");
+    expect(tierRoman(3)).toBe("III");
+    expect(tierMetal(1)).toBe("silver");
+    expect(tierMetal(2)).toBe("gold");
+    expect(tierMetal(3)).toBe("prism");
+  });
+
+  it("returns all 20 locked with progress hints on empty facts", () => {
+    const out = evaluateWordmarks(EMPTY_FACTS);
+    expect(out).toHaveLength(20);
+    expect(out.every((w) => !w.unlocked && w.tier === 0)).toBe(true);
+    expect(out.find((w) => w.id === "archivist")?.progress).toEqual({ current: 0, target: 5, label: "0/5" });
+    expect(out.find((w) => w.id === "pangram")?.progress).toEqual({ current: 0, target: 26, label: "0/26" });
+    expect(out.find((w) => w.id === "full-spectrum")?.progress).toEqual({ current: 0, target: 5, label: "0/5" });
+    expect(out.find((w) => w.id === "clockwork")?.progress).toEqual({ current: 0, target: 7, label: "0/7d" });
+  });
+
+  it("unlocks every one-off Wordmark when its fact is true", () => {
+    const full: WordmarkFacts = {
+      openingNight: true,
+      proofreader: true,
+      lexiOg: true,
+      wordsOwned: 500,
+      hasClaimedWord: true,
+      distinctLettersHeld: 26,
+      hasGrailLetter: true,
+      raritiesOwned: 5,
+      hasMythic: true,
+      hasCollabWord: true,
+      hasUppercaseLetter: true,
+      maxPrestige: 5,
+      bestWakeStreak: 100,
+      hasCasedWord: true,
+      jackpotWins: 1,
+      bountyWins: 1,
+      marketTrades: 1,
+      hasWordUniverseSibling: true,
+    };
+    const out = evaluateWordmarks(full);
+    expect(out.every((w) => w.unlocked)).toBe(true);
+    expect(out.find((w) => w.id === "archivist")?.tier).toBe(3);
+    expect(out.find((w) => w.id === "lexicographer")?.tier).toBe(3);
+    expect(out.find((w) => w.id === "clockwork")?.tier).toBe(3);
+    expect(out.find((w) => w.id === "archivist")?.progress).toBeUndefined();
+    expect(out.find((w) => w.id === "pangram")?.progress).toBeUndefined();
+  });
+
+  it("steps leveled Wordmarks cleanly across tiers I, II, and III", () => {
+    const at5 = evaluateWordmarks({ ...EMPTY_FACTS, wordsOwned: 5, bestWakeStreak: 7 });
+    expect(at5.find((w) => w.id === "archivist")?.tier).toBe(1);
+    expect(at5.find((w) => w.id === "archivist")?.progress).toEqual({ current: 5, target: 15, label: "5/15" });
+    expect(at5.find((w) => w.id === "clockwork")?.tier).toBe(1);
+    expect(at5.find((w) => w.id === "clockwork")?.progress).toEqual({ current: 7, target: 30, label: "7/30d" });
+
+    const at44 = evaluateWordmarks({ ...EMPTY_FACTS, wordsOwned: LEXICOGRAPHER_THRESHOLDS[0], bestWakeStreak: 30 });
+    expect(at44.find((w) => w.id === "archivist")?.tier).toBe(2);
+    expect(at44.find((w) => w.id === "lexicographer")?.tier).toBe(1);
+    expect(at44.find((w) => w.id === "clockwork")?.tier).toBe(2);
+
+    const at220 = evaluateWordmarks({ ...EMPTY_FACTS, wordsOwned: LEXICOGRAPHER_THRESHOLDS[1] });
+    expect(at220.find((w) => w.id === "lexicographer")?.tier).toBe(2);
+    expect(at220.find((w) => w.id === "archivist")?.tier).toBe(3);
+  });
+
+  it("ratchets persisted unlocks monotonically and never downgrades on sell/dissolve", () => {
+    const out = evaluateWordmarks(EMPTY_FACTS, {
+      archivist: { tier: 2, unlockedAt: "2026-12-23T00:00:00.000Z" },
+      mythicmaxxer: { tier: 1, unlockedAt: "2026-12-23T00:00:00.000Z" },
+    });
+    const arch = out.find((w) => w.id === "archivist")!;
+    expect(arch.unlocked).toBe(true);
+    expect(arch.tier).toBe(2);
+    expect(arch.progress).toEqual({ current: 0, target: 50, label: "0/50" });
+
+    const mythic = out.find((w) => w.id === "mythicmaxxer")!;
+    expect(mythic.unlocked).toBe(true);
+    expect(mythic.tier).toBe(1);
+  });
+
+  it("tracks the 5 grail letters accurately (j, k, q, x, z)", () => {
+    const letters = [...GRAIL_LETTER_INDICES].map((i) => String.fromCharCode(65 + i)).sort();
+    expect(letters).toEqual(["J", "K", "Q", "X", "Z"]);
+  });
+
+  it("selects Top 2 words by rarity, then ascension, then uppercase count, then card number", () => {
+    const base = { upper: [false, false, false, false, false], staked: true, daysUnfed: 0, prestigeLevel: 0, scene: "stock" as const, cased: false };
+    const cards: TopWordCard[] = [
+      { ...base, word: "CRANE", tier: "Common", number: 12 },
+      { ...base, word: "FUNGI", tier: "Rare", prestigeLevel: 2, number: 88 },
+      { ...base, word: "QUART", tier: "Legendary", prestigeLevel: 4, number: 45 },
+      { ...base, word: "BUXOM", tier: "Mythic", prestigeLevel: 5, upper: [true, true, true, true, true], number: 7 },
+      { ...base, word: "JAZZY", tier: "Mythic", prestigeLevel: 1, number: 3 },
+    ];
+    const top2 = selectTopWords(cards, 2);
+    expect(top2.map((c) => c.word)).toEqual(["BUXOM", "JAZZY"]);
+  });
+});

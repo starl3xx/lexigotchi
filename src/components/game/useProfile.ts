@@ -350,6 +350,8 @@ export function useProfile() {
     void qc.invalidateQueries({ queryKey: ["profilePublic"] });
     void qc.invalidateQueries({ queryKey: ["world"] });
     void qc.invalidateQueries({ queryKey: ["dailyStatus"] });
+    void qc.invalidateQueries({ queryKey: ["player-collector"] });
+    void qc.invalidateQueries({ queryKey: ["wordmark-prefs"] });
   }, [qc]);
 
   /** A single-use code for another wallet to join this account (the account's session). */

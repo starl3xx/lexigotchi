@@ -1,0 +1,382 @@
+/* ---------------------------------------------------------------------------------------------
+   Lexigotchi Wordmark Medallions & Icon Moments (Phase 1).
+   - Subtle brushed silver discs (Level I / one-off), warm brushed gold (Level II),
+     and iridescent prismatic pearl (Level III) with Lexigotchi banknote double-hairline + milled
+     bead inner ring.
+   - Daylight (#1b1714 ink border + cel ledge) and Night Table (:root[data-theme="night"],
+     lighter pewter / brass / pearl-lavender rim + recessed steel ledge).
+   - Icon Moments play once on fine-pointer hover, keyboard focus-visible, or explicit
+     `[data-wm-play]` trigger (tap / pin / unlock toast). Zero loops; disabled under
+     `prefers-reduced-motion: reduce`.
+   --------------------------------------------------------------------------------------------- */
+
+.wm-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wm-medallion {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 24%, #f8fafc 0%, #ecf0f4 56%, #dde3ea 100%);
+  border: 2.25px solid #1b1714;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(27, 23, 20, 0.08),
+    0 3px 0 #1b1714;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wm-medallion.wm-lg {
+  width: 56px;
+  height: 56px;
+}
+
+.wm-medallion.wm-md {
+  width: 44px;
+  height: 44px;
+  border-width: 2px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1.5px 3px rgba(27, 23, 20, 0.08),
+    0 2.5px 0 #1b1714;
+}
+
+.wm-medallion.wm-sm {
+  width: 36px;
+  height: 36px;
+  border-width: 1.9px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 0 #1b1714;
+}
+
+.wm-medallion.wm-xs {
+  width: 22px;
+  height: 22px;
+  border-width: 1.5px;
+  box-shadow: none;
+}
+
+.wm-medallion.wm-tier-gold {
+  background: radial-gradient(circle at 30% 24%, #fff7db 0%, #f5df9c 55%, #e2bc58 100%);
+}
+
+.wm-medallion.wm-tier-prism {
+  background: linear-gradient(135deg, #fce2f7 0%, #fff4cc 28%, #d7f8ef 56%, #dcebff 80%, #eadbff 100%);
+}
+
+.wm-medallion.wm-ghost {
+  background: transparent;
+  border-style: dashed;
+  border-color: rgba(27, 23, 20, 0.32);
+  box-shadow: none;
+  opacity: 0.48;
+  filter: grayscale(1);
+}
+
+.wm-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.wm-glyph {
+  position: relative;
+  z-index: 1;
+}
+
+.wm-pips {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  gap: 2.5px;
+  padding: 1.5px 4.5px;
+  border-radius: 999px;
+  background: #fcf7ea;
+  border: 1.4px solid #1b1714;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.wm-pip {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: #e0a93b;
+  border: 1px solid #1b1714;
+}
+
+.wm-pip.wm-pip-max {
+  background: #8455d6;
+}
+
+/* Night Table: lighter pewter / brass / pearl-lavender rim & recessed steel ledge */
+:root[data-theme="night"] .wm-medallion {
+  border-color: #93a9bc;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(13, 22, 30, 0.14),
+    0 3px 0 #465e72;
+}
+
+:root[data-theme="night"] .wm-medallion.wm-md {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 2.5px 0 #465e72;
+}
+
+:root[data-theme="night"] .wm-medallion.wm-sm {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 2px 0 #465e72;
+}
+
+:root[data-theme="night"] .wm-medallion.wm-xs {
+  border-color: #93a9bc;
+  box-shadow: none;
+}
+
+:root[data-theme="night"] .wm-medallion.wm-tier-gold {
+  border-color: #e6c46a;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 252, 232, 0.9),
+    0 3px 0 #7b6024;
+}
+
+:root[data-theme="night"] .wm-medallion.wm-tier-prism {
+  border-color: #cbb6f5;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 #5b4880;
+}
+
+:root[data-theme="night"] .wm-medallion.wm-ghost {
+  border-color: rgba(244, 234, 210, 0.34);
+  box-shadow: none;
+}
+
+:root[data-theme="night"] .wm-pips {
+  background: #1c2c38;
+  border-color: #93a9bc;
+}
+
+/* Signature Wordmark Icon Moments */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes wm-pop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.16) rotate(-4deg); }
+    68% { transform: scale(0.95) rotate(2deg); }
+    100% { transform: scale(1); }
+  }
+  @keyframes wm-rays {
+    0% { transform: rotate(0deg) scale(1); opacity: 0.78; }
+    50% { transform: rotate(45deg) scale(1.12); opacity: 1; }
+    100% { transform: rotate(90deg) scale(1); opacity: 0.78; }
+  }
+  @keyframes wm-bubble {
+    0% { transform: translateY(3px); opacity: 0; }
+    40% { opacity: 1; }
+    100% { transform: translateY(-6px); opacity: 0; }
+  }
+  @keyframes wm-tip {
+    0%, 100% { transform: rotate(0deg); }
+    35% { transform: rotate(-11deg); }
+    70% { transform: rotate(6deg); }
+  }
+  @keyframes wm-quill {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    30% { transform: translate(-2px, 1.5px) rotate(-10deg); }
+    65% { transform: translate(2.5px, -1px) rotate(6deg); }
+  }
+  @keyframes wm-ink {
+    0% { stroke-dashoffset: 16; }
+    55%, 100% { stroke-dashoffset: 0; }
+  }
+  @keyframes wm-swing {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(11deg); }
+    60% { transform: rotate(-8deg); }
+    85% { transform: rotate(3deg); }
+  }
+  @keyframes wm-sheen {
+    0% { transform: translateX(-14px); opacity: 0; }
+    45% { opacity: 0.85; }
+    100% { transform: translateX(14px); opacity: 0; }
+  }
+  @keyframes wm-hop {
+    0%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-3.5px); }
+    70% { transform: translateY(0.8px); }
+  }
+  @keyframes wm-curtain-l {
+    0%, 100% { transform: scaleX(1); }
+    42% { transform: scaleX(0.66) translateX(-1.5px); }
+  }
+  @keyframes wm-curtain-r {
+    0%, 100% { transform: scaleX(1); }
+    42% { transform: scaleX(0.66) translateX(1.5px); }
+  }
+  @keyframes wm-venn-l {
+    0%, 100% { transform: translateX(0); }
+    40% { transform: translateX(-1.7px); }
+  }
+  @keyframes wm-venn-r {
+    0%, 100% { transform: translateX(0); }
+    40% { transform: translateX(1.7px); }
+  }
+  @keyframes wm-flip-flap {
+    0% { transform: scaleY(1); }
+    45% { transform: scaleY(0.08); }
+    55% { transform: scaleY(-0.15); }
+    82% { transform: scaleY(1.06); }
+    100% { transform: scaleY(1); }
+  }
+  @keyframes wm-shake {
+    0%, 100% { transform: translateY(0); }
+    24% { transform: translateY(-2px); }
+    48% { transform: translateY(1.5px); }
+    72% { transform: translateY(-1.4px); }
+  }
+  @keyframes wm-beam {
+    0% { stroke-dashoffset: 14; opacity: 0.35; }
+    55%, 100% { stroke-dashoffset: 0; opacity: 1; }
+  }
+  @keyframes wm-holo-spin {
+    0%, 100% { filter: hue-rotate(0deg); }
+    50% { filter: hue-rotate(48deg) saturate(1.18); }
+  }
+  @keyframes wm-sparks {
+    0% { transform: scale(0.6) translateY(1.2px); opacity: 0.25; }
+    45% { transform: scale(1.18) translateY(-1.2px); opacity: 1; }
+    100% { transform: scale(1) translateY(0); opacity: 0.9; }
+  }
+  @keyframes wm-twinkle {
+    0%, 100% { transform: scale(1); opacity: 0.95; }
+    35% { transform: scale(1.45) rotate(12deg); opacity: 1; }
+    70% { transform: scale(0.75); opacity: 0.7; }
+  }
+  @keyframes wm-press {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.16) rotate(-4deg); }
+    62% { transform: scale(0.92) rotate(1deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  @keyframes wm-dart {
+    0% { transform: translate(3.2px, -3.2px); opacity: 0.4; }
+    52% { transform: translate(-0.5px, 0.5px); opacity: 1; }
+    72% { transform: translate(0.4px, -0.4px); }
+    100% { transform: translate(0, 0); opacity: 1; }
+  }
+  @keyframes wm-halo {
+    0% { transform: scale(0.78); opacity: 0; }
+    35% { opacity: 0.75; }
+    100% { transform: scale(1.26); opacity: 0; }
+  }
+  @keyframes wm-lock-in {
+    0% { transform: scale(1.48) rotate(-7deg); opacity: 0; }
+    55% { transform: scale(0.92) rotate(2deg); opacity: 1; }
+    78% { transform: scale(1.04) rotate(-1deg); }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .wm-glyph [class*="wm-p-"] {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  [data-wm-lock] .wm-medallion {
+    animation: wm-lock-in 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Trigger via explicit play attribute (clicks/pins/unlocks) OR focus-visible */
+  [data-wm-play] .wm-p-pop,
+  .wm-host:focus-visible .wm-p-pop { animation: wm-pop 640ms cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-wm-play] .wm-p-rays,
+  .wm-host:focus-visible .wm-p-rays { animation: wm-rays 820ms ease-in-out; }
+  [data-wm-play] .wm-p-tip,
+  .wm-host:focus-visible .wm-p-tip { animation: wm-tip 720ms ease-in-out; }
+  [data-wm-play] .wm-p-bub1,
+  .wm-host:focus-visible .wm-p-bub1 { animation: wm-bubble 680ms ease-out; }
+  [data-wm-play] .wm-p-bub2,
+  .wm-host:focus-visible .wm-p-bub2 { animation: wm-bubble 680ms 160ms ease-out; }
+  [data-wm-play] .wm-p-quill,
+  .wm-host:focus-visible .wm-p-quill { animation: wm-quill 760ms ease-in-out; }
+  [data-wm-play] .wm-p-ink,
+  .wm-host:focus-visible .wm-p-ink { stroke-dasharray: 16; animation: wm-ink 760ms ease-out; }
+  [data-wm-play] .wm-p-swing,
+  .wm-host:focus-visible .wm-p-swing { transform-origin: top center; animation: wm-swing 860ms ease-in-out; }
+  [data-wm-play] .wm-p-sheen,
+  .wm-host:focus-visible .wm-p-sheen { animation: wm-sheen 760ms ease-in-out; }
+  [data-wm-play] .wm-p-hop1,
+  .wm-host:focus-visible .wm-p-hop1 { animation: wm-hop 540ms ease-out; }
+  [data-wm-play] .wm-p-hop2,
+  .wm-host:focus-visible .wm-p-hop2 { animation: wm-hop 540ms 120ms ease-out; }
+  [data-wm-play] .wm-p-curtain-l,
+  .wm-host:focus-visible .wm-p-curtain-l { transform-origin: left center; animation: wm-curtain-l 780ms cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-wm-play] .wm-p-curtain-r,
+  .wm-host:focus-visible .wm-p-curtain-r { transform-origin: right center; animation: wm-curtain-r 780ms cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-wm-play] .wm-p-venn-l,
+  .wm-host:focus-visible .wm-p-venn-l { animation: wm-venn-l 720ms ease-in-out; }
+  [data-wm-play] .wm-p-venn-r,
+  .wm-host:focus-visible .wm-p-venn-r { animation: wm-venn-r 720ms ease-in-out; }
+  [data-wm-play] .wm-p-flap,
+  .wm-host:focus-visible .wm-p-flap { transform-origin: center bottom; animation: wm-flip-flap 660ms cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-wm-play] .wm-p-shake,
+  .wm-host:focus-visible .wm-p-shake { animation: wm-shake 680ms ease-in-out; }
+  [data-wm-play] .wm-p-beam,
+  .wm-host:focus-visible .wm-p-beam { stroke-dasharray: 14; animation: wm-beam 720ms ease-out; }
+  [data-wm-play] .wm-p-holo,
+  .wm-host:focus-visible .wm-p-holo { animation: wm-holo-spin 860ms ease-in-out; }
+  [data-wm-play] .wm-p-sparks,
+  .wm-host:focus-visible .wm-p-sparks { animation: wm-sparks 640ms cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-wm-play] .wm-p-twinkle1,
+  .wm-host:focus-visible .wm-p-twinkle1 { animation: wm-twinkle 660ms ease-in-out; }
+  [data-wm-play] .wm-p-twinkle2,
+  .wm-host:focus-visible .wm-p-twinkle2 { animation: wm-twinkle 660ms 140ms ease-in-out; }
+  [data-wm-play] .wm-p-press,
+  .wm-host:focus-visible .wm-p-press { animation: wm-press 580ms cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-wm-play] .wm-p-dart,
+  .wm-host:focus-visible .wm-p-dart { animation: wm-dart 540ms cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-wm-play] .wm-p-halo,
+  .wm-host:focus-visible .wm-p-halo { animation: wm-halo 720ms ease-out; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .wm-host:hover .wm-p-pop { animation: wm-pop 640ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .wm-host:hover .wm-p-rays { animation: wm-rays 820ms ease-in-out; }
+    .wm-host:hover .wm-p-tip { animation: wm-tip 720ms ease-in-out; }
+    .wm-host:hover .wm-p-bub1 { animation: wm-bubble 680ms ease-out; }
+    .wm-host:hover .wm-p-bub2 { animation: wm-bubble 680ms 160ms ease-out; }
+    .wm-host:hover .wm-p-quill { animation: wm-quill 760ms ease-in-out; }
+    .wm-host:hover .wm-p-ink { stroke-dasharray: 16; animation: wm-ink 760ms ease-out; }
+    .wm-host:hover .wm-p-swing { transform-origin: top center; animation: wm-swing 860ms ease-in-out; }
+    .wm-host:hover .wm-p-sheen { animation: wm-sheen 760ms ease-in-out; }
+    .wm-host:hover .wm-p-hop1 { animation: wm-hop 540ms ease-out; }
+    .wm-host:hover .wm-p-hop2 { animation: wm-hop 540ms 120ms ease-out; }
+    .wm-host:hover .wm-p-curtain-l { transform-origin: left center; animation: wm-curtain-l 780ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .wm-host:hover .wm-p-curtain-r { transform-origin: right center; animation: wm-curtain-r 780ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .wm-host:hover .wm-p-venn-l { animation: wm-venn-l 720ms ease-in-out; }
+    .wm-host:hover .wm-p-venn-r { animation: wm-venn-r 720ms ease-in-out; }
+    .wm-host:hover .wm-p-flap { transform-origin: center bottom; animation: wm-flip-flap 660ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .wm-host:hover .wm-p-shake { animation: wm-shake 680ms ease-in-out; }
+    .wm-host:hover .wm-p-beam { stroke-dasharray: 14; animation: wm-beam 720ms ease-out; }
+    .wm-host:hover .wm-p-holo { animation: wm-holo-spin 860ms ease-in-out; }
+    .wm-host:hover .wm-p-sparks { animation: wm-sparks 640ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .wm-host:hover .wm-p-twinkle1 { animation: wm-twinkle 660ms ease-in-out; }
+    .wm-host:hover .wm-p-twinkle2 { animation: wm-twinkle 660ms 140ms ease-in-out; }
+    .wm-host:hover .wm-p-press { animation: wm-press 580ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .wm-host:hover .wm-p-dart { animation: wm-dart 540ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .wm-host:hover .wm-p-halo { animation: wm-halo 720ms ease-out; }
+  }
+}

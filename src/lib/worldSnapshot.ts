@@ -22,9 +22,13 @@ import {
   type BoardKey,
   type BoardRow,
   type WorldDraw,
+  type WorldWord,
 } from "@/lib/world";
 import { type PublicFace } from "@/lib/profile/rules";
 import { playerFaces } from "@/lib/profile/faces";
+import { getPinnedWordmarksBatch } from "@/lib/db/wordmarks";
+import { NETWORK } from "@/lib/onchain/network";
+import type { PinnedWordmarkSummary } from "@/lib/wordmarks";
 
 export interface WorldResponse {
   ok: true;
@@ -43,6 +47,8 @@ export interface WorldResponse {
   /** Human label for the current UTC calendar month, e.g. "December 2026". */
   monthLabel?: string;
   profiles?: Record<string, PublicFace>;
+  /** Pinned Wordmarks (+ tier) for accounts in `boards` / `monthlyBoards`. */
+  pinnedWordmarks?: Record<string, PinnedWordmarkSummary>;
   /**
    * Today's yield: the pot (whole $WORD) and the total weight sharing it, for "earns about X a day"
    * (lib/wordCost.ts dailyEarnEstimate). Absent when either read failed.
@@ -72,6 +78,14 @@ export interface WorldNow {
   allBoards: Record<BoardKey, BoardRow[]>;
   /** Full ranked monthly leaderboards (uncapped), absent when the monthly log scan failed. */
   allMonthlyBoards?: Record<BoardKey, BoardRow[]>;
+  /** Full live words list from `scanWorld()`, kept server-side for Collector & Wordmark reads. */
+  allWords: WorldWord[];
+  /** Loose letter counts per wallet from `scanWorld()`. */
+  letters: Record<string, { lower: number; upper: number }>;
+  /** Distinct loose letter indices (0..25) per wallet from `scanWorld()`. */
+  letterIds: Record<string, number[]>;
+  /** Jackpot wins per wallet from `scanWorld()`. */
+  wins: Record<string, { count: number; amount: number }>;
   /** Maps any wallet address to its canonical account address (lowercase). */
   accountOf: (address: string) => string;
   /**
@@ -142,7 +156,10 @@ async function build(): Promise<WorldNow> {
   // and the first wallet's Farcaster face when the wallet has none of its own.
   // Only mark addresses whose merged face is authoritative (`resolved`: DB + required Farcaster reads
   // succeeded) so partial outages never cache a non-preferred name or skip retrying failed chunks.
-  const { profiles, resolved } = await playerFaces(shown);
+  const [{ profiles, resolved }, pinnedWordmarks] = await Promise.all([
+    playerFaces(shown),
+    getPinnedWordmarksBatch(NETWORK.id, [...shown].map((a) => links.accountOf(a))).catch(() => ({})),
+  ]);
   const lookedUpFaces = new Set([...(resolved ?? [])].map((a) => a.toLowerCase()));
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
@@ -158,6 +175,7 @@ async function build(): Promise<WorldNow> {
       monthlyBoardTotals,
       monthLabel: snap.monthLabel,
       profiles,
+      pinnedWordmarks,
       yieldToday,
       drawn,
       draws,
@@ -167,6 +185,10 @@ async function build(): Promise<WorldNow> {
     raised,
     allBoards,
     allMonthlyBoards,
+    allWords: snap.words,
+    letters: snap.letters,
+    letterIds: snap.letterIds ?? {},
+    wins: snap.wins,
     accountOf: links.accountOf,
     lookedUpFaces,
     extraFaces: new Map(),

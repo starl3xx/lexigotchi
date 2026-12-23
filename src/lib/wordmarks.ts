@@ -1,0 +1,510 @@
+/**
+ * Lexigotchi Wordmarks — catalog, pure evaluation, monotonic ratchet, and Top Words selection.
+ *
+ * Pure module (zero runtime dependencies, safe on server, client, and in Vitest).
+ * All 20 locked Phase 1 Wordmarks live here in canonical display order.
+ */
+import type { Tier } from "./economy";
+import type { SceneId } from "./scenes";
+
+export type WordmarkCategory =
+  | "Era & Origin"
+  | "Collection"
+  | "Rarity"
+  | "Ascension & Care"
+  | "Winning & Market"
+  | "$WORD Universe";
+
+export type WordmarkId =
+  | "opening-night"
+  | "proofreader"
+  | "lexi-og"
+  | "spellbound"
+  | "archivist"
+  | "lexicographer"
+  | "grail-chaser"
+  | "pangram"
+  | "mythicmaxxer"
+  | "full-spectrum"
+  | "collab-club"
+  | "glow-up"
+  | "gilder"
+  | "holograph"
+  | "clockwork"
+  | "slabbed"
+  | "jackpot-winner"
+  | "bounty-hunter"
+  | "market-maker"
+  | "word-nerd";
+
+export type WordmarkIcon =
+  | "curtains"
+  | "flask"
+  | "passport"
+  | "quill"
+  | "scroll"
+  | "ribbon"
+  | "gem"
+  | "grid"
+  | "mythic"
+  | "prism"
+  | "handshake"
+  | "up"
+  | "gilded"
+  | "holo"
+  | "flipclock"
+  | "case"
+  | "pot"
+  | "target"
+  | "stall"
+  | "venn";
+
+/** 0 = unearned, 1 = Silver (or one-off unlocked), 2 = Gold (II), 3 = Prismatic (III). */
+export type WordmarkTier = 0 | 1 | 2 | 3;
+
+export interface WordmarkDef {
+  readonly id: WordmarkId;
+  readonly name: string;
+  readonly category: WordmarkCategory;
+  readonly icon: WordmarkIcon;
+  readonly color: string;
+  readonly description: string;
+  /** Tier thresholds [I, II, III] for leveled Wordmarks; omitted for one-off Wordmarks. */
+  readonly tiers?: readonly [number, number, number];
+  /** Short unit label for progress display, e.g. "words" or "days". */
+  readonly progressUnit?: string;
+}
+
+/** Dictionary size used for Lexicographer 1% / 5% / 10% thresholds (v3 pool). */
+export const WORDMARK_DICTIONARY_SIZE = 4_382;
+export const LEXICOGRAPHER_THRESHOLDS: readonly [number, number, number] = [
+  Math.ceil(WORDMARK_DICTIONARY_SIZE * 0.01), // 44 words (1%)
+  Math.ceil(WORDMARK_DICTIONARY_SIZE * 0.05), // 220 words (5%)
+  Math.ceil(WORDMARK_DICTIONARY_SIZE * 0.1), // 439 words (10%)
+];
+
+/** Five rarest letters (0-indexed A=0..Z=25): q=16, x=23, z=25, j=9, k=10. */
+export const GRAIL_LETTER_INDICES: ReadonlySet<number> = new Set([9, 10, 16, 23, 25]);
+
+/** Mainnet launch window for Opening Night / Proofreader / Lexi OG (Base mainnet Dec 22, 2026). */
+export const MAINNET_LAUNCH_MS = Date.UTC(2026, 11, 22, 0, 0, 0);
+export const LAUNCH_WEEK_END_MS = Date.UTC(2026, 11, 29, 23, 59, 59);
+
+export const WORDMARKS: readonly WordmarkDef[] = [
+  // Era & Origin
+  {
+    id: "opening-night",
+    name: "Opening Night",
+    category: "Era & Origin",
+    icon: "curtains",
+    color: "#d8463f",
+    description: "Completed the pre-launch splash before Base mainnet opened",
+  },
+  {
+    id: "proofreader",
+    name: "Proofreader",
+    category: "Era & Origin",
+    icon: "flask",
+    color: "#1f8f7a",
+    description: "Connected a wallet during Base Sepolia testing",
+  },
+  {
+    id: "lexi-og",
+    name: "Lexi OG",
+    category: "Era & Origin",
+    icon: "passport",
+    color: "#d8463f",
+    description: "Took an onchain action on Base mainnet during launch week",
+  },
+
+  // Collection
+  {
+    id: "spellbound",
+    name: "Spellbound",
+    category: "Collection",
+    icon: "quill",
+    color: "#1f8f7a",
+    description: "Spelled and claimed your first 5-letter word on Base",
+  },
+  {
+    id: "archivist",
+    name: "Archivist",
+    category: "Collection",
+    icon: "scroll",
+    color: "#7b654c",
+    description: "Own 5 / 15 / 50 words at once",
+    tiers: [5, 15, 50],
+    progressUnit: "words",
+  },
+  {
+    id: "lexicographer",
+    name: "Lexicographer",
+    category: "Collection",
+    icon: "ribbon",
+    color: "#2f6fe0",
+    description: "Own 1% / 5% / 10%+ of the 4,382-word Dictionary",
+    tiers: LEXICOGRAPHER_THRESHOLDS,
+    progressUnit: "words",
+  },
+  {
+    id: "grail-chaser",
+    name: "Grail Chaser",
+    category: "Collection",
+    icon: "gem",
+    color: "#8455d6",
+    description: "Hold any of the 5 rarest letters (q, x, z, j, k)",
+  },
+  {
+    id: "pangram",
+    name: "Pangram",
+    category: "Collection",
+    icon: "grid",
+    color: "#2f6fe0",
+    description: "Hold all 26 letters of the alphabet at once",
+    progressUnit: "letters",
+  },
+
+  // Rarity
+  {
+    id: "mythicmaxxer",
+    name: "Mythicmaxxer",
+    category: "Rarity",
+    icon: "mythic",
+    color: "#8455d6",
+    description: "Own one of the game’s Mythic words",
+  },
+  {
+    id: "full-spectrum",
+    name: "Full Spectrum",
+    category: "Rarity",
+    icon: "prism",
+    color: "#1f8f7a",
+    description: "Own at least one word in every rarity (Common through Mythic)",
+    progressUnit: "rarities",
+  },
+  {
+    id: "collab-club",
+    name: "Collab Club",
+    category: "Rarity",
+    icon: "handshake",
+    color: "#2f6fe0",
+    description: "Claim or hold a word from a partner set",
+  },
+
+  // Ascension & Care
+  {
+    id: "glow-up",
+    name: "Glow Up",
+    category: "Ascension & Care",
+    icon: "up",
+    color: "#b07d20",
+    description: "Raise a letter to UPPERCASE for the first time",
+  },
+  {
+    id: "gilder",
+    name: "Gilder",
+    category: "Ascension & Care",
+    icon: "gilded",
+    color: "#b07d20",
+    description: "Ascend a word to Gilded 1–4",
+  },
+  {
+    id: "holograph",
+    name: "Holograph",
+    category: "Ascension & Care",
+    icon: "holo",
+    color: "#8455d6",
+    description: "Ascend a word all the way to Holographic (stage 5)",
+  },
+  {
+    id: "clockwork",
+    name: "Clockwork",
+    category: "Ascension & Care",
+    icon: "flipclock",
+    color: "#1f8f7a",
+    description: "Wake staked words 7 / 30 / 100 days in a row without letting them sleep",
+    tiers: [7, 30, 100],
+    progressUnit: "d",
+  },
+  {
+    id: "slabbed",
+    name: "Slabbed",
+    category: "Ascension & Care",
+    icon: "case",
+    color: "#7b654c",
+    description: "Authenticate a word in a Collector’s Case",
+  },
+
+  // Winning & Market
+  {
+    id: "jackpot-winner",
+    name: "Jackpot Winner",
+    category: "Winning & Market",
+    icon: "pot",
+    color: "#b07d20",
+    description: "Hold the winning daily secret word staked and awake",
+  },
+  {
+    id: "bounty-hunter",
+    name: "Bounty Hunter",
+    category: "Winning & Market",
+    icon: "target",
+    color: "#1f8f7a",
+    description: "Earn a payout from a weekly theme bounty",
+  },
+  {
+    id: "market-maker",
+    name: "Market Maker",
+    category: "Winning & Market",
+    icon: "stall",
+    color: "#d8463f",
+    description: "Complete a trade on the Lexigotchi Market",
+  },
+
+  // $WORD Universe
+  {
+    id: "word-nerd",
+    name: "$WORD Nerd",
+    category: "$WORD Universe",
+    icon: "venn",
+    color: "#2f6fe0",
+    description: "Hold an LHAW Wordmark on Base (or linked $WORD sibling game)",
+  },
+] as const;
+
+export const WORDMARK_BY_ID: Readonly<Record<WordmarkId, WordmarkDef>> = Object.fromEntries(
+  WORDMARKS.map((w) => [w.id, w]),
+) as Record<WordmarkId, WordmarkDef>;
+
+export function isWordmarkId(v: unknown): v is WordmarkId {
+  return typeof v === "string" && v in WORDMARK_BY_ID;
+}
+
+export function tierRoman(tier: WordmarkTier): "I" | "II" | "III" | null {
+  if (tier === 1) return "I";
+  if (tier === 2) return "II";
+  if (tier === 3) return "III";
+  return null;
+}
+
+export function tierMetal(tier: WordmarkTier): "silver" | "gold" | "prism" {
+  if (tier === 2) return "gold";
+  if (tier >= 3) return "prism";
+  return "silver";
+}
+
+export interface WordmarkProgress {
+  current: number;
+  target: number;
+  /** Compact fraction label, e.g. "3/5" or "18/26" or "5/7d". */
+  label: string;
+}
+
+export interface WordmarkState {
+  id: WordmarkId;
+  unlocked: boolean;
+  tier: WordmarkTier;
+  /** Progress toward next unlock (or next tier for leveled Wordmarks). Omitted when maxed or non-countable. */
+  progress?: WordmarkProgress;
+  unlockedAt?: string;
+}
+
+export interface PinnedWordmarkSummary {
+  id: WordmarkId;
+  tier: 1 | 2 | 3;
+}
+
+export interface WordmarkFacts {
+  openingNight: boolean;
+  proofreader: boolean;
+  lexiOg: boolean;
+  wordsOwned: number;
+  hasClaimedWord: boolean;
+  distinctLettersHeld: number;
+  hasGrailLetter: boolean;
+  raritiesOwned: number;
+  hasMythic: boolean;
+  hasCollabWord: boolean;
+  hasUppercaseLetter: boolean;
+  maxPrestige: number;
+  bestWakeStreak: number;
+  hasCasedWord: boolean;
+  jackpotWins: number;
+  bountyWins: number;
+  marketTrades: number;
+  hasWordUniverseSibling: boolean;
+}
+
+export interface PersistedWordmark {
+  tier: 1 | 2 | 3;
+  unlockedAt?: string;
+}
+
+function tierForCount(count: number, thresholds: readonly [number, number, number]): WordmarkTier {
+  if (count >= thresholds[2]) return 3;
+  if (count >= thresholds[1]) return 2;
+  if (count >= thresholds[0]) return 1;
+  return 0;
+}
+
+function progressForLeveled(
+  count: number,
+  currentTier: WordmarkTier,
+  thresholds: readonly [number, number, number],
+  unit?: string,
+): WordmarkProgress | undefined {
+  if (currentTier === 3) return undefined;
+  const target = thresholds[currentTier];
+  const clamped = Math.min(count, target);
+  const suffix = unit === "d" ? "d" : "";
+  return { current: clamped, target, label: `${clamped}/${target}${suffix}` };
+}
+
+function progressForOneOff(
+  count: number,
+  unlocked: boolean,
+  target: number,
+): WordmarkProgress | undefined {
+  if (unlocked) return undefined;
+  const clamped = Math.min(count, target);
+  return { current: clamped, target, label: `${clamped}/${target}` };
+}
+
+/**
+ * Pure evaluator for all 20 Wordmarks. Combines live onchain/DB facts with persisted unlocks
+ * monotonically so earned Wordmarks and achieved tiers never downgrade.
+ */
+export function evaluateWordmarks(
+  facts: WordmarkFacts,
+  persisted: Readonly<Partial<Record<WordmarkId, PersistedWordmark>>> = {},
+): WordmarkState[] {
+  const liveTiers: Record<WordmarkId, WordmarkTier> = {
+    "opening-night": facts.openingNight ? 1 : 0,
+    proofreader: facts.proofreader ? 1 : 0,
+    "lexi-og": facts.lexiOg ? 1 : 0,
+    spellbound: facts.hasClaimedWord || facts.wordsOwned > 0 ? 1 : 0,
+    archivist: tierForCount(facts.wordsOwned, [5, 15, 50]),
+    lexicographer: tierForCount(facts.wordsOwned, LEXICOGRAPHER_THRESHOLDS),
+    "grail-chaser": facts.hasGrailLetter ? 1 : 0,
+    pangram: facts.distinctLettersHeld >= 26 ? 1 : 0,
+    mythicmaxxer: facts.hasMythic ? 1 : 0,
+    "full-spectrum": facts.raritiesOwned >= 5 ? 1 : 0,
+    "collab-club": facts.hasCollabWord ? 1 : 0,
+    "glow-up": facts.hasUppercaseLetter ? 1 : 0,
+    gilder: facts.maxPrestige >= 1 ? 1 : 0,
+    holograph: facts.maxPrestige >= 5 ? 1 : 0,
+    clockwork: tierForCount(facts.bestWakeStreak, [7, 30, 100]),
+    slabbed: facts.hasCasedWord ? 1 : 0,
+    "jackpot-winner": facts.jackpotWins > 0 ? 1 : 0,
+    "bounty-hunter": facts.bountyWins > 0 ? 1 : 0,
+    "market-maker": facts.marketTrades > 0 ? 1 : 0,
+    "word-nerd": facts.hasWordUniverseSibling ? 1 : 0,
+  };
+
+  return WORDMARKS.map((def) => {
+    const saved = persisted[def.id];
+    const maxTier = def.tiers ? 3 : 1;
+    const rawTier = Math.max(liveTiers[def.id], saved?.tier ?? 0);
+    const tier = Math.min(maxTier, rawTier) as WordmarkTier;
+    const unlocked = tier > 0;
+
+    let progress: WordmarkProgress | undefined;
+    if (def.id === "archivist" && def.tiers) {
+      progress = progressForLeveled(facts.wordsOwned, tier, def.tiers, def.progressUnit);
+    } else if (def.id === "lexicographer" && def.tiers) {
+      progress = progressForLeveled(facts.wordsOwned, tier, def.tiers, def.progressUnit);
+    } else if (def.id === "clockwork" && def.tiers) {
+      progress = progressForLeveled(facts.bestWakeStreak, tier, def.tiers, def.progressUnit);
+    } else if (def.id === "pangram") {
+      progress = progressForOneOff(facts.distinctLettersHeld, unlocked, 26);
+    } else if (def.id === "full-spectrum") {
+      progress = progressForOneOff(facts.raritiesOwned, unlocked, 5);
+    }
+
+    return {
+      id: def.id,
+      unlocked,
+      tier,
+      ...(progress ? { progress } : {}),
+      ...(saved?.unlockedAt ? { unlockedAt: saved.unlockedAt } : {}),
+    };
+  });
+}
+
+const TIER_RANK: Record<Tier, number> = {
+  Mythic: 5,
+  Legendary: 4,
+  Rare: 3,
+  Uncommon: 2,
+  Common: 1,
+};
+
+export interface TopWordCard {
+  word: string;
+  tier: Tier;
+  upper: boolean[];
+  staked: boolean;
+  daysUnfed: number;
+  prestigeLevel: number;
+  scene: SceneId;
+  cased: boolean;
+  number?: number;
+}
+
+/**
+ * Pick a player's top showcase words (default 2) for Profile & Leaderboard Player Peek:
+ * Mythic > Legendary > Rare > Uncommon > Common, then Holographic/Gilded stage, then UPPERCASE count,
+ * then lowest card number (earliest minted).
+ */
+export function selectTopWords(words: readonly TopWordCard[], limit = 2): TopWordCard[] {
+  return [...words]
+    .sort((a, b) => {
+      const tr = (TIER_RANK[b.tier] ?? 0) - (TIER_RANK[a.tier] ?? 0);
+      if (tr !== 0) return tr;
+      if (b.prestigeLevel !== a.prestigeLevel) return b.prestigeLevel - a.prestigeLevel;
+      const bUp = b.upper.filter(Boolean).length;
+      const aUp = a.upper.filter(Boolean).length;
+      if (bUp !== aUp) return bUp - aUp;
+      const aNum = a.number ?? Number.MAX_SAFE_INTEGER;
+      const bNum = b.number ?? Number.MAX_SAFE_INTEGER;
+      if (aNum !== bNum) return aNum - bNum;
+      return a.word.localeCompare(b.word);
+    })
+    .slice(0, limit);
+}
+
+export interface PublicSocialLinks {
+  x?: string;
+  farcaster?: string;
+  telegram?: string;
+}
+
+export interface PlayerCardPrefsView {
+  pinnedWordmark: WordmarkId | null;
+  showX: boolean;
+  showFarcaster: boolean;
+  showTelegram: boolean;
+}
+
+export interface PlayerCollectorStats {
+  words: number;
+  dictionaryPct: number;
+  rank: number | null;
+  awake: number;
+  staked: number;
+  wins: number;
+  streak: number;
+}
+
+export interface PlayerCollectorResponse {
+  ok: true;
+  live: boolean;
+  account: string;
+  face?: { username: string; pfpUrl: string | null; source?: "x" | "farcaster" };
+  pinnedWordmark: PinnedWordmarkSummary | null;
+  socials: PublicSocialLinks;
+  memberSince?: string;
+  stats: PlayerCollectorStats;
+  topWords: TopWordCard[];
+  wordmarks: WordmarkState[];
+}

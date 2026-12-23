@@ -13,6 +13,8 @@ import { CaretLeft, CaretRight, MagnifyingGlass, X } from "../ui/icons";
 import { fmtWord, useGame } from "../state";
 import { PlayerChip } from "../PlayerChip";
 import { TableMilestoneCard } from "../TableMilestoneCard";
+import { Tooltip } from "../Tooltip";
+import { WordmarkMedallion, wordmarkLabel } from "../WordmarkMedallion";
 import { useMyWallets, useWorld } from "../useWorld";
 // What each board counts is one wording, shared with the bot's /leaderboard (lib/telegramLeaderboard).
 import { BOARD_INFO as BOARDS, type BoardKey, type BoardScope } from "@/lib/boardInfo";
@@ -35,7 +37,7 @@ function behindCopy(rank: number, behindNext: number | null): string {
 }
 
 export function LeaderboardScreen() {
-  const { state } = useGame();
+  const { state, openSheet } = useGame();
   const world = useWorld();
   const mine = useMyWallets();
   const [board, setBoard] = useState<BoardKey>("words");
@@ -109,6 +111,8 @@ export function LeaderboardScreen() {
 
   const rows = activeLb?.rows ?? fallbackRows ?? [];
   const profiles = activeLb?.profiles ?? (canFallbackToWorld ? world.data?.profiles : undefined) ?? {};
+  const pinnedWordmarks =
+    activeLb?.pinnedWordmarks ?? (canFallbackToWorld ? world.data?.pinnedWordmarks : undefined) ?? {};
   const boardTotal = activeLb?.boardTotal ?? fallbackBoardTotal;
   const total = activeLb?.total ?? fallbackBoardTotal;
   const totalPages = activeLb?.totalPages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -271,17 +275,40 @@ export function LeaderboardScreen() {
         <Card className="overflow-hidden p-0">
           {showPinnedMe && me && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-teal/10 px-3 py-2.5 text-sm">
-              <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => openSheet({ kind: "player", address: me.row.address })}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              >
                 <span className="fig min-w-9 shrink-0 text-center tabular-nums text-teal-ink">
                   #{me.rank.toLocaleString("en-US")}
                 </span>
                 <div className="min-w-0">
-                  <PlayerChip address={me.row.address} profile={profiles[me.row.address]} you />
+                  <span className="inline-flex max-w-full items-center gap-1.5">
+                    <PlayerChip address={me.row.address} profile={profiles[me.row.address]} you />
+                    {pinnedWordmarks[me.row.address] && (
+                      <Tooltip
+                        label={wordmarkLabel(
+                          pinnedWordmarks[me.row.address].id,
+                          pinnedWordmarks[me.row.address].tier,
+                        )}
+                        side="top"
+                      >
+                        <span className="wm-host inline-flex shrink-0">
+                          <WordmarkMedallion
+                            id={pinnedWordmarks[me.row.address].id}
+                            tier={pinnedWordmarks[me.row.address].tier}
+                            size="xs"
+                          />
+                        </span>
+                      </Tooltip>
+                    )}
+                  </span>
                   <span className="mt-0.5 block text-xs text-ink/70">
                     Your rank of {boardTotal.toLocaleString("en-US")} · {behindCopy(me.rank, me.behindNext)}
                   </span>
                 </div>
-              </div>
+              </button>
               <div className="ml-auto flex shrink-0 items-center gap-3">
                 <span className="text-right tabular-nums">
                   <span className="fig">{me.row.value.toLocaleString("en-US")}</span>{" "}
@@ -342,30 +369,48 @@ export function LeaderboardScreen() {
                 {rows.map((r) => {
                   const isMeRow = me?.row.address === r.address;
                   const you = mine.has(r.address) || isMeRow;
+                  const pin = pinnedWordmarks[r.address];
                   return (
                     <li
                       key={r.address}
                       ref={isMeRow ? myRowRef : undefined}
-                      className={`flex items-center gap-3 px-3 py-2.5 text-sm ${you ? "bg-teal/10" : ""}`}
+                      className={you ? "bg-teal/10" : ""}
                     >
-                      <span
-                        className={`fig min-w-9 shrink-0 text-center tabular-nums ${
-                          r.rank <= 3 ? "text-gold-ink" : "text-ink/70"
-                        }`}
+                      <button
+                        type="button"
+                        onClick={() => openSheet({ kind: "player", address: r.address })}
+                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
                       >
-                        {r.rank.toLocaleString("en-US")}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <PlayerChip address={r.address} profile={profiles[r.address]} you={you} />
-                        {r.wallets ? <span className="mt-0.5 block text-xs text-ink/70">{r.wallets} linked wallets</span> : null}
-                      </span>
-                      <span className="shrink-0 text-right tabular-nums">
-                        <span className="fig">{r.value.toLocaleString("en-US")}</span>{" "}
-                        <span className="text-xs text-ink/70">{meta.unit(r.value)}</span>
-                        {board === "wins" && r.amount ? (
-                          <span className="block text-xs text-ink/70">{fmtWord(r.amount)} $WORD</span>
-                        ) : null}
-                      </span>
+                        <span
+                          className={`fig min-w-9 shrink-0 text-center tabular-nums ${
+                            r.rank <= 3 ? "text-gold-ink" : "text-ink/70"
+                          }`}
+                        >
+                          {r.rank.toLocaleString("en-US")}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="inline-flex max-w-full items-center gap-1.5">
+                            <PlayerChip address={r.address} profile={profiles[r.address]} you={you} />
+                            {pin && (
+                              <Tooltip label={wordmarkLabel(pin.id, pin.tier)} side="top">
+                                <span className="wm-host inline-flex shrink-0">
+                                  <WordmarkMedallion id={pin.id} tier={pin.tier} size="xs" />
+                                </span>
+                              </Tooltip>
+                            )}
+                          </span>
+                          {r.wallets ? (
+                            <span className="mt-0.5 block text-xs text-ink/70">{r.wallets} linked wallets</span>
+                          ) : null}
+                        </span>
+                        <span className="shrink-0 text-right tabular-nums">
+                          <span className="fig">{r.value.toLocaleString("en-US")}</span>{" "}
+                          <span className="text-xs text-ink/70">{meta.unit(r.value)}</span>
+                          {board === "wins" && r.amount ? (
+                            <span className="block text-xs text-ink/70">{fmtWord(r.amount)} $WORD</span>
+                          ) : null}
+                        </span>
+                      </button>
                     </li>
                   );
                 })}

@@ -119,6 +119,12 @@ export interface WorldWord {
   staked: boolean;
   /** UPPERCASE letters in the word, 0..5. */
   raised: number;
+  /** Per-position UPPERCASE flags for rendering real word cards. */
+  upper?: boolean[];
+  /** Ascension stage (0 = Plain, 1–4 = Gilded, 5 = Holographic). */
+  prestigeLevel?: number;
+  /** Whole days since last wake. */
+  daysUnfed?: number;
   /** Its card number: #1 is the first word anyone made (lib/cardFacts `madeOrder`). */
   number?: number;
 }
@@ -127,6 +133,8 @@ export interface WorldSnapshot {
   words: WorldWord[];
   /** Loose letters per wallet (lowercase address): lowercase and UPPERCASE counts. */
   letters: Record<string, { lower: number; upper: number }>;
+  /** Distinct letter indices (0..25) currently held loose per wallet (for Grail Chaser & Pangram). */
+  letterIds?: Record<string, number[]>;
   /** Jackpot wins per wallet: how many, and the whole $WORD they paid. */
   wins: Record<string, { count: number; amount: number }>;
   /** The keeper's total yield weight right now (Σ `yieldWeight` over every word). */
@@ -170,6 +178,42 @@ export function letterTotals(transfers: readonly LetterTransfer[], skip: Readonl
   const out: Record<string, { lower: number; upper: number }> = {};
   for (const [a, b] of bal) {
     if (b.lower > 0n || b.upper > 0n) out[a] = { lower: Number(b.lower), upper: Number(b.upper) };
+  }
+  return out;
+}
+
+/**
+ * Distinct 0..25 letter indices each wallet currently holds (combining lowercase 0..25 and UPPERCASE 26..51).
+ * Computed from the exact same transfer log as `letterTotals`, zero extra RPC calls.
+ */
+export function letterDistinctIds(transfers: readonly LetterTransfer[], skip: ReadonlySet<string>): Record<string, number[]> {
+  const bal = new Map<string, Map<number, bigint>>();
+  const move = (addr: string, id: bigint, delta: bigint) => {
+    const a = addr.toLowerCase();
+    if (skip.has(a)) return;
+    const raw = Number(id);
+    if (!Number.isInteger(raw) || raw < 0 || raw >= 52) return;
+    const letter = raw % 26;
+    let m = bal.get(a);
+    if (!m) {
+      m = new Map();
+      bal.set(a, m);
+    }
+    m.set(letter, (m.get(letter) ?? 0n) + delta);
+  };
+  for (const t of transfers) {
+    t.ids.forEach((id, i) => {
+      move(t.from, id, -t.values[i]);
+      move(t.to, id, t.values[i]);
+    });
+  }
+  const out: Record<string, number[]> = {};
+  for (const [a, m] of bal) {
+    const held: number[] = [];
+    for (const [letter, qty] of m) {
+      if (qty > 0n) held.push(letter);
+    }
+    if (held.length > 0) out[a] = held.sort((x, y) => x - y);
   }
   return out;
 }
@@ -257,9 +301,13 @@ export async function scanWorld(): Promise<WorldSnapshot> {
       owner: w.owner.toLowerCase(),
       staked: w.staked,
       raised: w.raised ?? (w.upperAll ? 5 : 0),
+      upper: w.upper,
+      prestigeLevel: w.prestigeLevel,
+      daysUnfed: w.daysUnfed,
       number: w.number,
     })),
     letters: letterTotals(transfers, skip),
+    letterIds: letterDistinctIds(transfers, skip),
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),
