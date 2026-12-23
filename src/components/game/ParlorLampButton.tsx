@@ -4,6 +4,7 @@
  * Flips the entire site between Daylight Engraved Cross-Twill (#eae0c7) and Night Table (#14212b),
  * persisted in `localStorage` via `lib/theme.ts`.
  */
+import type { MouseEvent } from "react";
 import { useAppTheme } from "@/lib/theme";
 import { MomentIcon } from "./MomentIcon";
 
@@ -21,10 +22,19 @@ export function ParlorLampButton({
   const dim = size === "sm" ? "h-8 w-8" : "h-9 w-9";
   const iconSize = size === "sm" ? 18 : 20;
   const label = isNight ? "Lights on" : "Lights off";
+  const onToggle = (e: MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      toggle({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    } else {
+      toggle();
+    }
+  };
   return (
     <button
       type="button"
-      onClick={toggle}
+      data-parlor-lamp=""
+      onClick={onToggle}
       aria-pressed={isNight}
       aria-label={label}
       title={suppressTitle ? undefined : label}
