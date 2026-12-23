@@ -12,7 +12,7 @@ describe("the beta group's welcome", () => {
     const w = welcomeFor(join([{ id: 1, first_name: "DOPAMINE ⌐◨-◨", username: "ann_plays" }]), CHAT);
     expect(w).toEqual({
       caption:
-        "HEYOO, @ann_plays! 👋 Welcome to the Lexigotchi beta. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.",
+        "HEYOO, @ann_plays! 👋 Welcome to Lexigotchi. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.",
       mentions: [],
     });
   });
@@ -35,7 +35,7 @@ describe("the beta group's welcome", () => {
 
   it("cuts a long name at 40 characters without splitting an emoji, and the mention covers exactly the name", () => {
     const w = welcomeFor(join([{ id: 5, first_name: "🐸".repeat(50) }]), CHAT)!;
-    expect(w.caption).toBe(`HEYOO, ${"🐸".repeat(40)}! 👋 Welcome to the Lexigotchi beta. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.`);
+    expect(w.caption).toBe(`HEYOO, ${"🐸".repeat(40)}! 👋 Welcome to Lexigotchi. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.`);
     expect(w.caption.slice(w.mentions[0].offset, w.mentions[0].offset + w.mentions[0].length)).toBe("🐸".repeat(40));
   });
 
@@ -117,7 +117,7 @@ describe("the webhook route", () => {
     expect(calls).toEqual([
       // the saved picture: it goes alone, so it carries the game's name in a corner (decisions.md #23)
       `card /s/HEYOO/card?saved=1&v=${CARD_LOOK}`,
-      "telegram sendPhoto HEYOO, @ann_plays! 👋 Welcome to the Lexigotchi beta. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.",
+      "telegram sendPhoto HEYOO, @ann_plays! 👋 Welcome to Lexigotchi. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.",
     ]);
   });
 

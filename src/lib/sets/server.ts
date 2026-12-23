@@ -27,7 +27,7 @@ import { WORDS, WORD_COUNT, isWord } from "@/lib/dictionary";
 import { dictionaryRoot, treeWithout, type DictionaryTree, type LeafFormat, type TreeOptions } from "@/lib/onchain/dictionaryTree";
 import { MissingSaltSecret, saltOptions } from "@/lib/onchain/dictionarySalt";
 import { signerAccount } from "@/lib/onchain/signer";
-import { addressOf, deployBlock, isSuiteDeployed, wordsHaveClaimTiers, wordsHaveGate } from "@/lib/onchain/addresses";
+import { addressOf, deployBlock, isSuiteDeployed, registrySaysClaimTiers, wordsHaveClaimTiers, wordsHaveGate } from "@/lib/onchain/addresses";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { getLogsAdaptive } from "@/lib/onchain/logs";
 import { wordsAbi } from "@/lib/onchain/abis";
@@ -82,8 +82,7 @@ export function fullRootNow(): string {
  * tree holds, and a collab set's words are held back until its release (a reveal waits for the
  * reserve root), so a root built before a collab reveal rebuilds the same with or without them.
  */
-function treeFor(held: Iterable<string>, collab: CollabWords): DictionaryTree {
-  const format = leafFormat();
+function treeFor(held: Iterable<string>, collab: CollabWords, format: LeafFormat = leafFormat()): DictionaryTree {
   return treeWithout(held, { format, collab, ...saltsFor(format) });
 }
 
@@ -532,9 +531,10 @@ export async function planReserve(): Promise<ReservePlan | { ok: false; error: P
     // salted format the Words being deployed verifies: a registry without "claimTiers": true would
     // build the old word-only root, and that Words would refuse every claim (web3-runtime-plan.md,
     // "Mainnet must include").
-    if (!wordsHaveClaimTiers()) return { ok: false, error: "predeploy_untiered" };
+    // The flag alone is asked: `wordsHaveClaimTiers` (and so `leafFormat`) says no until the deploy.
+    if (!registrySaysClaimTiers()) return { ok: false, error: "predeploy_untiered" };
     const held = reserveChange(new Set(), heldOf(sets.sets)).held;
-    const root = treeFor(held, collab).root.toLowerCase();
+    const root = treeFor(held, collab, "salted").root.toLowerCase();
     await saveRoot(NETWORK.id, root, held, "reserve");
     heldByRoot.set(root, held);
     return {

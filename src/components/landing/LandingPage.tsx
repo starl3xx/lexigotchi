@@ -415,15 +415,15 @@ export function LandingPage({
       {/* Hero */}
       <section data-landing-hero className="mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-4 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-20 lg:pt-12">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-xs font-medium sm:text-sm">
-            <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />A word-pet game on Base
-          </p>
           {/* While the game is closed: the hour it opens (lib/opening), above the headline so a phone shows it first. */}
           {PRELAUNCH && (
-            <div className="mt-4">
+            <div className="mb-4">
               <OpeningCountdown />
             </div>
           )}
+          <p className="inline-flex items-center gap-2 rounded-full border-[1.25px] border-ink/25 bg-tileFace px-3 py-1 text-xs font-medium sm:text-sm">
+            <span className="h-2 w-2 rounded-full bg-teal" aria-hidden />A word-pet game on Base
+          </p>
           <h1 className="mt-4 font-display text-[36px] font-extrabold leading-[0.98] tracking-tight sm:mt-6 sm:text-6xl lg:text-5xl xl:text-[60px]">
             Raise your letters.
             <br />

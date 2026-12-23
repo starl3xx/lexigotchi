@@ -7,11 +7,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { GROUND_INK, LINK_GROUND, parseGround } from "@/lib/cardArt/videoGround";
 import { NAVY_TABLE, TABLE, tableDoc } from "@/lib/cardArt/table";
 import { showcaseCardPath, CARD_LOOK } from "@/lib/showcase";
 import { EARNINGS_CARD_LOOK } from "@/lib/earningsShare";
+
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 type Rgb = [number, number, number];

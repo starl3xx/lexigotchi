@@ -19,6 +19,9 @@ import {
 import { letterpressOpenEvent } from "@/lib/notify/letterpress";
 import { letterpressCommitDigest, letterpressRevealDigest } from "@/lib/onchain/digests";
 
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
+
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: undefined, connector: undefined }),
 }));

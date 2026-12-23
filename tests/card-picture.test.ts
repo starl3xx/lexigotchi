@@ -5,6 +5,9 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
+
 const chain = vi.hoisted(() => ({ deployed: false, waited: [] as string[], numberOf: vi.fn(async (_word: string): Promise<number | null> => null), levelOf: vi.fn(async (_word: string, _hint?: number | null): Promise<number | null> => 0) }));
 vi.mock("@/lib/onchain/addresses", async (orig) => ({ ...(await orig<typeof import("@/lib/onchain/addresses")>()), isSuiteDeployed: () => chain.deployed }));
 // "soon" answers within a moment or not at all (a crawler waits); the plain reads wait for the chain

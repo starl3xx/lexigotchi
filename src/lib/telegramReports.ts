@@ -54,7 +54,7 @@ export function reportOf(m: TgMessage, args: string): NewReport | null {
 export const REPORT_REPLY = {
   saved: (id: number) => `Logged as report #${id}. Thank you! Only the team sees it.`,
   empty: "Tell me what went wrong, like this:\n/bug the Roll button stays grey after a miss",
-  outsider: "Reports are for the beta testers. Ask in the group if you should be one.",
+  outsider: "Reports are for people in the Lexigotchi Telegram group.",
   busy: "That’s a lot of reports at once. Give me a few minutes, then send the next one.",
   failed: "I couldn’t save that just now. Please tell the team in the chat.",
 } as const;

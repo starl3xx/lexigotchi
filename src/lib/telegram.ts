@@ -169,7 +169,7 @@ export function welcomeFor(update: TgUpdate, chatId: string): { caption: string;
   if (names.length === 0) caption += "there";
   caption += isPrelaunch()
     ? `! 👋 Welcome to Lexigotchi. The beta is closed, and the game opens on Base ${OPENS_LABEL}. We’ll say so right here.`
-    : "! 👋 Welcome to the Lexigotchi beta. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.";
+    : "! 👋 Welcome to Lexigotchi. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.";
   return { caption, mentions };
 }
 
@@ -257,6 +257,8 @@ export interface SendOptions {
   mentions?: TgMention[];
   /** Stretches of the text to set in bold (UTF-16 offsets): formatting with no parse mode, so nothing in the text can be read as markup. */
   bold?: { offset: number; length: number }[];
+  /** Stretches of the text to set as code (UTF-16 offsets): a tap copies one, so it suits an address. */
+  code?: { offset: number; length: number }[];
   /** Stretches of the text that link to an address of our own (UTF-16 offsets): a `text_link`, so the address itself is never written. */
   links?: { offset: number; length: number; url: string }[];
   /**
@@ -273,11 +275,32 @@ export interface SendOptions {
 
 const replyTo = (id: number | undefined) => (id ? { message_id: id, allow_sending_without_reply: true } : undefined);
 
+/**
+ * What the operator marked in a message they typed: `**bold**` and `` `code` ``, each on one line. The
+ * marks come out of the text and become offsets, so there is still no parse mode, and a mark without
+ * its pair stays as typed. Only for the console's own message, never for a player's words.
+ */
+export function marked(typed: string): { text: string; bold: { offset: number; length: number }[]; code: { offset: number; length: number }[] } {
+  const bold: { offset: number; length: number }[] = [];
+  const code: { offset: number; length: number }[] = [];
+  let text = "";
+  let at = 0;
+  for (const m of typed.matchAll(/\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*|`([^`\n]*[^`\s][^`\n]*)`/g)) {
+    text += typed.slice(at, m.index);
+    const words = m[1] ?? m[2];
+    (m[1] !== undefined ? bold : code).push({ offset: text.length, length: words.length });
+    text += words;
+    at = m.index + m[0].length;
+  }
+  return { text: text + typed.slice(at), bold, code };
+}
+
 /** The entities for a send: the icon over the opening emoji (when asked and `icons`), the bold, the mentions, and the links. */
 function entitiesOf(text: string, opts: SendOptions, icons: boolean): object[] {
   return [
     ...(icons && opts.sign ? signOf(text) : []),
     ...(opts.bold ?? []).map((b) => ({ type: "bold", ...b })),
+    ...(opts.code ?? []).map((c) => ({ type: "code", ...c })),
     ...(opts.mentions ?? []),
     ...(opts.links ?? []).map((l) => ({ type: "text_link", ...l })),
   ];

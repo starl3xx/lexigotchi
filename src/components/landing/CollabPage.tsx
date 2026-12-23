@@ -480,7 +480,7 @@ export function CollabPage({
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-ink/70">
                   Same dictionary and same $WORD token on Base and Farcaster, with a live community of daily word-game players{" "}
-                  {PRELAUNCH ? "and a finished beta. Coming soon to Base." : "and an active beta running ahead of launch."}
+                  {PRELAUNCH ? "and a finished beta. Coming soon to Base." : NETWORK.isTestnet ? "and an active beta running ahead of launch." : "and a game that’s live on Base."}
                 </p>
               </div>
             </div>

@@ -4,7 +4,7 @@
  * game's name, so the gate comes first in every test that sends.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pollError } from "@/lib/telegram";
+import { marked, pollError } from "@/lib/telegram";
 // The workflows' own check: plain JavaScript, so it can't share code with the app. The two must agree.
 import { pollProblem } from "../.github/scripts/tester-note.mjs";
 
@@ -67,6 +67,33 @@ describe("a poll's limits", () => {
   it("takes the first four and refuses the rest, with a reason", () => {
     for (const [, question, options] of cases.slice(0, 4)) expect(pollError({ question, options })).toBeNull();
     for (const [, question, options] of cases.slice(4)) expect(pollError({ question, options })).toMatch(/\.$/);
+  });
+});
+
+describe("the marks in a typed message", () => {
+  const spans = (typed: string) => {
+    const { text, bold, code } = marked(typed);
+    const cut = (l: { offset: number; length: number }[]) => l.map((s) => text.slice(s.offset, s.offset + s.length));
+    return { text, bold: cut(bold), code: cut(code) };
+  };
+
+  it("sets bold and code, counting an emoji as Telegram does", () => {
+    expect(spans("Hi 👀👋\n**It’s live**. Contract: `0xabc`.\n**GO**")).toEqual({ text: "Hi 👀👋\nIt’s live. Contract: 0xabc.\nGO", bold: ["It’s live", "GO"], code: ["0xabc"] });
+  });
+
+  it("leaves everything else as typed", () => {
+    for (const typed of ["plain", "2 * 3 * 4", "** not bold **", "**open", "a ` b", "``", "****", "**one\ntwo**", "/today_word and <b>x</b>"]) {
+      expect(marked(typed)).toEqual({ text: typed, bold: [], code: [] });
+    }
+  });
+
+  it("reach Telegram as entities, with no parse mode", async () => {
+    const { POST } = await import("@/app/api/admin/telegram/route");
+    await withTelegram(async (calls) => {
+      expect((await POST(post({ kind: "message", text: "**Live** at `0xabc`" }))).status).toBe(200);
+      expect(calls[0].body).toMatchObject({ text: "Live at 0xabc", entities: [{ type: "bold", offset: 0, length: 4 }, { type: "code", offset: 8, length: 5 }] });
+      expect(calls[0].body).not.toHaveProperty("parse_mode");
+    });
   });
 });
 

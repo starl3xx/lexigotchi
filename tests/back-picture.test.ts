@@ -8,6 +8,9 @@ import { backFoot, backLedger, type BackFacts, footSetName, FOOT_SET_MAX } from 
 import { cardDate, type WordStory } from "@/lib/cardFacts";
 import { wordTier } from "@/lib/economy";
 
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
+
 const HOLDER = "0x00000000000000000000000000000000000000a1";
 const OTHER = "0x00000000000000000000000000000000000000b2";
 const FINDER = "0x00000000000000000000000000000000000000c3";
