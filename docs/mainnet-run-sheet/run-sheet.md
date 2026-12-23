@@ -19,13 +19,13 @@ RPC | fixed | $BASE_DEPLOY_RPC_URL | Base mainnet RPC (set in your terminal, ste
 WORD_TOKEN_ADDR | fixed | 0x304e649e69979298bd1aee63e175adf07885fb4b | $WORD on Base (the registry’s wordToken) |
 USDC_ADDR | fixed | 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 | USDC on Base (the registry’s shop.usdc) |
 LEDGER | fixed | 0x4DDEAFa84a536b8518e2af462Af09c4dB428352e | Owner and treasury (Ledger) |
-DEPLOYER | addr | w-deployer | The wallet that sends the deploy |
+DEPLOYER | fixed | 0xFCf22230449Cc682d0294aE9Fbce4B8E5ff23f72 | The wallet that sends the deploy |
 SIGNER_ADDR | fixed | 0xc9cb11BFD8252d1B8FBdFaB67943d5D95473BCf4 | Signer |
 RELAYER_ADDR | fixed | 0x00e145A1D3Fd538266Fdc8bd0162446FE76e1238 | Relayer |
 KEEPER_ADDR | fixed | 0xfbA6289cF19CB836fdC42C08017d88859465E4D7 | Keeper |
 PRICE_KEEPER_ADDR | fixed | 0xF2f49296651756EaB9d6F99c8308125F2a7a1043 | Price keeper |
 REVENUE_ADDR | fixed | 0xf606145AF72DDb5D2cad146aC0a9c05D32367F1a | Revenue |
-POOL_SEED_WEI | uint | pool-seed | The pool seed, in $WORD’s smallest unit (18 decimals) |
+POOL_SEED_WEI | fixed | 1000000000000000000000000000 | The pool seed, in $WORD’s smallest unit (18 decimals) |
 V2_HEAD | hash | seed | The answer chain’s head |
 ROOT | hash | root | The reserve root |
 PACK_PRICE | uint | prices | Pack price | prices
@@ -52,7 +52,7 @@ LETTERPRESS_ADDR | addr | press-go | Letterpress | press
 
 ```wallets
 Owner and treasury (Ledger) | 0x4DDEAFa84a536b8518e2af462Af09c4dB428352e
-The deployer (owns nothing after the handover) | open
+The deployer (owns nothing after the handover) | 0xFCf22230449Cc682d0294aE9Fbce4B8E5ff23f72
 Signer (signs messages only) | 0xc9cb11BFD8252d1B8FBdFaB67943d5D95473BCf4
 Keeper | 0xfbA6289cF19CB836fdC42C08017d88859465E4D7
 Price keeper | 0xF2f49296651756EaB9d6F99c8308125F2a7a1043
@@ -84,17 +84,18 @@ The Ledger stays the owner and treasury. The addresses are fixed in this sheet�
 
 ### Who sends the deploy {#who-deploys}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: a fresh deployer wallet, then the handover to the Ledger. Its address is in this sheet’s values.
 - source: `docs/next-redeploy.md` “The wallets” (why the old deployer sent it on Sepolia); `contracts/README.md` (deploy, then `transferOwnership` → `acceptOwnership` to the hardware wallet)
 - choice: deployer
-  - hot: A fresh deployer wallet, then the handover to the Ledger — As on Sepolia: the deploy and the day’s owner setup need no confirmation on the device, then the Ledger signs one acceptOwnership per contract.
+  - hot*: A fresh deployer wallet, then the handover to the Ledger — As on Sepolia: the deploy and the day’s owner setup need no confirmation on the device, then the Ledger signs one acceptOwnership per contract.
   - ledger: The Ledger sends everything — No handover, but every deploy transaction and owner call is a confirmation on the device.
 ### How much real $WORD seeds the Rewards Pool, and from which wallet {#pool-seed}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: “yes 1B WORD to seed the word pool”.
 - source: `src/lib/params.ts` (`seed.pool`: 240, “≈ 1.01B $WORD”); `contracts/src/FeeRouter.sol` (`seed`); `docs/next-redeploy.md` section 1, decision 3 (Sepolia minted 1B test $WORD)
-- input: POOL_SEED_WEI | The seed in $WORD’s smallest unit (18 decimals)
-Mainnet has no faucet and no open mint: the seed is real $WORD. `params.ts` plans $240 (about 1.01B $WORD at its constant price). `FeeRouter.seed` is owner only and pulls the $WORD after an approve, so the wallet that owns the FeeRouter at that moment sends it: the deployer before the handover (section 7 as written), or the Ledger after it. Choose the amount and put the $WORD in that wallet before the day. Type the amount below in $WORD’s smallest unit: 1B $WORD is 1 followed by 27 zeros.
+Mainnet has no faucet and no open mint: the seed is real $WORD. `params.ts` plans $240 (about 1.01B $WORD at its constant price). `FeeRouter.seed` is owner only and pulls the $WORD after an approve, so the wallet that owns the FeeRouter at that moment sends it: the deployer before the handover (section 7 as written), or the Ledger after it. The amount is 1B $WORD (1 followed by 27 zeros in its smallest unit), in this sheet’s values. Put it in the deployer before the day (step 1.8).
 
 ### Which sets are held back at launch {#sets}
 - who: you
@@ -105,7 +106,8 @@ Words can never change after the deploy. A word left out of the reserve root is 
 
 ### The price keeper’s price: spot, or averaged {#twap}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: launch on the spot price, with the daily band as the limit. An averaged price or a hold rule is server code only, so it can follow after launch.
 - source: `docs/next-redeploy.md` section 7 (“Open from the fourteenth audit pass”, item 1); `contracts/AUDIT.md`
 The price keeper reads $WORD’s spot price. In a pool about $20K deep, about $1.9K of buying lifts $WORD 25%, and the next run cuts every fee about 20%. The audit says mainnet needs a time-averaged price or a rule that holds a move until the price stays there. Choose one to build before the day, or accept spot for launch with the contract’s 25% daily band as the only limit.
 
@@ -117,52 +119,59 @@ The price keeper reads $WORD’s spot price. In a pool about $20K deep, about $1
 - choice: shop
   - day*: Deploy the Shop and Cosmetics on the day — The Shop opens with the game, and the Holidays 2026 gift can go out.
   - later: Later — Testers wait for the gift until the Shop deploys. Tell them before the day.
-Testers who finish the beta checklist were promised the Holidays 2026 face on mainnet. The face is a `Cosmetics` token, and Cosmetics comes with the Shop’s deploy. The runbook asked four things before a mainnet Shop. Your go-ahead is given. The re-scan of the contract ran on 2026-12-22, and what it found is fixed (`contracts/AUDIT.md`, fifteenth pass). `shopOn` now lets the Shop open wherever the registry names one (decisions.md #139). **Still yours: a sales-tax check with an accountant**, before it takes real money. What is for sale is decided (step 10.2).
+Testers who finish the beta checklist were promised the Holidays 2026 face on mainnet. The face is a `Cosmetics` token, and Cosmetics comes with the Shop’s deploy. The runbook asked four things before a mainnet Shop. Your go-ahead is given. The re-scan of the contract ran on 2026-12-22, and what it found is fixed (`contracts/AUDIT.md`, fifteenth pass). `shopOn` now lets the Shop open wherever the registry names one (decisions.md #139). What is for sale is decided (step 10.2).
 
 ### Letterpress at launch, or later {#letterpress}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: on the day.
 - source: `docs/next-redeploy.md` “The letters” and section 7 (“Letterpress launch”)
 - choice: letterpress
-  - day: On the day, after the suite — Deploy it, make it a FeeRouter collector, and name it with `Letters.setForger` (one time only), before the registry names it.
+  - day*: On the day, after the suite — Deploy it, make it a FeeRouter collector, and name it with `Letters.setForger` (one time only), before the registry names it.
   - later: Later — The game shows Letterpress as Coming soon until the registry names one, and the docs say 65,730 letters until then.
 ### The Collector’s case at launch, or later {#case}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: later. Nothing offers it on mainnet until then.
 - source: `docs/next-redeploy.md` section 5, step 13 (the order the Sepolia case went live in)
 - choice: case
   - day: On the day, after the registry PR — ItemFees, the case item switched off, its fee, the registry naming ItemFees, then the item switched on.
-  - later: Later — Nothing offers the case until the registry names ItemFees.
+  - later*: Later — Nothing offers the case until the registry names ItemFees.
 ### When to lock Words’ raisers and Rolls’ Staking {#locks}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: not on the day.
 - source: `docs/next-redeploy.md` section 7 (“Lock Words’ raisers and Rolls’ Staking”); `docs/next-redeploy.md` section 1, decision 4
 After `Words.lockRaisers()` and `Rolls.lockStaking()`, a bug in Rolls or Prestige needs a whole-suite redeploy, which on mainnet means new words. The doc says lock only when sure. Choose: not on the day (the default the doc implies), or a date after launch. The same day, /terms drops “until it locks them”.
 
 ### Gas sponsorship on mainnet {#paymaster}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: no sponsorship. Players pay their own gas for “Move here”.
 - source: `docs/next-redeploy.md` section 5, step 1 (the Sepolia paymaster), and section 7 (“The Farcaster mini app on mainnet”, item 2); `docs/web3-runtime-plan.md` section 1, item 1
 - choice: sponsor
   - yes: Sponsor “Move here” on mainnet — Only that action asks for sponsorship; each one costs real gas from the CDP account.
-  - no: No sponsorship on mainnet — Players pay their own gas for “Move here”, as for everything else.
+  - no*: No sponsorship on mainnet — Players pay their own gas for “Move here”, as for everything else.
 On Sepolia, sponsorship cost nothing. On mainnet it is real money from the CDP account. Choose whether “Move here” is sponsored on mainnet, and whether “Coinbase verified user” stays on (it makes Coinbase Wallet fail the whole send for an unverified wallet). Production’s paymaster settings follow this choice at the switch (step 10.3). Left as they are, “Move here” asks the test network’s paymaster to pay for a mainnet call, and Coinbase Wallet fails the whole send.
 
 ### The Terms and the Privacy Policy for mainnet {#legal}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: closed: no change to the Terms or the Privacy Policy before launch.
 - source: `docs/web3-runtime-plan.md` section 6 (“The Terms and the Privacy Policy”); `src/lib/legal.ts`
 Decision #96 left two things open for mainnet: counsel on the jackpot (no free way in), and whether to check age, place, or sanctions. The Terms’ beta section goes away by itself at the switch. Decide both before the day.
 
 ### The automatic X posts on mainnet {#x-posts}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: “auto posts should restart when the game opens”: the X posts and the testers’ Telegram posts. Removing `NEXT_PUBLIC_PRELAUNCH` (step 10.3) does it.
 - source: `.claude/rules/shares.md` (the X account; decisions.md #127); `CLAUDE.md` (“The owner’s word first”)
 The daily reveal and Mythic word posts go out on their own today, on your word to start on the testnet “as long as it’s clear” they are test $WORD. Decide whether they keep posting on their own once the game is real, and what the first mainnet post says. The testers’ Telegram workflows (`beta-updates.yml` on every production deploy, `beta-pulse.yml` every Friday) name no network and keep running too: keep, change, or stop them.
 
 ### New server secrets for mainnet {#secrets}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: mainnet keeps both. Each already mixes in the chain’s id, so a draw or a salt from the test build says nothing about mainnet’s.
 - source: `docs/web3-runtime-plan.md` section 2 (`SIGNER_DRAW_SECRET`: “Random and permanent”); `docs/next-redeploy.md` section 0, stage 2b (`DICTIONARY_SALT_SECRET`)
 
 Two secrets the server keeps: `SIGNER_DRAW_SECRET` (it decides letter draws) and `DICTIONARY_SALT_SECRET` (it hides which words are held back). Production’s values have served the test build. Decide whether mainnet gets new ones. A new salt must be in `.env.local` before the root (step 4.4) and in Vercel at the switch, never earlier, since the test build still needs the old one.
@@ -188,9 +197,10 @@ The Ledger’s address (it owns every contract after section 8).
 
 ### The deployer {#w-deployer}
 - who: you
-- status: open
+- status: decided
+- decided: The owner, 2026-12-22: a fresh wallet, made that day. Its address is in this sheet’s values.
 - source: this sheet, step 0.3
-- input: DEPLOYER | The address that sends the deploy (the Ledger’s, if step 0.3 says the Ledger sends everything)
+The deployer’s address. It owns nothing after section 8.
 ### Signer {#w-signer}
 - who: you
 - status: decided
@@ -250,7 +260,7 @@ Code and checks that land by PR before the deploy. Claude does them; the owner m
 - status: checked
 - source: `scripts/freeze-tiers.ts`; `CLAUDE.md` (“Mainnet freezes its tiers at its deploy”, decisions.md #106); PR #629
 
-Done in PR #629 (draft, stacked on the dictionary PR, step 2.10): `npm run tiers:freeze -- --network base` on the final 4,382 words, on 2026-12-21. The table holds Common 2,191, Uncommon 1,314, Rare 627, Legendary 200, and Mythic 50. It merges on the day right after the dictionary PR (step 3.4), never before it. It ran once, before the root is built: the root’s leaves are (word, tier). The frozen tiers are today’s derived tiers, so `npm run derive:contracts` leaves `economy.json` and the root unchanged, and the contracts fingerprint in `docs/next-redeploy.md` does not move. Never run the freeze again: it refuses to overwrite a table. Held words and sets do not touch it. If a word joins the dictionary PR before the deploy, the table is made again from the start (a new run on a fresh branch), never edited: before the merge, the table’s `dictionarySha256` in `src/lib/tierTables/base.v1.ts` must be the dictionary PR’s (step 3.4’s check, after every push to the dictionary PR).
+Done and merged in PR #629: `npm run tiers:freeze -- --network base` on the final 4,382 words, on 2026-12-21. The table holds Common 2,191, Uncommon 1,314, Rare 627, Legendary 200, and Mythic 50. It ran once, before the root is built: the root’s leaves are (word, tier). The frozen tiers are today’s derived tiers, so `npm run derive:contracts` leaves `economy.json` and the root unchanged, and the contracts fingerprint in `docs/next-redeploy.md` does not move. Never run the freeze again: it refuses to overwrite a table. Held words and sets do not touch it. If a word joins the dictionary PR before the deploy, the table is made again from the start (a new run on a fresh branch), never edited: before the merge, the table’s `dictionarySha256` in `src/lib/tierTables/base.v1.ts` must be the dictionary PR’s (step 3.4’s check, after every push to the dictionary PR).
 
 ### Run the fork checks against the final contracts {#fork-checks}
 - who: claude
@@ -262,7 +272,8 @@ With the final `Rolls.sol` built (`npm run contracts:build`), each script’s he
 
 ### The price keeper’s averaged price {#twap-build}
 - who: claude
-- status: draft
+- status: decided
+- decided: The owner, 2026-12-22: not before launch (step 0.6).
 - source: this sheet, step 0.6; `docs/next-redeploy.md` section 7 (“Open from the fourteenth audit pass”)
 
 Only if step 0.6 chooses an averaged price or a hold rule: build it, with `scripts/repeg-fork-check.ts` run on a fork afterwards.
@@ -286,7 +297,7 @@ Claude makes the registry PR’s branch at `~/.paradev/worktrees/lexigotchi/regi
 - status: draft
 - source: `docs/web3-runtime-plan.md` section 6 and “Player docs at launch”; `docs/next-redeploy.md` section 7 (“The three guards”, item 4)
 
-A draft PR with everything that changes at the switch except the addresses. Six player-docs pages describe the test build and do not switch by themselves: `docs-site/index.mdx`, `docs-site/faq.mdx`, `docs-site/contracts.mdx` (its Base Sepolia table becomes the mainnet one, and its Words section gains both claim forms with `maxFee` and the 25% band), `docs-site/shop.mdx`, `docs-site/quickstart.mdx`, and `docs-site/showcase-and-swap.mdx`. `tests/next-redeploy.test.ts` checks only Sepolia explorer links in `contracts.mdx`, so the PR teaches it the mainnet ones. If Letterpress launches on the day, the docs’ letter total says 66,607 (`docs-site/letters.mdx`, `docs-site/faq.mdx`); if not, 65,730. Both are the dictionary PR’s numbers (step 2.10).
+PR #637 (draft): everything that changes at the switch except the addresses. Its address test fails until the registry’s addresses are in `docs-site/contracts.mdx`. These player-docs pages describe the test build and do not switch by themselves: `docs-site/index.mdx`, `docs-site/earning.mdx`, `docs-site/sets.mdx`, `docs-site/profile.mdx` (“Move here” is not free on mainnet), `docs-site/faq.mdx`, `docs-site/contracts.mdx` (its Base Sepolia table becomes the mainnet one, and its Words section gains both claim forms with `maxFee` and the 25% band), `docs-site/shop.mdx`, `docs-site/quickstart.mdx`, and `docs-site/showcase-and-swap.mdx`. `tests/next-redeploy.test.ts` checks only Sepolia explorer links in `contracts.mdx`, so the PR teaches it the mainnet ones. If Letterpress launches on the day, the docs’ letter total says 66,607 (`docs-site/letters.mdx`, `docs-site/faq.mdx`); if not, 65,730. Both are the dictionary PR’s numbers (step 2.10).
 
 ### The achievements route reads mainnet {#achievements}
 - who: claude
@@ -323,7 +334,7 @@ What a fork can’t show: the Ledger’s own screen, the console (the price line
 - status: checked
 - source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); `data/guess_words_clean.ts`; `contracts/config/economy.json`; `src/lib/launchCounts.ts`
 - expect: Each says `CLEAN` (`gh pr view <n> --json mergeStateStatus`), and the full suite fails only as main does.
-Two held PRs add three words to the Dictionary (4,379 → 4,382). This repository’s dictionary PR (#613) vendors the list and moves the numbers: answer pool V3, 65,730 letter caps, 877 Letterpress caps, and 322 words held at launch. Let’s Have A Word’s list PR (starl3xx/lets-have-a-word#343) adds the same three words there. Neither merges before the day. Base Sepolia’s Words holds the 4,379-word root, and Let’s Have A Word has no gate for new words in a live round. Claude keeps both up to date with main and checks them again on the morning of the day.
+Two held PRs add three words to the Dictionary (4,379 → 4,382). This repository’s dictionary PR (#613) vendors the list and moves the numbers: answer pool V3, 65,730 letter caps, 877 Letterpress caps, and 322 words held at launch. Let’s Have A Word’s list PR (starl3xx/lets-have-a-word#343) adds the same three words there. This repository’s PR merged on 2026-12-22 (step 3.4). Let’s Have A Word’s waits for round 41 to end (step 10.6). Base Sepolia’s Words holds the 4,379-word root, and Let’s Have A Word has no gate for new words in a live round. Claude keeps both up to date with main and checks them again on the morning of the day.
 
 ### The builder code from the Farcaster wallet, proved on the test build {#fc-builder}
 - who: you
@@ -349,7 +360,8 @@ A tester’s steps count only when their checklist is evaluated: when they open 
 
 ### An RPC key the terminal can use {#deploy-rpc}
 - who: you
-- status: checked
+- status: decided
+- decided: The owner, 2026-12-22: the key is made and answers `8453` from a terminal.
 - source: `docs/web3-runtime-plan.md` section 4, step 2; `src/lib/onchain/transport.ts` (the app sends its `Origin` to its key)
 - expect: `8453`.
 - warn: This key answers anyone who has it. Keep it only in `.env.local`, never in Vercel, and delete it in Alchemy after the day.
@@ -427,7 +439,8 @@ enough "The deployer holds the pool’s \$WORD" "$(cast call "$WORD_TOKEN_ADDR" 
 
 ### Merge the dictionary PR, then the tier freeze {#dict-merge}
 - who: claude
-- status: draft
+- status: decided
+- decided: The owner, 2026-12-22: “yes you can merge those two”. Both merged that day (UTC 2026-12-23): #613, then #629, after the check said the table matches the 4,382 words. The rest of this step is the record of how.
 - source: `docs/next-redeploy.md` section 7 (“Pre-mainnet dictionary additions”); this sheet, steps 2.1 and 2.10
 - expect: Before #629 merges, the check prints “the table matches the dictionary: 4382 words”. Then both merge, and main’s `contracts/config/economy.json` says 4,382 words.
 - warn: Only after the beta snapshot closes (December 21, 23:59 UTC). From this merge until the switch, the test build answers every claim with `dictionary_mismatch`, because its Words holds the 4,379-word root.
@@ -729,7 +742,7 @@ n=$(cast call "$SHOP_ADDR" 'itemCount()(uint256)' --rpc-url "$RPC"); if [ -z "${
 - source: `docs/web3-runtime-plan.md` section 2 (the keys and secrets) and section 5; `CLAUDE.md` (Vercel: a setting reaches only the next build; add a value on standard input, Production only); `src/lib/onchain/network.ts`
 - warn: A Vercel setting reaches only the next build. If anything merges after this step and before the registry PR, the live test game runs with mainnet keys and every reveal fails.
 
-For each: remove the old value (`npx vercel env rm NAME production`), then add the new one with `printf %s "$v" | npx vercel env add NAME production`. The four keys (signer, keeper, price keeper, relayer) stay as they are: mainnet reuses them (step 0.2). The answer chain: `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4382`. The network: `NEXT_PUBLIC_CHAIN_ID=8453` (or remove it: unset means mainnet) and `NEXT_PUBLIC_RPC_URL`, the Base mainnet RPC (it serves whichever chain is active, and nothing checks that they match). The console: the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. The paymaster, as step 0.11 chose: `PAYMASTER_URL` set to the Base mainnet endpoint, or `NEXT_PUBLIC_PAYMASTER_ENABLED` removed. Then the two secrets step 0.14 decides. Last, open the game: `npx vercel env rm NEXT_PUBLIC_PRELAUNCH production`. While it is set, `/play` and the homepage say “Coming soon”, and no automatic post or reminder goes out. Without it, the next build opens the game and starts them again; add `X_POSTS=off` first if step 0.13 says the X posts wait.
+For each: remove the old value (`npx vercel env rm NAME production`), then add the new one with `printf %s "$v" | npx vercel env add NAME production`. The four keys (signer, keeper, price keeper, relayer) stay as they are: mainnet reuses them (step 0.2). The answer chain: `ANSWER_CHAIN_SEED` and `ANSWER_CHAIN_DAYS=4382`. The network: `NEXT_PUBLIC_CHAIN_ID=8453` (or remove it: unset means mainnet) and `NEXT_PUBLIC_RPC_URL`, the Base mainnet RPC (it serves whichever chain is active, and nothing checks that they match). The console: the Ledger in `NEXT_PUBLIC_ADMIN_WALLETS`. The paymaster: remove `NEXT_PUBLIC_PAYMASTER_ENABLED`, because nothing is sponsored (step 0.11). `SIGNER_DRAW_SECRET` and `DICTIONARY_SALT_SECRET` stay as they are (step 0.14). Last, open the game: `npx vercel env rm NEXT_PUBLIC_PRELAUNCH production`. While it is set, `/play` and the homepage say “Coming soon”, and no automatic post or reminder goes out. Without it, the next build opens the game and starts them again (step 0.13).
 
 ### Merge the registry PR {#registry-pr}
 - who: claude

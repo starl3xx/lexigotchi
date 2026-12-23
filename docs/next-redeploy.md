@@ -824,6 +824,8 @@ for any file that names the redeploy and isn't here.
      buying lifts $WORD 25%, and the next keeper run cuts every fee about 20%. Before mainnet the
      keeper needs a time-averaged price (the June notes said 30 minutes) or a rule that holds a
      move until the price stays there.
+     **The owner, 2026-12-22: launch on the spot price**, with the contracts' 25% daily band as the
+     limit. Either fix is server code only, so it follows after launch.
   2. **After a $WORD move of more than 25% in a day**, the keeper follows in two windows. To follow
      at once, the owner sets the price with the contract's own setter, which clears the window
      (`Letters.setPrices`, `Words.setClaimPrice`, `Rolls.setRollPrice`, `Staking.setCareParams`,
@@ -847,9 +849,10 @@ for any file that names the redeploy and isn't here.
 
 - **DEYSI, MELLO, and PAXOS join the Dictionary at the mainnet deploy, with answer pool V3**
   (decisions.md #136; the owner, 2026-12-14: "Mainnet only" and "Build a V3 pool"; DEYSI and MELLO
-  added to the same PR on 2026-12-16). Its PR is HELD: never merge it before
-  the mainnet deploy's window, because the beta's Words on Base Sepolia holds the 4,379-word root and
-  would answer every claim with `dictionary_mismatch`. Its Let's Have A Word half
+  added to the same PR on 2026-12-16). **Its PR (#613) merged on 2026-12-23 (UTC), on the owner's word**, so
+  steps 1 and 2 are done. The test build's Words on Base Sepolia holds the 4,379-word root and answers every
+  claim with `dictionary_mismatch` from then on; the game is closed until the switch. Its tester note was
+  held back: post it when the game opens. Its Let's Have A Word half
   (starl3xx/lets-have-a-word#343) merges the same day: that game's round 42 waits in dead day mode
   for a manual start on launch day (the owner, 2026-12-17), so both games gain the three words
   together and LHAW's docs, which say the two games share the list, stay true. On the day, in this
@@ -985,8 +988,8 @@ for any file that names the redeploy and isn't here.
 
 - **Mainnet's word tiers are frozen** (decisions.md #106): `src/lib/tierTables/base.v1.ts` and
   `base.v1.words.ts`, written on 2026-12-21 from the 4,382-word dictionary (Common 2,191, Uncommon
-  1,314, Rare 627, Legendary 200, Mythic 50). Its PR is stacked on the dictionary PR and HELD with
-  it: it merges right after it on the day (the run sheet's step 3.4), never before. It switches on
+  1,314, Rare 627, Legendary 200, Mythic 50). Its PR (#629) merged right after the dictionary PR
+  on 2026-12-23 (UTC). It switches on
   for mainnet builds only (chain 8453); Base Sepolia derives its tiers. The frozen tiers are today's
   derived tiers, so `economy.json`, the dictionary root, and the contracts fingerprint do not move.
   Never run the freeze again: it refuses to overwrite a table, and a new table is a new version.
