@@ -1003,7 +1003,5 @@ for any file that names the redeploy and isn't here.
      contract that did not deploy. `tests/next-redeploy.test.ts` fails until the table and
      `config/deployments.json` name the same contracts, so the PR can't pass with a placeholder.
   2. Keep the copy on the owner's choices of 2026-12-22 (run sheet section 0): Letterpress is on the
-     day, "Move here" is not sponsored, and the Collector's case waits. If one changes, change the page.
-
-  **When the Collector's case launches**, bring back what this PR took out: its parts of `shop.mdx`,
-  its two sentences in `showcase-and-swap.mdx`, and the ItemFees row of `contracts.mdx`.
+     day, and "Move here" is not sponsored. If one changes, change the page. The Collector's case
+     followed the same evening (item 6, `itemFees`), in a PR of its own.
