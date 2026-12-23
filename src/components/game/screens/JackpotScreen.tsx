@@ -167,7 +167,7 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
           />
           <NextReveal lastDay={lastDay} />
           {!state.chainBacked && (
-            <>
+            <div data-practice-only>
               <Button
                 full
                 size="lg"
@@ -188,7 +188,7 @@ function Pot({ lastDay, wonToday }: { lastDay: number | null | undefined; wonTod
                 Reveal it now
               </Button>
               <p className="mt-2 text-xs text-ink/70">Practice only. In the real game the word is revealed by itself, just after midnight UTC.</p>
-            </>
+            </div>
           )}
         </>
       ) : won ? (

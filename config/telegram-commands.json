@@ -1,7 +1,7 @@
 [
   { "command": "help", "description": "What I can do" },
   { "command": "status", "description": "Is the game up?" },
-  { "command": "jackpot", "description": "Today’s pot and the last draw" },
+  { "command": "jackpot", "description": "Today’s pot and the last reveal" },
   { "command": "bounty", "description": "This week’s theme and pool" },
   { "command": "word", "description": "Who holds a word. Try /word CRANE" },
   { "command": "leaderboard", "description": "The top 10 players. Try /leaderboard month words" },

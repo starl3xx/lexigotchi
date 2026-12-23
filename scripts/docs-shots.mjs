@@ -1,7 +1,7 @@
 /**
  * Screenshots of the real game for the player docs (docs-site/images/screen-*.jpg).
  *
- *   NEXT_PUBLIC_CHAIN_GAME=0 NEXT_PUBLIC_CHAIN_ID= npm run dev  # practice (mock) mode: seeded collection, no wallet
+ *   NEXT_PUBLIC_CHAIN_GAME=0 NEXT_PUBLIC_CHAIN_ID=8453 NEXT_PUBLIC_SHOP_ENABLED=true NEXT_PUBLIC_DOCS_SHOTS=1 npm run dev  # practice (mock) mode with mainnet rail (Shop + Letterpress)
  *   npm run docs:shots [-- http://localhost:3000/play] [today bag cards share market bounty word earnings mail profile]
  *
  * Names after the URL remake only those shots; with none, it remakes them all. Always practice
@@ -33,7 +33,7 @@ const DOCS_WALLET = "0x1234567890AbcdEF1234567890aBcdef12345678";
 const out = join(process.cwd(), "docs-site", "images");
 const W = 1200, H = 780;
 
-const OFFERED_FROM = (process.env.DOCS_OFFERED_FROM ?? "https://lexigotchi.vercel.app").replace(/\/$/, "");
+const OFFERED_FROM = (process.env.DOCS_OFFERED_FROM ?? "https://lexigotchi.fun").replace(/\/$/, "");
 const offeredRes = await fetch(`${OFFERED_FROM}/api/dictionary/words`);
 const offeredBody = offeredRes.ok ? await offeredRes.text() : "";
 const offeredCount = offeredBody ? JSON.parse(offeredBody).words?.length : 0;
@@ -44,16 +44,26 @@ console.log(`words on offer: ${offeredCount}, from ${OFFERED_FROM}`);
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5, reducedMotion: "reduce" });
+await page.addInitScript(() => {
+  localStorage.setItem("lexigotchi:onboarded:v2", "1");
+});
 await page.route(/\/api\/dictionary\/words(\?|$)/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: offeredBody }));
 await page.route(/\/api\/dictionary\/sets(\?|$)/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: setsBody }));
+await page.route(/\/api\/profile\/config(\?|$)/, (route) =>
+  route.fulfill({ json: { ok: true, profiles: true, x: true, email: true, telegram: true } }),
+);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(url, { waitUntil: "load" });
 await page.waitForSelector("header", { timeout: 60_000 });
 await page.waitForTimeout(1500);
-const skip = page.getByRole("button", { name: "Skip", exact: true }); // the intro, on a fresh profile
-if (await skip.count()) await skip.first().click();
-await page.addStyleTag({ content: 'nextjs-portal,[aria-label="Skip a day"]{display:none!important}' });
+const skip = page.getByRole("button", { name: "Skip", exact: true }); // the intro, lazy-loaded on a fresh profile
+await skip.first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+if (await skip.count()) {
+  await skip.first().click();
+  await page.locator("dialog.onboarding-dialog").waitFor({ state: "hidden", timeout: 5_000 }).catch(() => {});
+}
+await page.addStyleTag({ content: 'nextjs-portal,[aria-label="Skip a day"],[data-practice-only]{display:none!important}' });
 // Give live $WORD price a beat to settle so Today's header matches every other screenshot.
 await page.locator("header").getByText(/USD\)/).first().waitFor({ timeout: 6000 }).catch(() => {});
 
@@ -147,6 +157,14 @@ if (want("earnings")) {
   await earningsBtn.scrollIntoViewIfNeeded();
   await earningsBtn.click();
   await page.getByRole("dialog", { name: "Your earnings" }).waitFor({ timeout: 10_000 });
+  // Swap the practice-only footnote for the real daily payout line in the docs shot.
+  await page.getByRole("dialog", { name: "Your earnings" }).evaluate((el) => {
+    for (const p of el.querySelectorAll("p")) {
+      if (p.textContent?.includes("In practice, your words are paid")) {
+        p.textContent = "Paid every day at 00:05 UTC, straight to the wallet that holds each word. Nothing to collect.";
+      }
+    }
+  });
   await page.waitForTimeout(800);
   await shot("earnings");
   console.log("wrote docs-site/images/screen-earnings.jpg");
@@ -173,6 +191,9 @@ if (want("mail")) {
 if (want("profile")) {
   const PROFILE_H = 1480;
   const p = await browser.newPage({ viewport: { width: W, height: PROFILE_H }, deviceScaleFactor: 1.5, reducedMotion: "reduce" });
+  await p.addInitScript(() => {
+    localStorage.setItem("lexigotchi:onboarded:v2", "1");
+  });
   p.on("pageerror", (e) => errors.push(String(e)));
   await p.route(/\/api\/dictionary\/words(\?|$)/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: offeredBody }));
   await p.route(/\/api\/dictionary\/sets(\?|$)/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: setsBody }));
@@ -206,7 +227,11 @@ if (want("profile")) {
   await p.waitForSelector("header", { timeout: 60_000 });
   await p.waitForTimeout(1500);
   const skipIntro = p.getByRole("button", { name: "Skip", exact: true });
-  if (await skipIntro.count()) await skipIntro.first().click();
+  await skipIntro.first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  if (await skipIntro.count()) {
+    await skipIntro.first().click();
+    await p.locator("dialog.onboarding-dialog").waitFor({ state: "hidden", timeout: 5_000 }).catch(() => {});
+  }
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   await p.getByRole("button", { name: "Your profile and linked accounts" }).first().click();
   const sheet = p.getByRole("dialog").filter({ hasText: "Your profile" }).first();

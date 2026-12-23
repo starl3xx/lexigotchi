@@ -181,9 +181,9 @@ export function CollabPage({
 
   const closingLine =
     foundingTaken === 0
-      ? `Send a note on X to lock in one of the ${spelled(TERMS.foundingSets)} free founding partner slots before launch.`
+      ? `Send a note on X to lock in one of the ${spelled(TERMS.foundingSets)} free founding partner slots.`
       : foundingRemaining > 0
-        ? `Send a note on X to lock in the ${foundingRemaining === 1 ? "final" : "next"} free founding partner slot${foundingNamed ? ` alongside ${foundingNamed}` : ""} before launch.`
+        ? `Send a note on X to lock in the ${foundingRemaining === 1 ? "final" : "next"} free founding partner slot${foundingNamed ? ` alongside ${foundingNamed}` : ""}.`
         : "Send a note on X to plan a sponsor set.";
 
   return (
@@ -233,13 +233,13 @@ export function CollabPage({
             {foundingTaken === 0 ? (
               <>
                 First {spelled(TERMS.foundingSets)} launch sets are $0{" "}
-                <span className="font-normal text-ink/70">(normally {sponsorPrice} in USDC after launch).</span>
+                <span className="font-normal text-ink/70">(normally {sponsorPrice} in USDC).</span>
               </>
             ) : foundingRemaining > 0 ? (
               <>
                 {foundingRemaining} of {TERMS.foundingSets} free launch sets {foundingRemaining === 1 ? "remains" : "remain"}
                 {foundingNamed ? `, alongside ${foundingNamed}` : ""}{" "}
-                <span className="font-normal text-ink/70">($0, normally {sponsorPrice} in USDC after launch).</span>
+                <span className="font-normal text-ink/70">($0, normally {sponsorPrice} in USDC).</span>
               </>
             ) : (
               <>
@@ -291,7 +291,7 @@ export function CollabPage({
       {/* The facts, derived: the dictionary, a set's size, one owner, the first day */}
       <section aria-label="A collab set in numbers" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          <Stat figure={CLAIMABLE}>words to choose from at launch</Stat>
+          <Stat figure={CLAIMABLE}>claimable words live on Base</Stat>
           <Stat figure={COLLAB_WORDS}>one-of-one cards in a set</Stat>
           <Stat
             figure={
@@ -518,7 +518,7 @@ export function CollabPage({
           <div className="cel rounded-2xl bg-paper p-6">
             <h3 className="font-display text-2xl font-extrabold leading-tight">Sponsor set</h3>
             <p className="fig mt-4 text-5xl">{sponsorPrice}</p>
-            <p className="mt-3 leading-relaxed text-ink/70">For each set after launch, paid in USDC.</p>
+            <p className="mt-3 leading-relaxed text-ink/70">For each sponsor set, paid in USDC.</p>
           </div>
         </div>
 

@@ -202,7 +202,7 @@ describe("the illustration stays an illustration", () => {
   });
 
   it("is linked from nowhere: the owner sends it", () => {
-    const own = [join(ROOT, "src/app/collab"), join(ROOT, "src/components/landing/CollabPage.tsx"), join(ROOT, "src/components/landing/collabPitches.ts")];
+    const own = [join(ROOT, "src/app/collab"), join(ROOT, "src/app/robots.ts"), join(ROOT, "src/components/landing/CollabPage.tsx"), join(ROOT, "src/components/landing/collabPitches.ts")];
     const linking = [...sources(join(ROOT, "src/components")), ...sources(join(ROOT, "src/app")), ...sources(join(ROOT, "src/lib"))]
       .filter((f) => !own.some((o) => f.startsWith(o)))
       .filter((f) => /["'`]\/collab["'`/?#]/.test(readFileSync(f, "utf8")));
@@ -238,7 +238,7 @@ describe("what the page says", () => {
     expect(screen.getByRole("heading", { name: "The first three sets are free." })).toBeTruthy();
     expect(screen.getByText("$2,500").className).toContain("fig");
     expect(screen.getByText("$0").className).toContain("fig");
-    expect(screen.getByText("For each set after launch, paid in USDC.")).toBeTruthy();
+    expect(screen.getByText("For each sponsor set, paid in USDC.")).toBeTruthy();
     const agreement = screen.getByRole("heading", { name: "What goes in the agreement" }).parentElement!;
     expect(within(agreement).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...TERMS.agreement]);
     expect(TERMS.agreement).toHaveLength(4);

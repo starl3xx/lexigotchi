@@ -62,9 +62,9 @@ export function TodayLetters() {
                 Today’s free letter: claimed <Check weight="bold" size={13} className="inline text-teal-ink" />
                 {/* streak is a mock-only stat: on chain it would always read 0, which looks broken */}
                 {!state.chainBacked && (
-                  <>
+                  <span data-practice-only>
                     {" "}· streak <GameIcon name="burn" size={13} className="inline align-[-2px]" /> {state.streak}
-                  </>
+                  </span>
                 )}
               </span>
             </span>

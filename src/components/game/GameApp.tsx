@@ -653,7 +653,7 @@ function TopBar({ still }: { still: boolean }) {
               flame chip reads as a real streak the player just lost. Absent beats wrong. */}
           {/* From md only: a phone's row has no room for it beside Skip a day. */}
           {!state.chainBacked && (
-            <span className="hidden shrink-0 items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
+            <span data-practice-only className="hidden shrink-0 items-center gap-0.5 rounded-full border-2 border-ink bg-candy-deep px-1.5 py-0.5 text-[10px] font-medium text-paper md:inline-flex">
               <GameIcon name="burn" size={12} surface="dark" /> {state.streak}
             </span>
           )}
@@ -1178,7 +1178,7 @@ function SideRail({ still }: { still: boolean }) {
               )}
               {RAIL_GROUPS.map((group, gi) => {
                 const items =
-                  group.id === "collect" && state.chainBacked && shopEnabled()
+                  group.id === "collect" && (state.chainBacked || process.env.NEXT_PUBLIC_DOCS_SHOTS === "1") && shopEnabled()
                     ? [group.items[0], { view: "shop" as View, label: "Shop", gameIcon: "shop" as GameIconName }, ...group.items.slice(1)]
                     : group.items;
                 return (
