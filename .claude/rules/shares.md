@@ -167,6 +167,31 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `media_ids: []` until a live mainnet screenshot is ready), and avoid screenshots containing
   banned house copy (`NFT`, `yield`, `fed`, `scene`); (4) **concentric rounded corners** on every
   card.
+  **Promo & Typefully video design language and X voice** (starl3xx, 2026-12-22): apply across all
+  future Lexigotchi promo videos, Remotion cuts, and Typefully/X social videos:
+  (1) **Real game art & honest mechanics** — use the game’s own `TileCharacter` rig, Satori card
+  fronts (`wordCard`), `FaceDownCard`, envelope (`lib/cardArt/mail`), and lockup
+  (`lib/cardArt/logo`); step visibly through all ascension stages (`UPPERCASE` -> `Gilded 1-4` ->
+  `Holographic`) when showing ascension, show real examples across all five rarities (`Common`,
+  `Uncommon`, `Rare`, `Legendary`, `Mythic`) when introducing rarity, and never show unlaunched
+  features or held partner/themed set words;
+  (2) **Typography, color & brand marks** — no trailing periods at the end of caption lines or
+  social paragraphs; render leading `...` ellipses as round SVG dots (never Söhne’s square period
+  glyph); highlight `$WORD` in Lexigotchi display gold (`#b07d20`, `gold.deep`) wherever it appears
+  in captions; pair `Base` on end cards with the official Base Blue (`#0000ff`) rounded square mark;
+  style CTA `lexigotchi.fun` pills in Lexigotchi candy red (`#bd3d35`, `candy.deep`) with cream text
+  (`#fbf4e3`), crisp ink border (`#1b1714`), and hard cel offset shadow; align any card highlight
+  outlines concentrically to the card’s exact `(w, h)` box with equal padding on all four sides and
+  clean spacing between adjacent cards;
+  (3) **Sound & mastering** — use real in-game `public/sfx/` sounds transient-aligned to visual
+  frames (high-passed at 60 Hz) over a beat-locked, zero-vocal instrumental groove (no vocal/choir
+  stabs in music, and avoid overusing `mail/rare.mp3` or `ascend/holo.mp3` choir swells in promo
+  cuts — reach for `ascend/gilded.mp3`, `roll/win.mp3`, `word/claim.mp3`, and `word/wake.mp3`
+  instead), extend/resolve on 4-beat bar boundaries with no sidechain ducks, and master to
+  `-14 LUFS` / `-1 dBTP` (H.264 High `yuv420p` BT.709, AAC 192 kbps 48 kHz stereo, `+faststart`);
+  (4) **X / Typefully copy voice** — `👀` is Lexigotchi’s signature emoji (light emojis and `✦`
+  bullets are welcome), no trailing periods at the end of lines/paragraphs, zero em dashes, curly
+  apostrophes (`’`), and on launch/pillar threads keep the hero video on Tweet 1 only.
 
 - `src/lib/site.ts` → mini-app manifest + `fc:miniapp` embed (served at `/.well-known/farcaster.json`,
   `/embed-image`, `/icon-image`). Identity/keys via env (`NEXT_PUBLIC_NEYNAR_CLIENT_ID`, `NEYNAR_API_KEY`).
