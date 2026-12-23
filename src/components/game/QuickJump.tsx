@@ -8,6 +8,7 @@
  * LookupSheet otherwise). Zero extra runtime dependencies; respects Daylight & Night Table themes.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { DOCS_URL, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from "@/lib/site";
 import { shopEnabled } from "@/lib/shop/config";
 import { useAppTheme } from "@/lib/theme";
@@ -269,7 +270,12 @@ export function QuickJump({ open, onClose }: { open: boolean; onClose: () => voi
         keywords: "theme dark light mode lamp night day",
         icon: <GameIcon name={isNight ? "lampLit" : "lamp"} size={18} surface={surface} />,
         run: () => {
-          onClose();
+          // Commit the dialog dismissal before startViewTransition captures its `old` snapshot.
+          try {
+            flushSync(() => onClose());
+          } catch {
+            onClose();
+          }
           toggleTheme();
         },
       },

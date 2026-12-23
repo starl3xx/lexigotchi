@@ -175,6 +175,9 @@ function subscribeTheme(onChange: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onStorage = (e: StorageEvent) => {
     if (e.key !== THEME_STORAGE_KEY) return;
+    transitionSeq += 1;
+    pendingTheme = null;
+    delete document.documentElement.dataset.themeTransition;
     const next: AppTheme = e.newValue === "night" ? "night" : "light";
     if (next === "night") document.documentElement.dataset.theme = "night";
     else delete document.documentElement.dataset.theme;

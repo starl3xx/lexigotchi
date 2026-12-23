@@ -183,4 +183,27 @@ describe("Parlor Lamp View Transition", () => {
     const [kf] = animateMock.mock.calls[0];
     expect(kf.clipPath[1]).toBe("circle(0px at 898px 38px)");
   });
+
+  it("does not overwrite a cross-tab storage change with a stale pending transition callback", () => {
+    setAppTheme("light");
+    render(<ParlorLampButton />); // attaches the storage listener via useAppTheme
+
+    const cbs: Array<() => void> = [];
+    startViewTransitionMock!.mockImplementationOnce((cb: () => void) => {
+      cbs.push(cb);
+      return { ready: new Promise(() => {}), finished: new Promise(() => {}) };
+    });
+
+    // Local click schedules a transition to night
+    expect(toggleAppTheme({ x: 100, y: 100 })).toBe("night");
+
+    // Before the view transition callback fires, another tab sets theme to light
+    window.dispatchEvent(new StorageEvent("storage", { key: "lexigotchi:theme", newValue: "light" }));
+    expect(readAppTheme()).toBe("light");
+    expect(document.documentElement.dataset.themeTransition).toBeUndefined();
+
+    // When the stale local callback finally runs, it must not overwrite the cross-tab theme
+    cbs[0]?.();
+    expect(readAppTheme()).toBe("light");
+  });
 });
