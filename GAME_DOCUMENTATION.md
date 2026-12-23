@@ -5,9 +5,7 @@ the on-chain architecture. Written to be fed to an LLM (or a new contributor) as
 
 - **What it is:** a tamagotchi-style $WORD collection game on **Base**, a Farcaster Mini App + web
   app, in the *Let's Have A Word!* (LHAW) ecosystem.
-- **Status:** Phase 0 prototype. The playable app runs on a faithful in-memory mock; the Solidity
-  suite is written + tested but not yet deployed or audited. The off-chain economy sim
-  (`src/lib/sim`) de-risks solvency and fun before mainnet.
+- **Status:** Live on **Base mainnet** (`config/deployments.json`, chain ID 8453, launched December 22, 2026) with the full Solidity suite, internally audited (`contracts/AUDIT.md`), hosted keeper/signer, Shop, Collector’s case, and weekend Letterpress. The off-chain economy sim (`src/lib/sim`) remains available for modeling and solvency invariants.
 - **Specs of record:** `docs/spec/v0.1.md` + `docs/spec/v0.2-changelog.md` (v0.2 wins any conflict),
   with decisions logged in `docs/decisions.md`. Economy values are **derived in code** from the
   vendored dictionary and asserted against the spec in tests — they never drift.
@@ -132,11 +130,11 @@ The single value-bearing upgrade. Capitals are **raised, never pulled**.
   The multiples are each tier's own `claimMultiple` (`TIERS` → `CLAIM_MULTIPLE` in
   `src/lib/economy.ts`), independent of the earning weights since decisions.md #67 (until then they
   were `TIER_WEIGHT` over Common's). A new player's first word, a Common one, still costs $0.50. A collab set's words are Legendary from
-  its reveal, so they pay $2.50 (a word whose own tier is higher keeps it). The whole dictionary pays
-  about $4,200 to claim once at these prices; the flat $0.50 was about $2,300. Dissolving and claiming
+  its reveal, so they pay $2.50 (a word whose own tier is higher keeps it). The whole 4,382-word dictionary pays
+  $4,050.00 to claim once at these prices; the flat $0.50 was $2,191.00. Dissolving and claiming
   a word again pays its tier's fee again. On chain: `Words.claimFee(tier)` = `claimPrice ×
   tierMultiplierBps[tier] / 10,000`; the price keeper moves the base (`claimPrice`), so every tier moves
-  with it. Base Sepolia has it since its reset of 2026-12-02.
+  with it (live on Base mainnet and Base Sepolia).
 - **Dissolution:** burn the Word, recover its 5 escrowed letters (in their current case), and free the
   name for re-claim. Trophy history persists by word. The only liquidity escape hatch for a claim you
   regret — so people claim boldly.
@@ -378,12 +376,11 @@ A staked word's care state is a function of days since last fed:
   `winterhill`). Six faces are the Shop's (decisions.md #41, #86): Outer Space, the Sea Floor, Night
   Rooftop, the Zen Garden, Synthwave, and the Gondola. One is a player's only once their profile buys
   it, for every word they hold, and never the word's (a sold word reaches its buyer on the stock
-  face). Since the reset of 2026-12-02, Base Sepolia's Shop lists five of them (5 test USDC each, no
-  supply limit); the Gondola is switched off (the owner's word, the same day), so nobody can get it
-  and nothing a player reads names it. A bought face is a Cosmetics token in the buyer's wallet
-  (`tests/faces-not-out-yet.test.ts`; `docs/next-redeploy.md` says when that changes). Holidays 2026
-  is only ever given: sent to players' mailboxes from the
-  operator console (decisions.md #77), never sold, and not sent yet. The sixteen faces that are
+  face). Base mainnet's Shop lists five of them (5 USDC each, no supply limit); the Gondola is
+  switched off, so nobody can get it and nothing a player reads names it. A bought face is a
+  Cosmetics token in the buyer's wallet (`tests/faces-not-out-yet.test.ts`). Holidays 2026
+  is gift-only: minted as Cosmetics token ID 1001 to qualifying beta testers on December 22, 2026
+  (decisions.md #77) and never sold in the Shop. The sixteen faces that are
   places are locked drawings, each held to the picture the owner approved
   (`tests/face-pins.test.ts`). Three of them have ground that curves UP to both sides (the Zen
   Garden's bridge, the Gondola's deck, the Telephone Wire's cable), so the outer letters stand
@@ -394,7 +391,7 @@ A staked word's care state is a function of days since last fed:
   also sell a plastic case for a word's card (decisions.md #42, #90): it is bought once, and each word
   it goes on costs a one-time fee in $WORD (the owner's $1, paid through ItemFees and split like a
   pack), after which the word goes in and out for free. The word shows in it on Today and when
-  opened, and it turns with a drag. The case is the player's, not the word's. Not listed yet either.
+  opened, and it turns with a drag. The case is the player's, not the word's (Shop item 6 on Base mainnet).
   A face is a still engraving and
   never moves; the card in focus catches a faint light and leans a little toward a pointer.
   A face fades toward the card's paper as its word gets sleepy, and most of the way when it is
@@ -458,9 +455,9 @@ in the simulation.
   Chainlink's ETH/USD, read on Base mainnet, checked against GeckoTerminal within 5%. The 25% is
   the contracts' own since decisions.md #118 (`REPEG_DAY_CAP_BPS`: measured from where the price
   stood when its day's window opened, `repegDay(priceId)`; an owner price setter clears the
-  window), and the keeper plans inside that window (`bandRefsFrom`). On a suite from before it
-  (Base Sepolia's, `repegDayCaps` false) the keeper keeps the 25% itself, from the price 24 hours
-  before. No multisig; the owner keeps an unclamped override, and the keeper can never cross zero.
+  window), and the keeper plans inside that window (`bandRefsFrom`). Base mainnet runs with both
+  `repegDayCaps: true` and `feeCaps: true`; on older suites (like Base Sepolia's `repegDayCaps: false`),
+  the keeper keeps the 25% cap offchain from the price 24 hours before. No multisig; the owner keeps an unclamped override, and the keeper can never cross zero.
   **A purchase names its most** (#118): every paid $WORD call carries the price the player was
   shown (`maxPrice` / `maxFee`, the last argument) and reverts `PriceAboveMax` if the price rose
   since; the game says the cost went up, nothing was charged, and reads the prices again. A suite
@@ -516,8 +513,11 @@ trust model, and the deploy + pre-mainnet checklist.
 | `AnswerChain` | Pre-committed daily-word reverse hash-chain (unsteerable jackpot answer) |
 | `Jackpot` | Single keccak(word) lookup → pay the staked, fed holder or roll over |
 | `YieldDistributor` / `Bounty` | Per-epoch Merkle distributors funded from the pool / bounty buckets |
+| `SaleFees` | Routes the 10% Seaport Market sale fee into the Rewards Pool |
+| `Shop` / `Cosmetics` / `ItemFees` | USDC Shop for ERC-1155 card faces & Collector’s case (80% studio / 20% $WORD pool swap) plus per-word $WORD case seal fees |
+| `Letterpress` | Weekend 48-hour letter forge turning 5 lowercase letters + $2 in $WORD into a targeted letter (separate Grail reserve) |
 
-**Trust seams (Phase 0, documented):** a backend `signer` decides roll/prestige outcomes (EGGS model)
+**Trust seams (documented):** a backend `signer` decides roll/prestige outcomes (EGGS model)
 and authorizes the FID daily; a `keeper` reveals the daily word, posts the yield/bounty Merkle
 roots, and pays every share out (its `payout` job; anyone may, since `claim` pays the leaf's account). Both are trusted for *fairness only* — never for solvency (every payout is bucket-capped) and
 never to harm an asset (failures are no-ops). The same `signer` is Words’ `claimSigner`: it decides

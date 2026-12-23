@@ -1,12 +1,12 @@
-# The weekly poll in the beta testers' Telegram group: "How was Lexigotchi this week?", every
+# The weekly poll in the players' Telegram group: "How was Lexigotchi this week?", every
 # Friday at 16:00 UTC, sent as @lexigotchi_bot. The question and its answers are PULSE_POLL in
 # .github/scripts/tester-note.mjs: the same every week, so one week's answers compare with the
 # next's. Anonymous, so a tester can say it was frustrating. The results are in the group itself.
 #
-# To pause it: Actions → Beta pulse → "…" → Disable workflow. Nothing to redeploy.
+# To pause it: Actions → Weekly pulse → "…" → Disable workflow. Nothing to redeploy.
 # Run it by hand (Run workflow) to see the poll it would send; tick "send" to send it now.
-# Secrets: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, the same two "Beta updates" uses.
-name: Beta pulse
+# Secrets: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, the same two "Player updates" uses.
+name: Weekly pulse
 
 on:
   schedule:

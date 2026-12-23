@@ -43,7 +43,7 @@ export function reportOf(m: TgMessage, args: string): NewReport | null {
     chatId: m.chat.id,
     messageId: m.message_id ?? null,
     reporterId: m.from?.id ?? m.chat.id,
-    reporterName: (anonymous ? null : plainName(m.from)) ?? (anonymous ? "an admin" : "a tester"),
+    reporterName: (anonymous ? null : plainName(m.from)) ?? (anonymous ? "an admin" : "a player"),
     text: cut(text, REPORT_MAX),
     // The largest size of the picture the report was typed under (Telegram lists them smallest first).
     photoFileId: m.photo?.at(-1)?.file_id ?? null,

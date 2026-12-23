@@ -12,11 +12,11 @@ holds the sizes, the `paths` patterns, and the index.
 
 ## What this is
 
-Phase 0 of Lexigotchi, a word-pet game on Base: collect living letters, raise them, and spell
+Lexigotchi is a word-pet game live on **Base mainnet** (`config/deployments.json`, chain ID 8453): collect living letters, raise them, and spell
 words nobody else can own. Any wallet plays on the web, and the same app runs as a Farcaster mini
 app. Next.js App Router + TS + Tailwind; `@neynar/react` + `@farcaster/miniapp-sdk` for the mini
 app; the sim and economy core are zero-runtime-dependency TS (`tsx`, `vitest`). `contracts/` is
-the Foundry suite, live on Base Sepolia (the test build) and not yet on mainnet. `/` is the landing
+the Foundry suite, live on Base mainnet (and rehearsed on Base Sepolia). `/` is the landing
 page (no wallet code); `/play` is the game and the mini app's `homeUrl`, laid out by width only
 (`game.md`); `/admin` is the operator console; `/collab/{slug}` is a company's pitch page
 (`collab.md`).
@@ -29,10 +29,10 @@ page (no wallet code); `/play` is the game and the mini app's `homeUrl`, laid ou
 - **No unapproved partner, name, logo, or color in the repository,** except the labeled pitch
   illustrations in `components/landing/collabPitches.ts` (decisions.md #69) and the Founding
   Partners both sides approved for `/` (`LandingPage.tsx`, `public/partners/`; #93), whose sets
-  stay private in Postgres until mainnet.
+  stay private in Postgres until reveal.
 - **The owner's word first** for: the whole-suite redeploy (its plan and its date), every post on X
   (through Typefully) but the two that post by themselves (the daily reveal and a Mythic word,
-  decisions.md #127), a Shop listing, a new sound, and the collab page's `TERMS`. Jake runs
+  decisions.md #127), a Shop listing, a new sound, and the collab page's `TERMS`. starl3xx runs
   production migrations.
 - **Never** make a new VAPID pair (it orphans every subscribed browser), print the answer chain's
   seed, or send a real mailbox broadcast to test (it reaches every active player at once).

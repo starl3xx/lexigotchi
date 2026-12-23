@@ -5,7 +5,7 @@
       "deployments": [
         {
           "chainId": 8453,
-          "address": "0xMAINNET_BOUNTY_TBD"
+          "address": "0x8eB2F0bBCC83b9D262168cF5f9DfDE7e42F2De00"
         }
       ],
       "abiPath": "../out/Bounty.sol/Bounty.json"

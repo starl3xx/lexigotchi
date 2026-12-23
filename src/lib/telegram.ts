@@ -14,7 +14,6 @@
  * registered by the "Telegram webhook" GitHub workflow.
  */
 import { timingSafeEqual } from "node:crypto";
-import { OPENS_LABEL } from "./opening";
 import { isPrelaunch } from "./site";
 import { signOf } from "./telegramSigns";
 
@@ -168,7 +167,7 @@ export function welcomeFor(update: TgUpdate, chatId: string): { caption: string;
   });
   if (names.length === 0) caption += "there";
   caption += isPrelaunch()
-    ? `! 👋 Welcome to Lexigotchi. The beta is closed, and the game opens on Base ${OPENS_LABEL}. We’ll say so right here.`
+    ? "! 👋 Welcome to Lexigotchi. The game is paused for maintenance on Base right now. We’ll say so right here as soon as it’s back."
     : "! 👋 Welcome to Lexigotchi. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.";
   return { caption, mentions };
 }

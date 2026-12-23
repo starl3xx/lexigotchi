@@ -94,17 +94,11 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   A test network tries a release on `npm run sets -- test-drop` (once; never prints its words).
   **The first-day gate** (`Words.sol`: `gatedUntil`, `setGate`, `claimSigner`, and a second `claim`
   that takes a voucher; `contracts/AUDIT.md`, fifth pass): for a set's first day a claim of one of
-  its words needs the server's voucher. **Built, merged, and NOT deployed: Base Sepolia's Words
-  predates it, and Words can't change after deploy.** Everything asks `hasGate()` first, which reads
-  the REGISTRY (`"wordsGate"` in `config/deployments*.json`, set true by the PR that records a
-  redeploy with the gate), never the contract: a failed read can't tell "no gate" from an RPC
+  its words needs the server's voucher. **Live on Base mainnet (`wordsGate: true`) and Base Sepolia (since the 2026-12-02 reset).** Everything asks `hasGate()` first, which reads
+  the REGISTRY (`"wordsGate"` in `config/deployments*.json`), never the contract: a failed read can't tell "no gate" from an RPC
   hiccup, and reading a hiccup as "no gate" would plan a release with no gate. For the same reason
-  a gate that can't be read is never "no gate": no release plan, and no mark of a release. Until
-  the redeploy the voucher route answers `not_gated`, the proof route never says `gate`, and a
-  release is the root alone. The redeploy is
-  the whole suite and resets the test build: never run it without the owner's word on the plan and
-  the date (`docs/next-redeploy.md`; the date he set on 2026-11-27: Tuesday
-  2026-12-01, after the 00:05 UTC keeper run). `POST /api/sets/voucher`
+  a gate that can't be read is never "no gate": no release plan, and no mark of a release. On any older suite without the gate, the voucher route answers `not_gated`, the proof route never says `gate`, and a
+  release is the root alone. `POST /api/sets/voucher`
   (`lib/sets/voucher.ts` pure, `lib/db/setVouchers.ts`, table `set_vouchers`, migration 0022): a
   verified profile (`resolveFreeIdentity`) that PROVES the wallet is its own (its profile session,
   or a Farcaster sign-in Farcaster ties to the profile: unlike the free snack, this voucher spends

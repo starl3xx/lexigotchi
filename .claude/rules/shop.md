@@ -29,8 +29,8 @@ the root.** Keep the file under 38,000 characters: Claude Code reads only the st
 one (`tests/claude-rules.test.ts`). A "see X" that names no file points to a paragraph in
 another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its bold lead.
 
-  **The Shop** (decisions.md #22; on Base Sepolia, since the reset of 2026-12-02, five of the six faces, the Gondola switched off (decisions.md #86): see "The Shop's scenes" in `faces.md`): cosmetics for USDC on
-  Base, `contracts/src/Shop.sol` (registry EMPTY at deploy; a sale sends 80% straight to the revenue
+  **The Shop** (decisions.md #22; live on Base mainnet and Base Sepolia with five of the six faces, the Gondola switched off (decisions.md #86): see "The Shop's scenes" in `faces.md`): cosmetics for USDC on
+  Base, `contracts/src/Shop.sol` (a sale sends 80% straight to the revenue
   wallet and swaps the rest to $WORD through `adapters/UniV4UsdcWordAdapter` into ROYALTY, in the same
   transaction; a failed swap waits in the Shop for `sweep`, which the keeper's `fees` job runs; the
   floor reads Letters' `packPrice` peg; a purchase must hold `MIN_SWAP_GAS` for its swap, or a wallet's
@@ -62,8 +62,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Sepolia route is `MockUsdcWordAdapter` (the peg's rate; it mints test $WORD, so it needs no
   funding; its owner can `setBroken` to exercise a deferred swap). Admin: the Shop tab (revenue to
   date, $WORD to the pool, waiting USDC, sales per item, settings, the transaction builders;
-  `/api/admin/shop`) and the System switch list. **Switched on in production (the Sepolia build) by
-  #208**, with `NEXT_PUBLIC_SHOP_ENABLED=true` in Vercel Production; unset it and merge to hide it.
+  `/api/admin/shop`) and the System switch list. **Switched on in production**, with `NEXT_PUBLIC_SHOP_ENABLED=true` in Vercel Production; unset it and merge to hide it.
 
 - **The Shop is a screen with categories** (decisions.md #55; starl3xx, 2026-11-27: "the Shop should be
   its own tab instead of a popup, since we'll eventually add more things and categories (card faces
@@ -85,7 +84,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   face. Three things the words never promise: the owner can raise a limit later, the limit counts
   purchases and not players (the game sells a face once to a profile; the contract would sell it
   twice), and a sold-out item stays with everyone who has it. The player docs have a Shop page
-  (`docs-site/shop.mdx`): the Collector’s case is its first accessory (2026-12-02, decisions.md #90: item 7 on Base Sepolia, its $1 a word through ItemFees, the registry's `shop.itemFees`). It names the faces the Shop lists (Outer Space, the Sea Floor, Night Rooftop, the Zen Garden, Synthwave): a newly listed face joins that sentence, and one nobody can get yet is never named there (`tests/faces-not-out-yet.test.ts`).
+  (`docs-site/shop.mdx`): the Collector’s case is its first accessory (decisions.md #90: item 6 on Base mainnet and item 7 on Base Sepolia, its $1 a word through ItemFees, the registry's `shop.itemFees`). It names the faces the Shop lists (Outer Space, the Sea Floor, Night Rooftop, the Zen Garden, Synthwave): a newly listed face joins that sentence, and one nobody can get yet is never named there (`tests/faces-not-out-yet.test.ts`).
   **An item opens** (the same decision; starl3xx: "I should be able to click items and see more
   info about them, see them at higher size, etc"): one tap on its card opens
   `sheets/ShopItemSheet` (sheet kind `shopItem`, a `wide` dialog on a computer): the thing large,

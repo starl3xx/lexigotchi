@@ -145,8 +145,9 @@ export function ConnectPanel() {
         <div className="mt-4">
           {chainRefused ? (
             <p className="rounded-xl border-2 border-ink/20 bg-paper-dark/40 p-3 text-sm text-ink/70">
-              Your Farcaster wallet doesn’t support {NETWORK.name}, the test network this beta runs on. Connect another wallet
-              below. When the game launches on Base, your Farcaster wallet connects on its own.
+              {NETWORK.isTestnet
+                ? `Your Farcaster wallet doesn’t support ${NETWORK.name}, the test network this beta runs on. Connect another wallet below. When the game launches on Base, your Farcaster wallet connects on its own.`
+                : `Your Farcaster wallet didn’t connect to ${NETWORK.name}. Connect another wallet below.`}
             </p>
           ) : (
             <>

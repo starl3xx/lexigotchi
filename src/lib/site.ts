@@ -6,7 +6,7 @@
  * is domain-specific (signed for lexigotchi.fun) and baked into `farcasterManifest()` below; the
  * FARCASTER_HEADER / FARCASTER_PAYLOAD / FARCASTER_SIGNATURE env vars override it if needed.
  */
-export const SITE_URL = (process.env.NEXT_PUBLIC_URL ?? "https://lexigotchi.vercel.app").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_URL ?? "https://lexigotchi.fun").replace(/\/$/, "");
 export const SPLASH_BG = "#f4ead2"; // game's aged-paper cream
 /** The game's own X account. Posts go out through Typefully (social set 372033), not the X API. */
 export const X_HANDLE = "lexigotchi";

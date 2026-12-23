@@ -71,7 +71,7 @@ tiebreak. Common is the least rare 50% (a floor cut), Uncommon runs to 80%, the
 > Claiming the whole dictionary once: $4,050.00, against
 > $2,191.00 at the old flat fee.
 
-> Note: the cuts fall at floor(N × .50/.80/.95/.99), so each count is exact, and `npm test` pins all five.
+> Note: Common and Uncommon fall at floor(N × 0.5 / 0.8), Mythic is fixed at the rarest 50 words, Legendary at the next 200, and Rare is everything between (decisions.md #105); `npm test` pins all five.
 > (The spec's Appendix B was written for 4,438 words: 2,219 / 1,330 / 667 / 177 / 45.)
 
 ### The 50 Mythic words (rarest first)

@@ -46,7 +46,7 @@ export function BroadcastTab() {
       waits: "the jackpot",
       build: jackpot
         ? () =>
-            `🏆 Today's Lexigotchi jackpot: ${jackpot}.\n\nHold the day's secret word, staked and awake, and the whole pot is yours. Raise your letters, claim your word, check in daily. ↓`
+            `🏆 Today’s Lexigotchi jackpot: ${jackpot}.\n\nHold the day’s secret word, staked and awake, and the whole pot is yours. Raise your letters, claim your word, check in daily. ↓`
         : null,
     },
     {
@@ -54,7 +54,7 @@ export function BroadcastTab() {
       waits: "this week’s bounty theme",
       build: theme
         ? () =>
-            `🎯 This week's Lexigotchi bounty theme: ${theme.name}.\n\nHold a match, staked and awake, and you share the bounty pool when the period ends. Go claim one. ↓`
+            `🎯 This week’s Lexigotchi bounty theme: ${theme.name}.\n\nHold a match, staked and awake, and you share the bounty pool when the period ends. Go claim one. ↓`
         : null,
     },
     {

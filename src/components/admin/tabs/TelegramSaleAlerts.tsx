@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import type { TelegramSalesState } from "@/app/api/admin/telegram/sales/route";
 import { SALE_ALERT_LIMITS, checkSaleAlertSettings, type SaleAlertSettings } from "@/lib/telegramSaleSettings";
+import { NETWORK } from "@/lib/onchain/network";
 import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { when } from "../time";
@@ -102,7 +103,7 @@ export function TelegramSaleAlerts() {
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
           The bot posts in the Telegram group when something sells on the Market, one post per purchase, within half an hour of it. Each kind is posted
-          when what the buyer paid for it adds up to at least its floor, at $WORD&apos;s value now (test $WORD counts at real $WORD&apos;s value); a
+          when what the buyer paid for it adds up to at least its floor, at $WORD&apos;s value now{NETWORK.isTestnet ? " (test $WORD counts at real $WORD’s value)" : ""}; a
           floor of 0 posts every sale of that kind. The post gives the word or letters and the $WORD paid, never a dollar figure, and names nobody.
         </span>
       </Banner>

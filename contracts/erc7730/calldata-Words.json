@@ -5,7 +5,7 @@
       "deployments": [
         {
           "chainId": 8453,
-          "address": "0xMAINNET_WORDS_TBD"
+          "address": "0x9DB7dF19728Ea1F3CA5baDF72E803985e8025947"
         }
       ],
       "abiPath": "../out/Words.sol/Words.json"

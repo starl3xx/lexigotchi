@@ -95,7 +95,7 @@ export function MoreScreen() {
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink/70">
             {telegramEnabled
-              ? "Get reminders from the Lexigotchi bot in Telegram, and join the player group for letter trades, drops, and beta updates."
+              ? "Get reminders from the Lexigotchi bot in Telegram, and join the player group for letter trades, drops, and weekend Letterpress updates."
               : "Join the player group for letter trades, word shares, drops, and weekend Letterpress updates."}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

@@ -1,18 +1,16 @@
-# ERC-7730 clear-signing metadata (drafts)
+# ERC-7730 clear-signing metadata
 
 Plain-English wallet prompts for every player-facing transaction — "Purchase a 5-pack of
-letters" instead of `commitPack(uint256)`. Jake's call (2026-08-13): we want this at mainnet.
+letters" instead of `commitPack(uint256)`. starl3xx’s call (2026-08-13): ship clear signing for
+Base mainnet wallets.
 
-These are DRAFTS against the current ABIs. They cannot be submitted yet because the registry
-keys on deployed addresses and the suite only exists on Sepolia (chainId 8453 addresses are
-`0xMAINNET_*_TBD` placeholders).
+Every `deployments[].address` is populated from the live Base mainnet registry
+(`config/deployments.json`, chainId 8453).
 
-## At mainnet
+## Submitting to Ledger’s registry
 
-1. Fill every `deployments[].address` from the mainnet registry (config/deployments.json).
-2. Validate: `pipx run erc7730 lint contracts/erc7730/` (Ledger's linter; schema drift is
-   likely between now and then — fix what it flags).
-3. PR the files into github.com/LedgerHQ/clear-signing-erc7730-registry under
+1. Validate: `pipx run erc7730 lint contracts/erc7730/` (fix any schema drift the linter flags).
+2. PR the files into `github.com/LedgerHQ/clear-signing-erc7730-registry` under
    `registry/lexigotchi/`.
 
 Coverage: Letters (packs, dailies, reveal), Words (claim, dissolve), Rolls, Staking

@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/LedgerHQ/clear-signing-erc7730-registry/master/specs/erc7730-v1.schema.json",
   "context": {
     "contract": {
-      "deployments": [{ "chainId": 8453, "address": "0xMAINNET_LETTERS_TBD" }],
+      "deployments": [{ "chainId": 8453, "address": "0xA4b2b360Ca23DC86236342C0C1e144E0B1D7219f" }],
       "abiPath": "../out/Letters.sol/Letters.json"
     }
   },

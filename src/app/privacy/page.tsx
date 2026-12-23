@@ -113,7 +113,7 @@ export default function PrivacyPage() {
           If you link Telegram, we keep your Telegram ID and your name as it was when you linked, so the Lexigotchi bot can send your
           reminders as a private message. If you report a bug with the bot’s <code>/bug</code> command, we keep what you wrote, your
           Telegram name and ID, where you wrote it, and a reference to any screenshot you attached, so we can tell you when it is fixed.
-          The bot is an administrator of the testers’ group, so Telegram sends it every message there. It acts only on people joining
+          The bot is an administrator of the players’ Telegram group, so Telegram sends it every message there. It acts only on people joining
           and on commands, and of the group’s messages it keeps only the bug reports sent to it.
         </p>
         <p>
@@ -166,7 +166,7 @@ export default function PrivacyPage() {
           <li>which words and letters each wallet holds, the leaderboards, jackpot wins, and what your words have earned;</li>
           <li>“Found by” your name, and how long you have held the word, on a word card’s back;</li>
           <li>
-            in the testers’ Telegram group: the bot greets new members by name, names a player who makes a Mythic word or wins the
+            in the players’ Telegram group: the bot greets new members by name, names a player who makes a Mythic word or wins the
             jackpot, answers <code>/word</code> with the word’s holder, and tags a linked player in <code>/leaderboard</code> and in its
             post about a Mythic word they made, unless they turned that off in their profile;
           </li>

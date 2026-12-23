@@ -5,7 +5,7 @@
       "deployments": [
         {
           "chainId": 8453,
-          "address": "0xMAINNET_STAKING_TBD"
+          "address": "0xBe690832564dBb5534EB83B210d80652579fE377"
         }
       ],
       "abiPath": "../out/Staking.sol/Staking.json"

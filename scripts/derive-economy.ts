@@ -96,7 +96,7 @@ md += `
 `;
 
 md += `
-> Note: the cuts fall at floor(N × .50/.80/.95/.99), so each count is exact, and \`npm test\` pins all five.
+> Note: Common and Uncommon fall at floor(N × ${COMMON_SHARE} / ${UNCOMMON_CUMULATIVE_SHARE}), Mythic is fixed at the rarest ${MYTHIC_COUNT} words, Legendary at the next ${LEGENDARY_COUNT}, and Rare is everything between (decisions.md #105); \`npm test\` pins all five.
 > (The spec's Appendix B was written for 4,438 words: 2,219 / 1,330 / 667 / 177 / 45.)
 
 ### The ${MYTHICS.length} Mythic words (rarest first)
