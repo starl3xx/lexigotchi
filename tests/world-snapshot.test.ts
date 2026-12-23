@@ -15,6 +15,7 @@ vi.mock("@/lib/world", () => ({
     return new Promise((resolve) => chain.release.push(() => resolve(snap)));
   },
   readYieldPot: async () => 100,
+  readBountyPot: async () => 100,
   scanDraws: async () => ({ drawn: {}, draws: [] }),
   buildLeaderboards: () => ({}),
   buildMonthlyLeaderboards: () => ({}),

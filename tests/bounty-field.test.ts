@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bountyFieldOf, bountyFieldText, currentField, nextCommonShare, shareOf } from "@/lib/bountyField";
+import { bountyFieldOf, bountyFieldText, bountyPotOf, currentField, nextCommonShare, shareOf } from "@/lib/bountyField";
 import { bountyLeaves, bountyWeight, type KeeperWord } from "@/lib/keeper/shares";
 import { bountyText } from "@/lib/telegramCommands";
 import { currentBountyPeriod, resolveThemeForPeriod } from "@/lib/bountyThemes";
@@ -27,7 +27,7 @@ const words = [
 const POT = 312_633_000;
 const fieldOf = (ws: KeeperWord[], matches: (w: string) => boolean = () => true) =>
   bountyFieldOf({
-    period: 7, theme: 3, matches,
+    period: 7, theme: 3, matches, pot: POT,
     weights: Object.fromEntries(ws.map((w) => [w.word, bountyWeight(w, wordTier)])),
     owners: Object.fromEntries(ws.map((w) => [w.word, w.owner])),
     accountOf: (a) => (a === C ? B : a), // C is linked to B
@@ -56,19 +56,28 @@ describe("the bounty's field", () => {
 
   it("says who is in, then the player's own words' share, or one more Common word's", () => {
     const next = fmtWord(nextCommonShare(field, POT));
-    expect(bountyFieldText(field, POT)).toEqual(["3 words from 2 players are in so far.", `If the week ended now, one more Common word would get about ${next} $WORD.`]);
-    expect(bountyFieldText(field, POT, [c1])[1]).toBe(`If the week ended now, your word would get about ${fmtWord(shareOf(field, POT, [c1]))} $WORD.`);
-    expect(bountyFieldText(field, POT, [c1, c2], "test $WORD")[1]).toMatch(/your 2 words would get about \S+ test \$WORD\.$/);
+    expect(bountyFieldText(field)).toEqual(["3 words from 2 players are in so far.", `If the week ended now, one more Common word would get about ${next} $WORD.`]);
+    expect(bountyFieldText(field, [c1])[1]).toBe(`If the week ended now, your word would get about ${fmtWord(shareOf(field, POT, [c1]))} $WORD.`);
+    expect(bountyFieldText(field, [c1, c2], "test $WORD")[1]).toMatch(/your 2 words would get about \S+ test \$WORD\.$/);
     // an asleep word of the player's gets nothing, so the line is the newcomer's
-    expect(bountyFieldText(field, POT, [c4])[1]).toContain("one more Common word");
-    expect(bountyFieldText(fieldOf([words[1]]), POT)[0]).toBe("1 word from 1 player is in so far.");
+    expect(bountyFieldText(field, [c4])[1]).toContain("one more Common word");
+    expect(bountyFieldText(fieldOf([words[1]]))[0]).toBe("1 word from 1 player is in so far.");
   });
 
-  it("with nobody in, and with no pool read", () => {
+  it("with nobody in, and with no pot for this week", () => {
     const none = fieldOf([]);
-    expect(bountyFieldText(none, POT)).toEqual(["No matching word is in yet.", `If the week ended now, one Common word would get about ${fmtWord(POT)} $WORD.`]);
-    expect(bountyFieldText(field, null)).toHaveLength(1);
-    expect(bountyFieldText(field, 0)).toHaveLength(1);
+    expect(bountyFieldText(none)).toEqual(["No matching word is in yet.", `If the week ended now, one Common word would get about ${fmtWord(POT)} $WORD.`]);
+    expect(bountyFieldText({ ...field, pot: null })).toHaveLength(1);
+    expect(bountyFieldText({ ...field, pot: 0 })).toHaveLength(1);
+  });
+
+  it("never splits last week's money: no pot on a week's first day until last week is paid", () => {
+    const first = 2973 * 7; // a Thursday
+    expect(bountyPotOf(500, first, false)).toBeNull();
+    expect(bountyPotOf(120, first, true)).toBe(120);
+    // after the first day the keeper never opens it (bountyPeriodToSettle), so its money rolled forward
+    expect(bountyPotOf(500, first + 1, false)).toBe(500);
+    expect(bountyPotOf(500, first - 1, false)).toBe(500);
   });
 
   it("is dropped when it is about another week or theme", () => {
@@ -85,7 +94,7 @@ describe("the bot's /bounty", () => {
   const field = { ...fieldOf(words), period, theme: resolveThemeForPeriod(period) };
 
   it("ends on who is in and the estimate", () => {
-    expect(bountyText(POT, now, undefined, field).split("\n").slice(-2)).toEqual(bountyFieldText(field, POT));
+    expect(bountyText(POT, now, undefined, field).split("\n").slice(-2)).toEqual(bountyFieldText(field));
   });
 
   it("says nothing of who is in when it, or the theme, couldn't be read, or it is last week's", () => {
@@ -100,6 +109,6 @@ describe("the bounty card", () => {
     const src = readFileSync("src/components/game/screens/BountySection.tsx", "utf8");
     expect(src).toContain("if (!state.chainBacked || state.bountyThemeKnown === false) return null;");
     expect(src).toContain("if (!field) return null;");
-    expect(src).toContain("bountyFieldText(field, state.potsKnown ? state.bountyPool : null, mine, wordUnit(state))");
+    expect(src).toContain("bountyFieldText(field, mine, wordUnit(state))");
   });
 });

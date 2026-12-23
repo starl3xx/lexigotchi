@@ -20,10 +20,12 @@ import { scanAllWords } from "@/lib/keeper/scan";
 import { bountyWeight, yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { answerChainAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
+import { answerChainAbi, bountyAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
 import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
+import { bountyPotOf } from "@/lib/bountyField";
+import { currentBountyPeriod } from "@/lib/bountyThemes";
 import type { BoardKey } from "@/lib/boardInfo";
 
 const TRANSFER_SINGLE = parseAbiItem(
@@ -282,6 +284,22 @@ export async function readYieldPot(): Promise<number> {
     functionName: "poolBalance",
   })) as bigint;
   return (Number(pool / 10n ** 12n) / 1e6) * DEFAULT_PARAMS.staking.dailyDistributionRate;
+}
+
+/**
+ * What this week's bounty would split now, in whole $WORD, or null while the bucket may still hold
+ * last week's (lib/bountyField `bountyPotOf`). One multicall, so the bucket and last week's epoch
+ * are read at the same block.
+ */
+export async function readBountyPot(nowMs: number): Promise<number | null> {
+  const [bucket, last] = await getPublicClient().multicall({
+    allowFailure: false,
+    contracts: [
+      { address: addressOf("feeRouter"), abi: feeRouterAbi, functionName: "bountyBalance" },
+      { address: addressOf("bounty"), abi: bountyAbi, functionName: "epochs", args: [BigInt(currentBountyPeriod(nowMs) - 1)] },
+    ],
+  }) as unknown as [bigint, readonly [string, bigint, bigint, bigint, boolean, bigint]];
+  return bountyPotOf(toWholeWord(bucket), Math.floor(nowMs / 86_400_000), last[4]);
 }
 
 /** One past day of the jackpot, as /api/world serves it (lib/jackpotDraws `PastDraw` in whole $WORD). */

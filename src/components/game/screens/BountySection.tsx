@@ -131,7 +131,7 @@ function InSoFar() {
   const field = currentField(world?.bounty, currentBountyPeriod(Date.now()), state.bountyTheme);
   if (!field) return null;
   const mine = Object.keys(field.weights).filter((w) => wallets.has(world?.owners?.[w] ?? ""));
-  const [who, share] = bountyFieldText(field, state.potsKnown ? state.bountyPool : null, mine, wordUnit(state));
+  const [who, share] = bountyFieldText(field, mine, wordUnit(state));
   return (
     <div data-bounty-field className="mt-2 border-t-2 border-ink/10 pt-2 text-sm leading-snug">
       <p className="font-medium">{who}</p>

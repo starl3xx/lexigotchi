@@ -17,6 +17,7 @@ import {
   buildLeaderboards,
   buildMonthlyLeaderboards,
   readYieldPot,
+  readBountyPot,
   scanDraws,
   scanWorld,
   type BoardKey,
@@ -102,13 +103,15 @@ let inflight: Promise<WorldNow> | null = null;
 async function build(): Promise<WorldNow> {
   // The pot and the past days are extras (the Market, the Jackpot page): a failed read leaves them
   // out, never the world.
-  const [snap, links, pot, past, book, themes] = await Promise.all([
+  const nowMs = Date.now();
+  const [snap, links, pot, past, book, themes, bountyPot] = await Promise.all([
     scanWorld(),
     loadLinkMap(),
     readYieldPot().catch(() => null),
     scanDraws().catch(() => undefined),
     loadSets().catch(() => null),
     readBountyThemeOverridesStrict(NETWORK.id).then((overrides) => ({ overrides })).catch(() => null),
+    readBountyPot(nowMs).catch(() => null),
   ]);
   // A round whose word is held back shows no word until its set is released, and a held word is in
   // no list of drawn words (decisions.md #97). Sets that can't be read hide every rolled-over word.
@@ -156,9 +159,9 @@ async function build(): Promise<WorldNow> {
   const { profiles, resolved } = await playerFaces(shown);
   const lookedUpFaces = new Set([...(resolved ?? [])].map((a) => a.toLowerCase()));
   const yieldToday = pot === null ? undefined : { pot, weight: snap.yieldWeight };
-  const period = currentBountyPeriod(Date.now());
+  const period = currentBountyPeriod(nowMs);
   const theme = themes && resolveThemeForPeriod(period, themes.overrides);
-  const bounty = theme === null ? undefined : bountyFieldOf({ period, theme, weights: snap.bountyWeights, owners, matches: THEMES[theme].test, accountOf: links.accountOf });
+  const bounty = theme === null ? undefined : bountyFieldOf({ period, theme, weights: snap.bountyWeights, owners, matches: THEMES[theme].test, accountOf: links.accountOf, pot: bountyPot });
   const raised = Object.fromEntries(snap.words.map((x) => [x.word, x.raised]));
   return {
     body: {

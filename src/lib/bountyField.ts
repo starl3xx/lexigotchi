@@ -19,6 +19,23 @@ export interface BountyField {
   weights: Record<string, number>;
   /** How many players hold them: a player's linked wallets count once. */
   players: number;
+  /**
+   * The $WORD this week's split would draw on now, or null: it couldn't be read, or the bucket may
+   * still hold LAST week's bounty (`bountyPotOf`). Null gives no estimate.
+   */
+  pot: number | null;
+}
+
+/**
+ * This week's pot, from the whole bucket. The keeper pays a week out on the first day of the next
+ * (`bountyPeriodToSettle`), so on that day, until last week's epoch is open, the bucket may be money
+ * already owed to last week's words: null. (A week nobody matched never opens and does roll
+ * forward; that can't be told from a late payout until the day is over, so it waits too.) After the
+ * first day the keeper never opens it, so its money has rolled forward and the whole bucket is this
+ * week's.
+ */
+export function bountyPotOf(bucket: number, day: number, lastWeekOpened: boolean, periodDays: number = DEFAULT_PARAMS.bounty.periodDays): number | null {
+  return day % periodDays === 0 && !lastWeekOpened ? null : bucket;
 }
 
 export function bountyFieldOf(o: {
@@ -29,6 +46,7 @@ export function bountyFieldOf(o: {
   owners: Readonly<Record<string, string>>;
   matches: (word: string) => boolean;
   accountOf: (address: string) => string;
+  pot: number | null;
 }): BountyField {
   const inIt = Object.entries(o.weights).filter(([word, weight]) => weight > 0 && o.matches(word));
   return {
@@ -36,6 +54,7 @@ export function bountyFieldOf(o: {
     theme: o.theme,
     weights: Object.fromEntries(inIt),
     players: new Set(inIt.map(([word]) => o.accountOf(o.owners[word]).toLowerCase())).size,
+    pot: o.pot,
   };
 }
 
@@ -61,9 +80,10 @@ export function nextCommonShare(field: BountyField, pot: number): number {
 /**
  * The two lines: how many words and players are in, then what the reader's own words would get, or,
  * with none in (and always from the bot, which answers a whole group), what a Common word would.
- * `pot` null (unread) or empty: no amount.
+ * No pot for this week (`field.pot` null) or an empty one: no amount.
  */
-export function bountyFieldText(field: BountyField, pot: number | null, mine: readonly string[] = [], unit = "$WORD"): string[] {
+export function bountyFieldText(field: BountyField, mine: readonly string[] = [], unit = "$WORD"): string[] {
+  const { pot } = field;
   const n = Object.keys(field.weights).length;
   const lines = [
     n === 0

@@ -198,7 +198,7 @@ export function bountyText(
   if (pot !== null) lines.push(`The pool is ${fmtWord(pot)} $WORD.`);
   lines.push(`The week ends in ${spanText(ends - nowSeconds)}. Every matching word that is staked and not asleep then shares the pool.`);
   const now = overrides === null ? null : currentField(field, period, resolveThemeForPeriod(period, overrides));
-  if (now) lines.push(...bountyFieldText(now, pot));
+  if (now) lines.push(...bountyFieldText(now));
   return lines.join("\n");
 }
 
