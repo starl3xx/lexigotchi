@@ -126,10 +126,10 @@ export function statusText(f: StatusFacts): string {
   lines.push("The chain is answering.");
   if (f.lastDrawDay === null) return lines.join("\n");
   const { state, behind } = drawState(f.chainTime, f.lastDrawDay);
-  if (state === "never") lines.push("The jackpot hasn’t had its first draw yet.");
-  else if (state === "done") lines.push("Today’s jackpot draw is done.");
-  else if (state === "due") lines.push("Today’s jackpot draw is due any minute.");
-  else lines.push(`The daily run is behind: the last jackpot draw was ${behind} ${behind === 1 ? "day" : "days"} ago.`);
+  if (state === "never") lines.push("The first secret word hasn’t been revealed yet.");
+  else if (state === "done") lines.push("Today’s secret word is out.");
+  else if (state === "due") lines.push("Today’s secret word is due any minute.");
+  else lines.push(`The daily run is behind: the last secret word was revealed ${behind} ${behind === 1 ? "day" : "days"} ago.`);
   return lines.join("\n");
 }
 
@@ -159,12 +159,12 @@ export function jackpotText(f: JackpotFacts, nowSeconds: number): string {
   // After midnight and before the day's draw, the next word is today's, not tomorrow's.
   const draw = f.lastDrawDay === null ? null : drawState(nowSeconds, f.lastDrawDay).state;
   if (draw === "due") lines.push("Today’s secret word is due any minute.");
-  else if (draw === "behind") lines.push("Today’s draw is late: the daily run is behind.");
+  else if (draw === "behind") lines.push("Today’s reveal is late: the daily run is behind.");
   else lines.push(`The next secret word is revealed just after midnight UTC, in about ${spanText(DAY - (nowSeconds % DAY))}.`);
-  if (f.last === null) lines.push("There hasn’t been a draw yet.");
+  if (f.last === null) lines.push("No secret word has been revealed yet.");
   else if (f.last) {
-    const word = f.last.word ? `Last draw: ${f.last.word}. ` : "Last draw: ";
-    if (f.last.held) lines.push(`Last draw: the word is ${HELD_DAY_SHORT_BOT}, so nobody could hold it and the pot rolled over.`);
+    const word = f.last.word ? `Last reveal: ${f.last.word}. ` : "Last reveal: ";
+    if (f.last.held) lines.push(`Last reveal: the word is ${HELD_DAY_SHORT_BOT}, so nobody could hold it and the pot rolled over.`);
     else if (f.last.winner) lines.push(`${word}${f.last.winner.name} held ${f.last.word ? "it" : "the word"} and won ${fmtWord(f.last.winner.amount)} $WORD.`);
     else lines.push(`${word}${f.last.word ? "Nobody held it" : "nobody held the word"} staked and awake, so the pot rolled over.`);
   }

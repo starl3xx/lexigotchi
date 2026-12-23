@@ -122,16 +122,16 @@ describe("/status", () => {
 
   it("says the game is up and the day's draw is done", () => {
     expect(statusText({ ...live, chainTime: at(3600), lastDrawDay: today })).toBe(
-      "Lexigotchi is running on Base Sepolia (a test network).\nThe chain is answering.\nToday’s jackpot draw is done.",
+      "Lexigotchi is running on Base Sepolia (a test network).\nThe chain is answering.\nToday’s secret word is out.",
     );
     expect(statusText({ network: "Base", testnet: false, chainBacked: true, chainTime: at(3600), lastDrawDay: today }).split("\n")[0]).toBe("Lexigotchi is running on Base.");
   });
 
   it("gives the daily run a few minutes after midnight, then says it is behind", () => {
-    expect(statusText({ ...live, chainTime: at(4 * 60), lastDrawDay: today - 1 })).toMatch(/Today’s jackpot draw is due any minute\.$/);
-    expect(statusText({ ...live, chainTime: at(3600), lastDrawDay: today - 1 })).toMatch(/The daily run is behind: the last jackpot draw was 1 day ago\.$/);
-    expect(statusText({ ...live, chainTime: at(4 * 60), lastDrawDay: today - 3 })).toMatch(/the last jackpot draw was 3 days ago\.$/);
-    expect(statusText({ ...live, chainTime: at(3600), lastDrawDay: 0 })).toMatch(/The jackpot hasn’t had its first draw yet\.$/);
+    expect(statusText({ ...live, chainTime: at(4 * 60), lastDrawDay: today - 1 })).toMatch(/Today’s secret word is due any minute\.$/);
+    expect(statusText({ ...live, chainTime: at(3600), lastDrawDay: today - 1 })).toMatch(/The daily run is behind: the last secret word was revealed 1 day ago\.$/);
+    expect(statusText({ ...live, chainTime: at(4 * 60), lastDrawDay: today - 3 })).toMatch(/the last secret word was revealed 3 days ago\.$/);
+    expect(statusText({ ...live, chainTime: at(3600), lastDrawDay: 0 })).toMatch(/The first secret word hasn’t been revealed yet\.$/);
   });
 
   it("never guesses: a chain that didn't answer is said, and an unread draw day is left out", () => {
@@ -152,11 +152,11 @@ describe("/jackpot", () => {
       [
         "The jackpot is 1.20M $WORD.",
         "The next secret word is revealed just after midnight UTC, in about 3 h 12 min.",
-        "Last draw: CRANE. Nobody held it staked and awake, so the pot rolled over.",
+        "Last reveal: CRANE. Nobody held it staked and awake, so the pot rolled over.",
         "Every word that is staked and awake is in the running.",
       ].join("\n"),
     );
-    expect(jackpotText({ pot: 512, last: { word: "CRANE", winner: { name: "ann", amount: 96_300 } }, ...drawn }, now)).toContain("Last draw: CRANE. ann held it and won 96.3K $WORD.");
+    expect(jackpotText({ pot: 512, last: { word: "CRANE", winner: { name: "ann", amount: 96_300 } }, ...drawn }, now)).toContain("Last reveal: CRANE. ann held it and won 96.3K $WORD.");
   });
 
   it("agrees with /status in the minutes after midnight: the next word is today's until the draw has run", () => {
@@ -167,7 +167,7 @@ describe("/jackpot", () => {
     expect(jackpotText(facts, justAfter)).not.toMatch(/in about/);
     // an hour on with no draw, both say the run is behind
     expect(drawState(justAfter + 3600, today).state).toBe("behind");
-    expect(jackpotText(facts, justAfter + 3600)).toContain("Today’s draw is late: the daily run is behind.");
+    expect(jackpotText(facts, justAfter + 3600)).toContain("Today’s reveal is late: the daily run is behind.");
     // and once it has run, the countdown is to tomorrow's
     expect(jackpotText({ ...facts, lastDrawDay: today + 1 }, justAfter)).toContain("in about 23 h 58 min.");
     // an unread draw day guesses nothing: the plain countdown
@@ -175,15 +175,15 @@ describe("/jackpot", () => {
   });
 
   it("names no word it couldn't match to the draw", () => {
-    expect(jackpotText({ pot: 1, last: { word: null, winner: null }, ...drawn }, now)).toContain("Last draw: nobody held the word staked and awake, so the pot rolled over.");
-    expect(jackpotText({ pot: 1, last: { word: null, winner: { name: "0x12ab…cdef", amount: 5 } }, ...drawn }, now)).toContain("Last draw: 0x12ab…cdef held the word and won 5 $WORD.");
+    expect(jackpotText({ pot: 1, last: { word: null, winner: null }, ...drawn }, now)).toContain("Last reveal: nobody held the word staked and awake, so the pot rolled over.");
+    expect(jackpotText({ pot: 1, last: { word: null, winner: { name: "0x12ab…cdef", amount: 5 } }, ...drawn }, now)).toContain("Last reveal: 0x12ab…cdef held the word and won 5 $WORD.");
   });
 
-  it("says there has been no draw, and leaves out what it couldn't read", () => {
-    expect(jackpotText({ pot: 0, last: null, lastDrawDay: 0 }, now)).toContain("There hasn’t been a draw yet.");
+  it("says there has been no reveal, and leaves out what it couldn't read", () => {
+    expect(jackpotText({ pot: 0, last: null, lastDrawDay: 0 }, now)).toContain("No secret word has been revealed yet.");
     const unread = jackpotText({ pot: null, last: undefined, lastDrawDay: null }, now);
     expect(unread).toContain("I can’t read the pot right now.");
-    expect(unread).not.toMatch(/Last draw|hasn’t been a draw/);
+    expect(unread).not.toMatch(/Last reveal|has been revealed yet/);
     // an empty pot is a fact, not a failed read
     expect(jackpotText({ pot: 0, last: undefined, ...drawn }, now)).toContain("The jackpot is 0 $WORD.");
   });

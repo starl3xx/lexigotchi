@@ -503,7 +503,7 @@ export function LandingPage({
               </>
             }
           >
-            {RAREST_LETTER.char}’s, ever
+            {RAREST_LETTER.char}’s in packs
           </Stat>
           <Stat figure={FREE_TO_START}>free letters to start</Stat>
         </div>

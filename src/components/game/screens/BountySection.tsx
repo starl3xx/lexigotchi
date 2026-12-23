@@ -165,7 +165,7 @@ export function BountySection() {
             {state.potsKnown && <UsdLine word={POOL} className="mt-0.5" />}
           </div>
           {!state.chainBacked && (
-            <div className="text-right">
+            <div data-practice-only className="text-right">
               <div className="fig text-lg">~{fmtWord(POOL * share)}</div>
               <div className="text-xs text-ink/70">your projected cut</div>
             </div>
@@ -214,6 +214,7 @@ export function BountySection() {
       )}
 
       {!state.chainBacked && (
+      <div data-practice-only>
       <Card>
         <SectionTitle>Bounty leaderboard</SectionTitle>
         <div className="space-y-1.5">
@@ -233,6 +234,7 @@ export function BountySection() {
             ))}
         </div>
       </Card>
+      </div>
       )}
     </section>
   );
