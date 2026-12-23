@@ -173,6 +173,8 @@ async function main() {
   for (const [size, file] of [[1024, "public/icon.png"], [512, "public/icon-512.png"], [192, "public/icon-192.png"], [192, "docs-site/favicon.png"]] as const) {
     await shot(a, size, join(ROOT, file), true);
   }
+  // B as a static 192 px square for circular profile avatars in the app (e.g. @lexigotchi in LandingXPopup).
+  await shot(b, 192, join(ROOT, "public", "brand", "logo-b-192.png"));
   // /favicon.ico (lib/cardArt/ico): A again, at the three sizes a reader of that old address asks for. Each is
   // photographed as every other icon is, and its pixels are read back out of that photograph, so the drawing is
   // never put through a second renderer.

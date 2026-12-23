@@ -146,17 +146,33 @@
   }
 }
 
-/* Parlor Lamp View Transition (lib/theme.ts): GPU-composited radial pool anchored to the lamp.
-   Lights ON expands Daylight over Night Table; lights OFF draws Daylight back into the lamp. */
+/* Parlor Lamp View Transition (lib/theme.ts): calm 240ms GPU dimmer crossfade.
+   Temporarily pauses element CSS transitions while the new-theme snapshot is captured so buttons
+   and cards never photograph mid-interpolation or stutter when the transition finishes. */
+:root[data-theme-transition] *,
+:root[data-theme-transition] *::before,
+:root[data-theme-transition] *::after {
+  transition: none !important;
+}
 :root[data-theme-transition]::view-transition-old(root),
 :root[data-theme-transition]::view-transition-new(root) {
-  animation: none;
   mix-blend-mode: normal;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+  animation-fill-mode: both;
 }
-:root[data-theme-transition="to-light"]::view-transition-old(root) { z-index: 1; }
-:root[data-theme-transition="to-light"]::view-transition-new(root) { z-index: 2; }
-:root[data-theme-transition="to-night"]::view-transition-old(root) { z-index: 2; }
-:root[data-theme-transition="to-night"]::view-transition-new(root) { z-index: 1; }
+:root[data-theme-transition]::view-transition-old(root) {
+  animation-name: theme-dim-out;
+  z-index: 2;
+}
+:root[data-theme-transition]::view-transition-new(root) {
+  animation-name: none;
+  z-index: 1;
+}
+@keyframes theme-dim-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 
 /* ---- figures and facts (decisions.md #66, part 3; starl3xx, 2026-11-27: "3C and 3G are g2g") ----
    The card's serif in the interface, in two weights and no more:
