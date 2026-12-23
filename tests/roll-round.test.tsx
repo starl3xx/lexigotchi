@@ -16,6 +16,7 @@ import { DEFAULT_PARAMS, rollSuccessProbability } from "@/lib/params";
 import {
   ROUND_MAX,
   allRaisedPercent,
+  nextWordRound,
   pickForMe,
   raisedChances,
   registerWordRoundLaunch,
@@ -368,6 +369,65 @@ describe("word rounds (inline multi-roll on word cards)", () => {
     const matches = [...src.matchAll(/upper=\{win\} state=\{state_\} size=\{(\d+)\} detail="full" fluid/g)].map((m) => Number(m[1]));
     expect(matches.length).toBe(1);
     expect(matches[0]).toBeGreaterThanOrEqual(60);
+  });
+
+  const up = (word: string) => [...word].map((c) => c !== c.toLowerCase());
+  const res = (word: string, hits: number[], misses: number[]) =>
+    [...hits, ...misses].map((pos) => ({ pos, idx: word.toUpperCase().charCodeAt(pos) - 65, success: hits.includes(pos) }));
+
+  it("offers the misses and the next copy of each repeated letter that was raised (sCifi)", () => {
+    // Rolled s, i, f in sCifi: i and f raised, s missed, so s and the second i are next.
+    expect(nextWordRound("SCIFI", up("sCIFi"), res("SCIFI", [2, 3], [0]))).toEqual({ positions: [0, 4], copies: 1 });
+    // The i missed: that slot rolls again, and only one i a round.
+    expect(nextWordRound("SCIFI", up("sCiFi"), res("SCIFI", [3], [0, 2]))).toEqual({ positions: [0, 2], copies: 0 });
+    // A triple: one raised, one of the other two joins.
+    expect(nextWordRound("MAMMA", up("MammA"), res("MAMMA", [0, 4], [])).positions).toEqual([1, 2]);
+    expect(nextWordRound("GEESE", up("gEese"), res("GEESE", [1], [0]))).toEqual({ positions: [0, 2], copies: 1 });
+    // A letter the player left out (a, l) isn't added while something they picked is still to do.
+    expect(nextWordRound("APPLE", up("aPple"), res("APPLE", [1], [4]))).toEqual({ positions: [2, 4], copies: 1 });
+    // Nothing missed: the rest of the word, as before.
+    expect(nextWordRound("APPLE", up("aPplE"), res("APPLE", [1, 4], []))).toEqual({ positions: [0, 2, 3], copies: 0 });
+  });
+
+  it("the sCifi result rolls s and the second i together, and never offers a slot it raised while the chain's read lags", async () => {
+    const settles: ((o: WordRoundOutcome) => void)[] = [];
+    const rollWordMany = vi.fn((_w: string, _p: number[]) => new Promise<WordRoundOutcome>((resolve) => settles.push(resolve)));
+    // `upper` never changes here: the chain's read is behind for the whole test.
+    const scifi = { word: "SCIFI", upper: up("sCifi"), mine: true, care: false, staked: false, prestigeLevel: 0, prestigePity: 0, tier: "Common", daysUnfed: 0 };
+    const api = {
+      state: { lower: Array(26).fill(0), upper: Array(26).fill(0), pity: Array(26).fill(0), words: [scifi], wallets: null, network: "practice" },
+      rollRounds: true,
+      rollProb: (p: number) => rollSuccessProbability(p),
+      pityOf: (_w: string, p: number[]) => p,
+      price: () => 2,
+      canAfford: () => true,
+      closeSheet: vi.fn(),
+      openSheet: vi.fn(),
+      toast: vi.fn(),
+      rollWordMany,
+    } as unknown as GameApi;
+    const launchId = registerWordRoundLaunch(rollWordMany("SCIFI", [0, 2, 3]));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <GameCtx.Provider value={api}>
+          <WordRollRoundSheet word="SCIFI" positions={[0, 2, 3]} launchId={launchId} />
+        </GameCtx.Provider>
+      </QueryClientProvider>,
+    );
+    const land = (hits: number[], misses: number[]) =>
+      act(async () => settles.at(-1)!({ status: "rolled", results: res("SCIFI", hits, misses) }));
+
+    await land([2, 3], [0]);
+    expect(screen.getByText("Next roll: s again and the next i.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Roll 2 letters · 4 \$WORD/ }));
+    expect(rollWordMany).toHaveBeenLastCalledWith("SCIFI", [0, 4]);
+
+    // The second i lands, s misses: only s is left, though the chain still reads the first i lowercase.
+    await land([4], [0]);
+    fireEvent.click(screen.getByRole("button", { name: /^Roll it again · 2 \$WORD/ }));
+    expect(rollWordMany).toHaveBeenLastCalledWith("SCIFI", [0]);
+    await land([0], []);
+    expect(screen.getByText(/All five letters of SCIFI are UPPERCASE now/)).toBeTruthy();
   });
 
   it("WordRollRoundSheet keeps all rolled positions when a synchronous practice launch already raised them", () => {

@@ -134,6 +134,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   the prices. Where the flag is false (Base Sepolia) every builder sends `UNCAPPED_ABI`'s older call
   byte for byte (`tests/fee-caps.test.ts` pins main's selectors); `opts.capped` overrides it for the
   fork checks only.
+  **After a word's round, `nextWordRound` (pure) picks what the result offers:** the misses, plus the
+  next lowercase copy of each repeated letter the round raised (the starl3xx report on `sCifi`,
+  2026-12-23), and never a letter the player left out until nothing they picked is still to do.
   **Several letters inside one word** (`commitWordRollsCalls`): the registry's `wordRollRounds`
   picks ONE `Rolls.commitWordRolls` (one transaction and one $WORD transfer on every wallet) or
   separate `commitWordRoll` calls (Base Sepolia, whose Rolls predates it and can't be replaced in
