@@ -93,7 +93,8 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   const linked = q.data ?? null;
   // Linked: the link did its job. Forget it, or its expiry would fire later and say "expired"
   // under "Linked to …" (Bugbot on #269). Counted only when the server says the account was linked
-  // after this link was made: an older link that is read late was not just turned on (Bugbot on #665).
+  // after this link was made, and nothing was linked then: an older link that is read late, or one
+  // made again, was not just turned on (Bugbot on #665).
   useEffect(() => {
     if (!linked || !link) return;
     setLink(null);

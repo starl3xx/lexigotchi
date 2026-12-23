@@ -261,6 +261,11 @@ describe("the profile's Telegram route", () => {
     // Telegram allows A-Z, a-z, 0-9, "_" and "-" in a start link, up to 64 characters.
     expect(code).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     expect(db.codes.get(code)).toEqual({ account: ACCOUNT, used: false });
+    // Already linked: the link still works, and says it turns nothing on (Bugbot on #665).
+    db.links.set(ACCOUNT, { telegramId: 555, name: "ann_plays" });
+    const again = await (await POST(call("POST"))).json();
+    expect(again.url).toMatch(/start=/);
+    expect(again).not.toHaveProperty("madeAt");
   });
 
   it("says whether the profile is linked, without ever giving a code, and unlinks", async () => {

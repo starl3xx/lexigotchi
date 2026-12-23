@@ -42,9 +42,10 @@ async function stateOf(account: string): Promise<TelegramLinkState> {
  * profile route does. Dark (404) while profiles or the bot aren't set up here.
  *
  * - GET → `{ linked: { name, tagged, linkedAt } | null }`.
- * - POST → `{ url, madeAt, expiresAt }`: a `t.me/<bot>?start=<code>` link carrying a single-use code. The
- *   player opens it and presses Start; the bot links whoever does (lib/telegramLink). The code is
- *   the proof, so it is made only here, under the session, and never returned by GET.
+ * - POST → `{ url, madeAt, expiresAt }`: a `t.me/<bot>?start=<code>` link carrying a single-use
+ *   code (`madeAt` only while nothing is linked: linking again turns nothing on). The player opens
+ *   it and presses Start; the bot links whoever does (lib/telegramLink). The code is the proof, so
+ *   it is made only here, under the session, and never returned by GET.
  * - PUT `{ tagged: false }` → the bot's /leaderboard stops tagging them (true turns it back on), and
  *   answers the state again. Kept with the reminder choices (lib/db/reminderPrefs, migration 0018).
  * - DELETE → unlinks.
@@ -85,8 +86,9 @@ export async function POST(req: Request) {
   if (!account) return NextResponse.json({ ok: false, error: "no_session" }, { status: 401 });
   if (!(await allow("profile", clientIp(req)))) return NextResponse.json({ ok: false, error: "rate_limited" }, { status: 429 });
   try {
+    const already = await telegramLinkOf(account);
     const { code, madeAt, expiresAt } = await createTelegramCode(account);
-    return NextResponse.json({ ok: true, url: `https://t.me/${botUsername()}?start=${code}`, madeAt: madeAt.toISOString(), expiresAt: expiresAt.toISOString() }, { headers: NO_STORE });
+    return NextResponse.json({ ok: true, url: `https://t.me/${botUsername()}?start=${code}`, ...(already ? {} : { madeAt: madeAt.toISOString() }), expiresAt: expiresAt.toISOString() }, { headers: NO_STORE });
   } catch (err) {
     if (isMissingTable(err)) return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
     throw err;
