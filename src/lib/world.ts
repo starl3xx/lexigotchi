@@ -17,13 +17,15 @@ import { getPublicClient } from "@/lib/onchain/reads";
 import { addressOf, allAddresses, deployBlock } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { scanAllWordsWithHistory } from "@/lib/keeper/scan";
-import { yieldWeight } from "@/lib/keeper/shares";
+import { bountyWeight, yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { answerChainAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
+import { answerChainAbi, bountyAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
 import { toWholeWord } from "@/lib/onchain/reads";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
+import { bountyPotOf } from "@/lib/bountyField";
+import { currentBountyPeriod } from "@/lib/bountyThemes";
 import type { BoardKey } from "@/lib/boardInfo";
 import { GRAIL_LETTER_INDICES, LAUNCH_WEEK_END_MS, MAINNET_LAUNCH_MS } from "@/lib/wordmarks";
 
@@ -161,6 +163,8 @@ export interface WorldSnapshot {
   yieldWeight: number;
   /** Each word's own part of that weight (0 for a word that earns nothing now). */
   weights: Record<string, number>;
+  /** Each word's weight in a bounty whose theme it fits (0 for one that is unstaked or asleep). */
+  bountyWeights: Record<string, number>;
   /** Activity in the current UTC calendar month, for the resetting monthly leaderboards. */
   monthly?: MonthlyActivity;
   /** Human label for the current UTC month, e.g. "December 2026". */
@@ -402,6 +406,7 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),
+    bountyWeights: Object.fromEntries(keeperWords.map((w) => [w.word, bountyWeight(w, tier)])),
     monthly,
     monthLabel,
   };
@@ -418,6 +423,22 @@ export async function readYieldPot(): Promise<number> {
     functionName: "poolBalance",
   })) as bigint;
   return (Number(pool / 10n ** 12n) / 1e6) * DEFAULT_PARAMS.staking.dailyDistributionRate;
+}
+
+/**
+ * What this week's bounty would split now, in whole $WORD, or null while the bucket may still hold
+ * last week's (lib/bountyField `bountyPotOf`). One multicall, so the bucket and last week's epoch
+ * are read at the same block.
+ */
+export async function readBountyPot(nowMs: number): Promise<number | null> {
+  const [bucket, last] = await getPublicClient().multicall({
+    allowFailure: false,
+    contracts: [
+      { address: addressOf("feeRouter"), abi: feeRouterAbi, functionName: "bountyBalance" },
+      { address: addressOf("bounty"), abi: bountyAbi, functionName: "epochs", args: [BigInt(currentBountyPeriod(nowMs) - 1)] },
+    ],
+  }) as unknown as [bigint, readonly [string, bigint, bigint, bigint, boolean, bigint]];
+  return bountyPotOf(toWholeWord(bucket), Math.floor(nowMs / 86_400_000), last[4]);
 }
 
 /** One past day of the jackpot, as /api/world serves it (lib/jackpotDraws `PastDraw` in whole $WORD). */

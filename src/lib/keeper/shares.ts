@@ -131,20 +131,22 @@ export function bountyLeaves(
   tier: TierOf,
   p: Params = DEFAULT_PARAMS,
 ): RewardLeaf[] {
-  const entries = words
-    .filter(
-      (w) =>
-        w.staked &&
-        matches(w.word) &&
-        (!p.bounty.requiresNotHungry || w.daysUnfed < p.care.hungryAfterDays),
-    )
-    .map((w) => ({
-      w,
-      weight:
-        TIER_WEIGHT[tier(w.word)] ** p.bounty.rarityWeight *
-        p.prestige.bountyMultPerLevel ** w.prestigeLevel,
-    }));
+  const entries = words.filter((w) => matches(w.word)).map((w) => ({ w, weight: bountyWeight(w, tier, p) }));
   return split(entries, potWei);
+}
+
+/**
+ * One word's weight in a bounty whose theme it fits, exactly as `bountyLeaves` weighs it: 0 unless
+ * staked and not asleep. The game's and the bot's "about X" (lib/bountyField) add these up, so an
+ * estimate can't drift from the keeper's split.
+ */
+export function bountyWeight(
+  w: Pick<KeeperWord, "word" | "staked" | "daysUnfed" | "prestigeLevel">,
+  tier: TierOf,
+  p: Params = DEFAULT_PARAMS,
+): number {
+  if (!w.staked || (p.bounty.requiresNotHungry && w.daysUnfed >= p.care.hungryAfterDays)) return 0;
+  return TIER_WEIGHT[tier(w.word)] ** p.bounty.rarityWeight * p.prestige.bountyMultPerLevel ** w.prestigeLevel;
 }
 
 /** Total across leaves — callers assert this never exceeds the pot they asked to split. */

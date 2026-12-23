@@ -7230,6 +7230,13 @@ setter. All small, riding existing suite patterns.
       player reads names it.
     - **A rule from it** (`drawing-faces.md`): a thing that hangs from a line meets the line and
       follows it.
+    - **The Gondola, version 4 (the owner, 2026-12-23:** "should probably also take another look at
+      the gondola face btw, before we release it", then "ship gondola version 4"). Details only. The
+      boat's reflection is the whole hull turned over, so its two raised ends are in it; the hull
+      runs into the water with no notch; each pole's gilded collar curves as its stripes do, and its
+      reflection is longer; the two chimneys are lower, clear of the frame; and the pink house's
+      windows stand clear of the houses beside it. The pin moved. `CARD_LOOK` did not: the Shop
+      still does not list the Gondola, so nobody has a card on it.
 
 126. **The daily reveal, part 1: the player's closest word, and the owner's care line.** (starl3xx,
      2026-12-05, from the design page for "a daily moment at a fixed time": "Frame it as word play,
@@ -7637,6 +7644,10 @@ setter. All small, riding existing suite patterns.
       owner chose the place from four sketches, and locked its second version. It is a gift-only face
       (`GIFT_SCENES`), so it is never sold. Its token id would be 1002, and none is minted: the
       mailbox gives it.
+    - **The posts were redrawn the same day,** on the owner's word ("same would go for the New Year
+      version as well, right"): their tops are just under the eye's height, so they are seen nearly
+      edge-on, the rope turns are nearly straight, and the jetty's piles, lower down, curve a little
+      more at the foot. Nothing else in the picture changed, and nobody had the face yet.
     - **The send** is one press in the console's Broadcast tab, at **6pm ET / 23:00 UTC on December
       31, 2026**. It goes to everyone who has ever connected (`everyAccount`: a wallet sighting or a
       profile, one a profile), and not only to the players of the last 30 days. A wallet that first

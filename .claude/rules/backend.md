@@ -88,7 +88,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   rebuilt from the Letters transfer events (the game's own contracts excluded), jackpot wins
   (`JackpotWon`), the jackpot's newest 30 days (`draws`: `scanDraws`, each day's word paired with
   its result by `lib/jackpotDraws`, and every winner's face added; an extra, so a failed read
-  leaves it out, never the world), and Farcaster names and pictures by address (`profilesByAddress`). Cached for a
+  leaves it out, never the world), this week's bounty field (`bounty`, lib/bountyField; absent when
+  the theme can't be read), and Farcaster names and pictures by address (`profilesByAddress`). Cached for a
   minute in memory and at the edge; it reads every event since deploy, so it moves to the indexer
   later (decisions.md #10). Client: `useWorld()` / `useMyWallets()` / `PlayerChip`.
 
