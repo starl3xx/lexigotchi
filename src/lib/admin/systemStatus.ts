@@ -13,6 +13,7 @@ import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { isSuiteDeployed, maybeAddressOf, registryAnswerPool } from "@/lib/onchain/addresses";
 import { fullScheduleDays } from "@/lib/answerChain";
 import { NETWORK } from "@/lib/onchain/network";
+import { isPrelaunch } from "@/lib/site";
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
 import { answerChainAbi, bountyAbi, jackpotAbi, lettersAbi, prestigeAbi, rollsAbi, stakingAbi, wordsAbi, yieldDistributorAbi } from "@/lib/onchain/abis";
 import { isCampaignConfigured } from "@/lib/db/client";
@@ -84,7 +85,7 @@ export interface SystemPayload {
   ok: true;
   at: number;
   network: { id: number; name: string; isTestnet: boolean; explorer: string };
-  game: { chainBacked: boolean; suiteDeployed: boolean; brake: boolean; realEconomy: boolean };
+  game: { chainBacked: boolean; suiteDeployed: boolean; brake: boolean; realEconomy: boolean; closed: boolean };
   keys: KeyStatus[];
   keeper: {
     jobs: string[] | null;
@@ -220,6 +221,7 @@ export async function loadSystem(): Promise<SystemPayload> {
       suiteDeployed: isSuiteDeployed(),
       brake: process.env.NEXT_PUBLIC_CHAIN_GAME === "0",
       realEconomy: isRealEconomy(),
+      closed: isPrelaunch(),
     },
     keys,
     keeper: {

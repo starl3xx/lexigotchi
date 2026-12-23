@@ -85,6 +85,16 @@ describe("funnelOf and newSince", () => {
   });
 });
 
+describe("players since the game opened", () => {
+  it("counts whoever left a trace from that hour on, not the beta's sightings, and never the team", () => {
+    const rows = buildPlayerRows(inputs()); // A was last seen at T0 + 2 min, B at T0 + 5 s, the team at T0
+    expect(funnelOf(rows, T0 + 60_000)).toMatchObject({ seen: 2, sinceOpening: 1 });
+    expect(funnelOf(rows, T0 + 60 * 60_000).sinceOpening).toBe(0);
+    expect(funnelOf(rows, T0).sinceOpening).toBe(2);
+    expect(funnelOf(rows).sinceOpening).toBe(0);
+  });
+});
+
 describe("parseSighting", () => {
   it("takes a wallet and where the game runs, lowercased", () => {
     expect(parseSighting({ address: "0xAbC0000000000000000000000000000000000001", via: "farcaster" })).toEqual({

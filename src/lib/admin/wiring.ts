@@ -88,7 +88,7 @@ export function wiringChecks(d: Deployments): WiringCheck[] {
     { id: "rolls:staking", group: "Raising", label: "Rolls' Staking", contract: "rolls", fn: "staking", expect: at("staking") },
     { id: "words:raisersLocked", group: "Raising", label: "Words' raisers locked", contract: "words", fn: "raisersLocked", expect: { kind: "info" }, note: "the owner locks them once Rolls and Prestige are final (decisions.md #95)" },
     { id: "rolls:stakingLocked", group: "Raising", label: "Rolls' Staking locked", contract: "rolls", fn: "stakingLocked", expect: { kind: "info" }, note: "the owner locks it once Staking is final (decisions.md #95)" },
-    { id: "letters:forger", group: "Raising", label: "Letterpress (Letters' forger)", contract: "letters", fn: "forger", expect: { kind: "info" }, note: "0x0 until Letterpress launches; named once" },
+    { id: "letters:forger", group: "Raising", label: "Letterpress (Letters' forger)", contract: "letters", fn: "forger", expect: at("letterpress"), note: "without it no press can mint; named once" },
   );
 
   // --- keys: each contract names the registry's role wallets ---------------------------------------

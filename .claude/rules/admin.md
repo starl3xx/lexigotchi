@@ -77,10 +77,12 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   week's bounty theme (`lib/themes.ts`), never the sim. **Players** (`/api/admin/players`, `lib/admin/playersData.ts`
   → pure `playerRows.ts`): every wallet seen, from the contracts' events since deploy (faucet on
   testnet only; packs and dailies from `Committed`'s count; reveals, claims, rolls, stakes, feeds),
-  `scanWorld` holdings, and the database (sightings, profile flags, push browsers, swap listings,
-  Farcaster users), plus the beta group's Telegram member count; a funnel and new-player counts that
+  `scanWorld` holdings, and the database (sightings, profile flags, push browsers, Market listings
+  that offer THIS network's contracts,
+  Farcaster users), plus the Telegram group's member count; a funnel and new-player counts that
   leave out the TEAM's wallets (the allowlist, `TEAM_WALLETS`, registry roles, server keys, and any
-  wallet linked into a team account). **One row per PLAYER** (`groupPlayers`; starl3xx, 2026-11-27:
+  wallet linked into a team account). A sighting names no chain, so on Base the beta's wallets are
+  still in it: “Here since opening” (`lib/opening`'s hour) is the count that starts at zero. **One row per PLAYER** (`groupPlayers`; starl3xx, 2026-11-27:
   "this is one player"): an account's wallets are listed in its row and added up, and the funnel
   counts players. **Reminders and accounts** (`playerReach.ts` pure, `tabs/PlayerReach.tsx`), per
   player: linked accounts (Farcaster ids from Neynar, X, a confirmed email, Telegram, Coinbase
@@ -89,7 +91,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Telegram, struck through while a channel is off for everyone), and the kinds changed from the
   defaults (`effectiveKinds`). Whether, never which. Every read has its own state, and one that
   failed shows "?" (never "no"): `loadPrefs` answers all-off on a failure, so the tab reads the rows
-  itself. **System** (`/api/admin/system`, `systemStatus.ts`): game mode,
+  itself. **System** (`/api/admin/system`, `systemStatus.ts`): game mode, whether the game is closed (`isPrelaunch`),
   every server key as its public address (`serverKeys.ts`, never the key) with gas and onchain wiring,
   the keeper's last resolve, every feature switch with the setting NAMES it still needs
   (`switches.ts`, shared with Notifications), and applied migrations (drizzle's own table against the

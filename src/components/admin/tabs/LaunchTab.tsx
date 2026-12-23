@@ -341,7 +341,7 @@ export function LaunchTab() {
           defaults are a frozen snapshot. Per-letter caps ({economy.caps.length} ids,{" "}
           {economy.totalSupplyCap.toLocaleString("en-US")} total) and the claim tier multipliers are read from{" "}
           <code>config/economy.json</code> by the script, not env. The dictionary root is NOT: it is{" "}
-          <code>DICTIONARY_ROOT</code> above, the salted reserve root: with no suite on this network yet, the Sets tab&apos;s{" "}
+          <code>DICTIONARY_ROOT</code> above, the salted reserve root. Before a network&apos;s first deploy, the Sets tab&apos;s{" "}
           <strong>Build the reserve root</strong> shows it with nothing to send (it needs <code>&quot;claimTiers&quot;: true</code> in this
           network&apos;s registry and <code>DICTIONARY_SALT_SECRET</code> on the server).
         </p>
@@ -485,7 +485,7 @@ export function LaunchTab() {
         <ul className="space-y-1.5 text-sm text-ink/75">
           {[
             "FIRST: cast call each of Letters/Words/Rolls/Staking/Prestige feeRouter() and confirm all five equal the deployed FeeRouter. It is immutable — if any is wrong the suite misroutes every fee and must be redeployed.",
-            `Capture the ${SUITE_KEYS.length} printed addresses above, then export the JSON from Deployments and commit config/deployments.json (with the flags: wordsGate, claimTiers, answerPool, rollRounds, wordRollRounds). Before that PR merges, run npm run registry:check -- --network base on its branch: every flag must match the deployed code.`,
+            `Capture the ${SUITE_KEYS.length} printed addresses above, then export the JSON from Deployments and commit config/deployments.json (with the flags: wordsGate, claimTiers, answerPool, rollRounds, wordRollRounds, feeCaps, repegDayCaps). Before that PR merges, run npm run registry:check -- --network base on its branch: every flag must match the deployed code.`,
             "Deploy the Shop and Cosmetics, then ItemFees, and add them to the registry's shop block.",
             "Read the wiring in Access & Safety: every check there must say ok (collectors, payers, upgraders, keys, the Shop).",
             "Confirm the Words base URI resolves (tokenURI = base + decimal tokenId) and the metadata server is live.",

@@ -126,6 +126,11 @@ export interface Funnel {
   any: number;
   /** Players the game saw connected (the unverified count; needs migration 0012). */
   seen: number;
+  /**
+   * Players with a trace since the game opened on this network (0 where no hour was given). Sightings
+   * carry no chain, so on Base `seen` holds every beta tester; this is the count that starts at zero.
+   */
+  sinceOpening: number;
   faucet: number;
   letters: number;
   words: number;
@@ -324,12 +329,13 @@ export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: s
 }
 
 /** How far players got, counting each row once (pass players, so linked wallets count once) and leaving the team out. */
-export function funnelOf(rows: readonly Counted[]): Funnel {
+export function funnelOf(rows: readonly Counted[], openedAt: number | null = null): Funnel {
   const t = rows.filter((r) => !r.operator);
   const n = (f: (r: Counted) => boolean) => t.filter(f).length;
   return {
     any: t.length,
     seen: n((r) => r.sighting !== null),
+    sinceOpening: openedAt === null ? 0 : n((r) => r.lastSeen !== null && Date.parse(r.lastSeen) >= openedAt),
     faucet: n((r) => r.faucet > 0),
     letters: n((r) => r.packs + r.dailies > 0 || r.holds.letters > 0),
     words: n((r) => r.claims > 0 || r.holds.words > 0),

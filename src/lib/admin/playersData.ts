@@ -28,6 +28,7 @@ import {
   usdcAddress,
   wordTokenAddress,
 } from "@/lib/onchain/addresses";
+import { OPENS_AT_MS } from "@/lib/opening";
 import { NETWORK } from "@/lib/onchain/network";
 import { scanWorld } from "@/lib/world";
 import { isCampaignConfigured } from "@/lib/db/client";
@@ -83,7 +84,7 @@ export interface PlayersPayload {
   at: number;
   network: { id: number; name: string; isTestnet: boolean };
   sources: { chain: SourceState; sightings: SourceState; database: SourceState; names: SourceState };
-  /** Members of the beta Telegram group (bots and the operator included), or null. */
+  /** Members of the Telegram group (bots and the operator included), or null. */
   telegram: { members: number | null };
   farcaster: { users: number; added: number } | null;
   /** Counted by player: linked wallets are one player. */
@@ -385,7 +386,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     sources,
     telegram: { members: await chatMemberCount() },
     farcaster,
-    funnel: funnelOf(players),
+    funnel: funnelOf(players, NETWORK.isTestnet ? null : OPENS_AT_MS),
     funnelKnown: (() => {
       // No deployment is a fact (nobody did anything onchain), not an unread chain.
       const chainOk = sources.chain === "ok" || sources.chain === "no_deployment";
@@ -395,6 +396,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
       return {
         any: chainOk && profilesOk && sources.sightings === "ok" && telegramKnown,
         seen: sources.sightings === "ok",
+        sinceOpening: chainOk && sources.sightings === "ok",
         faucet: chainOk,
         letters: chainOk,
         words: chainOk,

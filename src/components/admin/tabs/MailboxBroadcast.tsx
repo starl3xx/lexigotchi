@@ -116,7 +116,9 @@ export function MailboxBroadcast() {
               <input type="radio" name="mail-face" checked={face === null} onChange={() => setFace(null)} /> Nothing: a note to everyone
             </label>
             {faces === null ? (
-              <span className="text-xs text-ink/50">The Shop&apos;s list couldn&apos;t be read, so no face can be given right now.</span>
+              <span className="text-xs text-ink/50">
+                {api.loading ? "Reading which faces can be given…" : <>The Shop&apos;s list couldn&apos;t be read, so no face can be given right now.</>}
+              </span>
             ) : (
               faces.map((f) => (
                 <label key={f.id} className={`flex items-center gap-2 ${f.giftable ? "" : "text-ink/45"}`}>

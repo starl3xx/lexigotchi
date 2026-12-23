@@ -146,7 +146,8 @@ export function BountyThemeScheduleAdmin() {
     <AdminCard title={head}>
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
-          Bounty weeks run Thursday 00:00 UTC to Wednesday 23:59 UTC. The active week is locked so nobody&apos;s staked words change mid-week,
+          Bounty weeks run seven game days, Thursday to Wednesday.{" "}
+          {currentPeriod !== null && <>The next one starts {when((currentPeriod + 1) * 7 * 86_400_000)}. </>}The active week is locked so nobody&apos;s staked words change mid-week,
           and every theme carries a {BOUNTY_THEME_COOLDOWN_WEEKS}-week cooldown so themes cannot repeat back-to-back or close together.
         </span>
       </Banner>

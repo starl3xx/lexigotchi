@@ -168,7 +168,7 @@ export function featureSwitches(): Switch[] {
     },
     {
       key: "telegram",
-      label: "Beta group bot",
+      label: "Telegram group bot",
       on: telegramConfigured(),
       detail: "@lexigotchi_bot welcomes new members, answers commands, files /bug reports, and posts the daily recap, Mythic-word alerts, $WORD moves and big buys, and Market sales. Release posts and polls come from the GitHub workflows’ own secrets.",
       missing: need([
@@ -181,9 +181,9 @@ export function featureSwitches(): Switch[] {
       key: "telegramRecap",
       label: "Telegram daily recap",
       on: telegramConfigured() && process.env.TELEGRAM_RECAP !== "off",
-      detail: "The beta group's recap after each day's jackpot (production only).",
+      detail: "The Telegram group's recap after each day's jackpot (production only).",
       missing: need([
-        [telegramConfigured(), "the beta group bot (see above)"],
+        [telegramConfigured(), "the Telegram group bot (see above)"],
         [process.env.TELEGRAM_RECAP !== "off", 'TELEGRAM_RECAP not "off"'],
       ]),
     },
@@ -191,9 +191,9 @@ export function featureSwitches(): Switch[] {
       key: "telegramAlerts",
       label: "Telegram word alerts",
       on: telegramConfigured() && process.env.TELEGRAM_ALERTS !== "off",
-      detail: "The beta group's alert when a rare word is claimed (production only).",
+      detail: "The Telegram group's alert when a rare word is claimed (production only).",
       missing: need([
-        [telegramConfigured(), "the beta group bot (see above)"],
+        [telegramConfigured(), "the Telegram group bot (see above)"],
         [process.env.TELEGRAM_ALERTS !== "off", 'TELEGRAM_ALERTS not "off"'],
       ]),
     },
@@ -208,7 +208,9 @@ export function featureSwitches(): Switch[] {
       key: "paymaster",
       label: "Gas sponsorship",
       on: is("NEXT_PUBLIC_PAYMASTER_ENABLED", "1") && set("PAYMASTER_URL"),
-      detail: "Sponsors gas for smart wallets that support it (never the swap).",
+      detail: NETWORK.isTestnet
+        ? "Sponsors gas for smart wallets that support it (never the swap)."
+        : "Off on Base on purpose (the owner, 2026-12-22): players pay their own gas, for “Move here” too.",
       missing: need([
         [is("NEXT_PUBLIC_PAYMASTER_ENABLED", "1"), "NEXT_PUBLIC_PAYMASTER_ENABLED=1"],
         [set("PAYMASTER_URL"), "PAYMASTER_URL"],

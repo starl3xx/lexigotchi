@@ -706,7 +706,7 @@ export function DictionaryTab() {
       </div>
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
-        Organize sponsor reservations and private themed-set plans ahead of mainnet without touching the active network’s{" "}
+        Organize sponsor reservations and private plans for later themed sets without touching the active network’s{" "}
         <code>word_sets</code> or Merkle root. Everything saved here stays private in Postgres (never committed to GitHub). Only{" "}
         <strong>Sponsor holds</strong> with <em>Block on pitch pages</em> turned on are marked unavailable in collab pitch search;
         <strong> Themed plans</strong> never leave <code>/admin</code>.
@@ -776,7 +776,7 @@ export function DictionaryTab() {
               icon={<Sparkle weight="bold" size={14} />}
               label="Themed plans"
               value={summary.themedWords}
-              sub={`${summary.themedBuckets} private ${summary.themedBuckets === 1 ? "set" : "sets"} for mainnet`}
+              sub={`${summary.themedBuckets} private ${summary.themedBuckets === 1 ? "set" : "sets"} planned`}
               tone="accent"
             />
             <MetricCard
@@ -937,7 +937,7 @@ export function DictionaryTab() {
             title="Launch holds (sponsors & private themed plans)"
             action={
               plan.buckets.some((b) => b.words.length > 0) ? (
-                <CopyButton text={exportSetsJson} small label="Copy Sets JSON for mainnet" />
+                <CopyButton text={exportSetsJson} small label="Copy Sets JSON" />
               ) : undefined
             }
           >

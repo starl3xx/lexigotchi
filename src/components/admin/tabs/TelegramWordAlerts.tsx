@@ -1,6 +1,6 @@
 "use client";
 /**
- * The settings of the bot's $WORD posts in the beta group (lib/telegramWord.ts says the rule), in the
+ * The settings of the bot's $WORD posts in the Telegram group (lib/telegramWord.ts says the rule), in the
  * Broadcast tab: whether it posts moves, how far $WORD must move, how long the move must hold, and
  * how many move posts a day at most; and whether it posts big buys, from what size, and how many a day. Gated on the server (`/api/admin/telegram/word`). The bot's next run,
  * within five minutes, follows what is saved here.
@@ -109,7 +109,7 @@ export function TelegramWordAlerts() {
     <AdminCard title={title}>
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
-          The bot remembers where $WORD stood at its last post, and posts in the beta group when $WORD has moved this far from there and stayed past
+          The bot remembers where $WORD stood at its last post, and posts in the Telegram group when $WORD has moved this far from there and stayed past
           it this long. Each post starts the count again. It gives the move as a percent and what it did to a pack&apos;s cost in the game, never a dollar
           figure (docs/messaging.md). A big buy is posted when the ETH paid is worth at least the amount below at ETH&apos;s rate now; the post gives
           the $WORD bought and the ETH paid, and names nobody.

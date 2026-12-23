@@ -5,7 +5,7 @@
  * (lib/admin/playersData.ts). Gated on the server (useAdminApi), because it says who visited and when.
  *
  * The team's own wallets (the console's allowlist, the registry's roles, the server's keys) are
- * marked and left out of every count, so the numbers are testers only.
+ * marked and left out of every count, so the numbers are players only.
  *
  * Linked accounts, reminder channels, and reminder choices are per PLAYER (PlayerReach.tsx), never
  * in the wallet table: they belong to the account, so a linked wallet's row would disagree.
@@ -32,8 +32,9 @@ export function ago(iso: string | null, now: number): string {
   return `${Math.floor(s / 86_400)} d ago`;
 }
 
-const FUNNEL_STEPS: { key: keyof Funnel; label: string; note?: string; testnetOnly?: boolean }[] = [
+const FUNNEL_STEPS: { key: keyof Funnel; label: string; note?: string; testnetOnly?: boolean; mainnetOnly?: boolean }[] = [
   { key: "seen", label: "Seen connecting", note: "the game reports it; unverified" },
+  { key: "sinceOpening", label: "Here since opening", note: "the rest are from the beta", mainnetOnly: true },
   { key: "faucet", label: "Took test $WORD", testnetOnly: true },
   { key: "letters", label: "Got letters", note: "a pack or a daily letter" },
   { key: "words", label: "Claimed a word" },
@@ -85,14 +86,14 @@ export function PlayersTab() {
           <SourceBanners data={data} />
 
           <section>
-            <SectionLabel>Testers · counted by player (linked wallets are one) · the team left out</SectionLabel>
+            <SectionLabel>{data.network.isTestnet ? "Testers" : "Players"} · counted by player (linked wallets are one) · the team left out</SectionLabel>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <MetricCard
                 icon={<TelegramLogo weight="bold" size={14} />}
-                label="In the beta group"
+                label="In the Telegram group"
                 tone="accent"
                 value={data.telegram.members == null ? "–" : fmtNum(data.telegram.members)}
-                sub={data.telegram.members == null ? "bot not configured here" : "Telegram members, you and the bot included"}
+                sub={data.telegram.members == null ? "bot not configured here" : "you and the bot included"}
               />
               <MetricCard
                 icon={<Users weight="bold" size={14} />}
@@ -104,7 +105,13 @@ export function PlayersTab() {
                 icon={<Plugs weight="bold" size={14} />}
                 label="Seen connecting"
                 value={data.sources.sightings === "ok" ? fmtNum(data.funnel.seen) : "–"}
-                sub={data.sources.sightings === "ok" ? "unverified: the game reports it" : "needs migration 0012"}
+                sub={
+                  data.sources.sightings !== "ok"
+                    ? "needs migration 0012"
+                    : data.network.isTestnet
+                      ? "unverified: the game reports it"
+                      : `${data.funnelKnown.sinceOpening ? "" : "at least "}${fmtNum(data.funnel.sinceOpening)} since opening · the rest from the beta`
+                }
               />
               <MetricCard
                 icon={<Users weight="bold" size={14} />}
@@ -175,9 +182,9 @@ function FunnelCard({
   sightingsOk: boolean;
 }) {
   const top = Math.max(1, funnel.any);
-  const steps = FUNNEL_STEPS.filter((s) => !s.testnetOnly || testnet).filter((s) => s.key !== "seen" || sightingsOk);
+  const steps = FUNNEL_STEPS.filter((s) => (testnet ? !s.mainnetOnly : !s.testnetOnly)).filter((s) => s.key !== "seen" || sightingsOk);
   return (
-    <AdminCard title={`How far testers got · of ${known.any ? "" : "at least "}${fmtNum(funnel.any)} players`}>
+    <AdminCard title={`How far players got · of ${known.any ? "" : "at least "}${fmtNum(funnel.any)} players`}>
       <div className="space-y-1.5">
         {steps.map((s) => {
           const n = funnel[s.key];

@@ -122,6 +122,14 @@ describe("wiring checks", () => {
     expect(wiringChecks(r.BASE_DEPLOYMENTS).filter((c) => checkReadable(c, r.BASE_DEPLOYMENTS))).toEqual([]);
   });
 
+  it("judge Letters' forger against the registry's Letterpress", async () => {
+    const r = await registry("84532");
+    const { wiringChecks, judge } = await import("@/lib/admin/wiring");
+    const forger = wiringChecks(r.BASE_DEPLOYMENTS).find((c) => c.id === "letters:forger")!;
+    expect(judge(forger, r.BASE_DEPLOYMENTS.contracts.letterpress).state).toBe("ok");
+    expect(judge(forger, "0x0000000000000000000000000000000000000000").state).toBe("wrong");
+  });
+
   it("judge a failed read unknown, never no", async () => {
     const { judge } = await import("@/lib/admin/wiring");
     expect(judge({ id: "x", group: "g", label: "l", contract: "letters", fn: "upgradersLocked", expect: { kind: "true" } }, undefined).state).toBe("unknown");
