@@ -313,7 +313,7 @@ export default function PrivacyPage() {
         <p>
           Lexigotchi sets no cookies, in the game or in the docs. Your session travels with each request instead. Your browser keeps some things for the game in its
           own storage: your session, your unopened mail, which mailbox notes you have seen, your card face picks and wishlist (so they
-          work before you sign in), your settings (theme, sound, the sidebar), and a note of the last day it told us your wallet visited.
+          work before you sign in), your settings (theme, sound, the sidebar), a note of the last day it told us your wallet visited, and, until you close the tab, that you saw the homepage.
           Your wallet software (RainbowKit, WalletConnect, Coinbase, Farcaster) keeps its own data in the same storage, and may set its own cookies when you use it. Clearing your
           browser’s storage for this site clears all of it: you sign in again, and your letters and words are still yours.
         </p>

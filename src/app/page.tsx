@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CountPage } from "@/components/CountPage";
+import { SawHome } from "@/components/landing/SawHome";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { miniAppEmbed, frameEmbed, BASE_APP_ID } from "@/lib/site";
 import { xEnabled } from "@/lib/profile/x";
@@ -40,6 +41,7 @@ export default async function Home() {
   return (
     <>
       <CountPage page="/" />
+      <SawHome />
       <LandingPage xOn={xEnabled()} emailOn={emailEnabled()} examples={examples} stats={stats} />
     </>
   );

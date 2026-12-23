@@ -7,6 +7,10 @@
  * it (or a Coinbase-verified wallet) proves you're one person, which is the one thing a wallet can't
  * do, and that proof is what unlocks the free daily. Nothing else in the game needs it.
  *
+ * **It opens with the free letters** (the owner, 2026-12-23): the homepage's button says "Get your free
+ * letters", and on launch night most wallets connected and stopped there, with that offer in small
+ * print under "Link Farcaster, Optional". A browser that has played before reads "Welcome back".
+ *
  * So the panel has one required action and one optional one, and says which is which. An earlier
  * version showed three peer buttons, which read as "pick one" — the first live tester signed in with
  * Farcaster, the gate stayed shut, and nothing explained that the wallet was the required half.
@@ -33,6 +37,8 @@ import { useConnect } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { countStep } from "@/lib/analytics";
+import { FREE_DAILIES, FREE_PACK } from "@/lib/howItWorks";
+import { browserHasPlayed } from "@/lib/sightings";
 import { NETWORK } from "@/lib/onchain/network";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/site";
 import { useAppTheme } from "@/lib/theme";
@@ -61,6 +67,9 @@ function isUnrecognizedChain(err: unknown): boolean {
 }
 
 export function ConnectPanel() {
+  // Read after the first paint, so the server's page and the browser's agree.
+  const [returning, setReturning] = useState(false);
+  useEffect(() => setReturning(browserHasPlayed()), []);
   const { openConnectModal, connectModalOpen } = useConnectModal();
   const { state, nav, wordBoard } = useGame();
   const { isNight } = useAppTheme();
@@ -134,11 +143,15 @@ export function ConnectPanel() {
       <div id="connect-wallet-door" className="cel mx-auto max-w-sm rounded-2xl bg-card p-5">
       {/* Farcaster linked but no wallet yet: a tester read the green "@name" as being done and
           asked whether they still needed a wallet (2026-11-24). Say it's the one step left. */}
-      <div className="text-center font-display text-lg font-extrabold">{viewer.isAuthed ? "One more step" : "Start playing"}</div>
+      <div className="text-center font-display text-lg font-extrabold">
+        {returning ? "Welcome back" : viewer.isAuthed ? "One more step" : "Get your free letters"}
+      </div>
       <p className="mt-1 text-center text-sm text-ink/70">
-        {viewer.isAuthed
-          ? `${viewer.username ? `@${viewer.username}` : "Your Farcaster account"} is linked. Now connect a wallet: your letters and words live in it, and it’s your Lexigotchi account.`
-          : "Your wallet is your Lexigotchi account. Your letters and words live in it."}
+        {returning
+          ? "Connect your wallet to see your letters and words."
+          : viewer.isAuthed
+            ? `${viewer.username ? `@${viewer.username}` : "Your Farcaster account"} is linked, which unlocks a free pack of ${FREE_PACK}, then ${FREE_DAILIES} free daily letters. Now connect a wallet: your letters and words live in it.`
+            : `A free pack of ${FREE_PACK}, then ${FREE_DAILIES} free daily letters. First connect a wallet: your letters and words live in it.`}
       </p>
 
       {inHost && (
@@ -204,12 +217,9 @@ export function ConnectPanel() {
         .
       </p>
 
-      {/* ── OPTIONAL · LINK ──────────────────────────────────────────────────────────────── */}
+      {/* ── THE FREE LETTERS · LINK ──────────────────────────────────────────────────────────────── */}
       <div className="mt-5 border-t-2 border-dashed border-ink/15 pt-4">
-        <div className="flex items-center gap-2">
-          <span className="font-display text-sm font-extrabold">Link Farcaster</span>
-          <span className="text-xs font-medium text-ink/70">Optional</span>
-        </div>
+        <div className="font-display text-sm font-extrabold">{viewer.isAuthed ? "Farcaster is linked" : "To unlock the free letters"}</div>
         {viewer.isAuthed ? (
           <div className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border-2 border-teal/40 bg-teal/10 px-4 py-2 text-xs font-medium text-teal-ink">
             <Check weight="bold" size={13} /> {viewer.username ? `@${viewer.username}` : `fid ${viewer.fid}`}
@@ -217,10 +227,8 @@ export function ConnectPanel() {
         ) : (
           <>
             <p className="mt-1 text-xs text-ink/70">
-              Proves you’re one person, which unlocks a free pack of 5 plus 10 free daily letters.{" "}
-              {xEnabled
-                ? "A linked X account or a Coinbase-verified wallet does the same, so you can skip this and link one later in your profile."
-                : "A Coinbase-verified wallet does the same, so you can skip this and verify later."}
+              They’re one set a person. After you connect, link {xEnabled ? "Farcaster or X" : "Farcaster"}, or use a
+              Coinbase-verified wallet. On Farcaster? You can sign in now. You can play without them, too.
             </p>
             <button
               onClick={viewer.signIn}

@@ -24,4 +24,15 @@ export function parseSighting(body: unknown): { address: string; via: SightingVi
 }
 
 /** The browser's "already told the server today" key, per wallet. */
-export const sightingStorageKey = (address: string) => `lexigotchi:seen:${address.toLowerCase()}`;
+const SEEN_PREFIX = "lexigotchi:seen:";
+export const sightingStorageKey = (address: string) => `${SEEN_PREFIX}${address.toLowerCase()}`;
+
+/** Has any wallet played in this browser before? Read from the marks above; nothing new is kept. */
+export function browserHasPlayed(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i)?.startsWith(SEEN_PREFIX)) return true;
+  } catch {
+    /* storage blocked: it reads as new */
+  }
+  return false;
+}
