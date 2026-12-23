@@ -7230,6 +7230,13 @@ setter. All small, riding existing suite patterns.
       player reads names it.
     - **A rule from it** (`drawing-faces.md`): a thing that hangs from a line meets the line and
       follows it.
+    - **The Gondola, version 4 (the owner, 2026-12-23:** "should probably also take another look at
+      the gondola face btw, before we release it", then "ship gondola version 4"). Details only. The
+      boat's reflection is the whole hull turned over, so its two raised ends are in it; the hull
+      runs into the water with no notch; each pole's gilded collar curves as its stripes do, and its
+      reflection is longer; the two chimneys are lower, clear of the frame; and the pink house's
+      windows stand clear of the houses beside it. The pin moved. `CARD_LOOK` did not: the Shop
+      still does not list the Gondola, so nobody has a card on it.
 
 126. **The daily reveal, part 1: the player's closest word, and the owner's care line.** (starl3xx,
      2026-12-05, from the design page for "a daily moment at a fixed time": "Frame it as word play,

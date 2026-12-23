@@ -107,6 +107,13 @@
  * inks are taken a little toward the distance's grey (`POLE_FAR`, less than the houses', which are
  * farther), and its lines are finer with its size. It is drawn after the water and before the boat.
  *
+ * VERSION 4 (the owner, 2026-12-23: "should probably also take another look at the gondola face btw,
+ * before we release it", after the harbour's posts). Details only; nothing moved behind the word.
+ * The boat's reflection is the hull turned over, so its raised ends are in it too; the hull runs into
+ * the water with no notch; each pole's gilded collar curves as the stripes under it do, the stripes are
+ * a little flatter toward the cap, and the pole's reflection is longer; the two chimneys are lower, so
+ * neither nearly touches the frame; and the pink house's upper shutters stand clear of the next house.
+ *
  * NO <pattern> ANYWHERE: every tone is real lines, cut to its shape. Every gradient is in the
  * card's own units, and every opacity is on its own element.
  *
@@ -411,13 +418,13 @@ export function gondola(): string {
   grilleAt(268, G_TOP, G_SILL, 30);
   grilleAt(458, G_TOP, G_SILL, 30);
   doorAt(363, 270, 36, "square", doorBlue, true);
-  // C, pink, off the top. Bays at 536, 600, 664. The first floor is one window of three lights over
+  // C, pink, off the top. Bays at 541, 600, 659. The first floor is one window of three lights over
   // a balcony (it stands on the middle bay); the second floor's two windows are cut by the card's top.
   for (const x of [556, 600, 644]) windowAt(x, 140, 224, 32, 0);
-  windowAt(536, 8, 92, 32, 1);
-  windowAt(664, 8, 92, 32, 1);
-  grilleAt(536, G_TOP, G_SILL, 30);
-  grilleAt(664, G_TOP, G_SILL, 30);
+  windowAt(541, 8, 92, 32, 1);
+  windowAt(659, 8, 92, 32, 1);
+  grilleAt(541, G_TOP, G_SILL, 30);
+  grilleAt(659, G_TOP, G_SILL, 30);
   doorAt(600, 264, 44, "fan", doorBrown, true);
   // D, cream, with its eave. Bays at 742, 837, 932. One floor of windows, 142 to 222; the door under the middle one.
   windowAt(742, 142, 222, WIN_W, 1);
@@ -473,7 +480,7 @@ export function gondola(): string {
       <path d="${rect(a, t - 6.4, b - a, 6.4)}" fill="${stone}" stroke="${ink}" stroke-width="1.1" stroke-opacity="0.55"/><path d="${blocks}" fill="${stone}" stroke="${ink}" stroke-width="0.8" stroke-opacity="0.45"/>
       <path d="M${h.x0} ${t + 6}H${h.x1}M${h.x0} ${t + 9.4}H${h.x1}M${h.x0} ${t + 13.4}H${h.x1}" fill="none" stroke="${ink}" stroke-width="0.9" stroke-opacity="0.14"/>`;
   };
-  const roofs = `${chimney(262, 110)}${roofOf(HOUSES[1])}${chimney(934, 96, 0.86)}${roofOf(HOUSES[3])}`;
+  const roofs = `${chimney(262, 110, 0.84)}${roofOf(HOUSES[1])}${chimney(934, 96, 0.74)}${roofOf(HOUSES[3])}`;
 
   // -------------------------------------------------------------------------------------------
   // THE SIDEWALK (version 2: "more recognizable as a sidewalk"). A walkway along the houses' foot,
@@ -597,7 +604,7 @@ export function gondola(): string {
   const nearEnd: Pt[] = [[149, 336], [152, 368], [159, 396], [171, 418]];
   const farPts: Pt[] = [...farEnd, ...edge(FAR, B0, B1), ...mirAll(farEnd)];
   const nearPts: Pt[] = [...nearEnd, ...edge(NEAR, B0, B1), ...mirAll(nearEnd)];
-  const sternOut: Pt[] = [[145.6, 322], [146, 344], [149.6, 378], [160, 418], [182, 458], [214, 492], [254, 513], [300, WL]];
+  const sternOut: Pt[] = [[145.6, 322], [146, 344], [149.6, 378], [160, 418], [182, 458], [214, 492], [252, 511.5], [290, 520], [326, WL]];
   const bowOut: Pt[] = mirAll(sternOut);
   const NS = sampled(nearPts, 4);
   const BS = [...sampled(sternOut, 4), ...sampled(bowOut, 4)];
@@ -673,22 +680,40 @@ export function gondola(): string {
   };
   const curl = curlOf(curlPts) + curlOf(curlPts.map(mir));
 
-  // the gondola's reflection: broken dark strokes under the hull, fewer the deeper they lie
+  // The gondola's reflection: the hull turned over in the water, in broken dark strokes. What stands
+  // `dy` above the waterline lies `dy` under it, so the reflection widens as the hull's ends rise; and
+  // deeper than the hull is tall at its middle, only the two raised ends are left in it.
   const rr = rng(77);
-  let glass0 = "";
-  let glass1 = "";
-  [2.6, 6, 10, 14.6, 20, 26.4, 34, 43].forEach((dy, j) => {
+  const SO = sampled(sternOut, 4);
+  /** Where the hull's outline is at a height (the left end). */
+  const outAt = (y: number) => {
+    let k = 1;
+    while (k < SO.length - 1 && SO[k][1] < y) k++;
+    const [a, b] = [SO[k - 1], SO[k]];
+    return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1);
+  };
+  /** Where the near gunwale comes down to a height (the left half), or the middle if it never does. */
+  const inAt = (y: number) => {
+    let x = 172;
+    while (x < CX && yOn(NS, x) < y) x += 3;
+    return x;
+  };
+  const glassRows = ["", "", ""];
+  [2.6, 6, 10, 14.6, 20, 26.4, 34, 43, 53, 64, 76, 89].forEach((dy, j) => {
     const y = WL + dy;
-    const [xa, xb] = [300 - dy * 1.6, 900 + dy * 1.6];
-    for (let x = xa + rr() * 20; x < xb; ) {
-      const w = (30 + rr() * 110) * (1 - j * 0.07);
-      if (j < 4) glass0 += `M${n1(x)} ${n1(y)}H${n1(Math.min(xb, x + w))}`;
-      else glass1 += `M${n1(x)} ${n1(y)}H${n1(Math.min(xb, x + w))}`;
-      x += w + 6 + rr() * (12 + j * 16);
+    const xa = outAt(WL - dy) + 3;
+    const xi = inAt(WL - dy);
+    const runs: Pt[] = xi >= CX ? [[xa, W - xa]] : [[xa, xi], [W - xi, W - xa]];
+    for (const [x0, x1] of runs) {
+      for (let x = x0 + rr() * 12; x < x1 - 6; ) {
+        const w = (30 + rr() * 110) * Math.max(0.3, 1 - j * 0.07);
+        glassRows[j < 4 ? 0 : j < 8 ? 1 : 2] += `M${n1(x)} ${n1(y)}H${n1(Math.min(x1, x + w))}`;
+        x += w + 6 + rr() * (12 + Math.min(j, 7) * 12);
+      }
     }
   });
-  const reflection = `<path d="${glass0}" fill="none" stroke="${hull}" stroke-width="2.4" stroke-opacity="0.72" stroke-linecap="round"/><path d="${glass1}" fill="none" stroke="${hull}" stroke-width="2.2" stroke-opacity="0.42" stroke-linecap="round"/>
-    <path d="M296 ${WL + 0.6}H904" fill="none" stroke="${hullDeep}" stroke-width="2.6" stroke-opacity="0.85"/><path d="M312 ${WL + 2.8}H470M486 ${WL + 2.8}H720M744 ${WL + 2.8}H890" fill="none" stroke="#dcebe5" stroke-width="1" stroke-opacity="0.6"/>`;
+  const reflection = `<path d="${glassRows[0]}" fill="none" stroke="${hull}" stroke-width="2.4" stroke-opacity="0.72" stroke-linecap="round"/><path d="${glassRows[1]}" fill="none" stroke="${hull}" stroke-width="2.2" stroke-opacity="0.42" stroke-linecap="round"/><path d="${glassRows[2]}" fill="none" stroke="${hull}" stroke-width="2.2" stroke-opacity="0.26" stroke-linecap="round"/>
+    <path d="M322 ${WL + 0.6}H878" fill="none" stroke="${hullDeep}" stroke-width="2.6" stroke-opacity="0.85"/><path d="M330 ${WL + 2.8}H470M486 ${WL + 2.8}H720M744 ${WL + 2.8}H872" fill="none" stroke="#dcebe5" stroke-width="1" stroke-opacity="0.6"/>`;
 
   // -------------------------------------------------------------------------------------------
   // The mooring poles: barber stripes that wind round the pole, seen from a little above.
@@ -707,9 +732,11 @@ export function gondola(): string {
     // from the pole's left edge to its right, and bellies down in the middle as a level ring would.
     // One cubic draws it (the handles are 4/3 of the edge's own speed at each end, as for an ellipse).
     const [xa, xb] = [n1(cx - rad), n1(cx + rad)];
-    const [ha, hb] = [(4 / 3) * (sag - pitch / (2 * Math.PI)), (4 / 3) * (sag + pitch / (2 * Math.PI))];
-    const up = (y: number, move = "M") => `${move}${xa} ${n1(y)}C${xa} ${n1(y + ha)} ${xb} ${n1(y - pitch / 2 + hb)} ${xb} ${n1(y - pitch / 2)}`;
-    const down = (y: number) => `L${xb} ${n1(y - pitch / 2)}C${xb} ${n1(y - pitch / 2 + hb)} ${xa} ${n1(y + ha)} ${xa} ${n1(y)}`;
+    // (nearer the eye's height a level ring is flatter, so the stripes belly less toward the cap)
+    const ha = (y: number) => (4 / 3) * (sag * (0.72 + (0.28 * (y - y0)) / (y1 - y0)) - pitch / (2 * Math.PI));
+    const hb = (y: number) => ha(y) + (4 / 3) * (pitch / Math.PI);
+    const up = (y: number, move = "M") => `${move}${xa} ${n1(y)}C${xa} ${n1(y + ha(y))} ${xb} ${n1(y - pitch / 2 + hb(y))} ${xb} ${n1(y - pitch / 2)}`;
+    const down = (y: number) => `L${xb} ${n1(y - pitch / 2)}C${xb} ${n1(y - pitch / 2 + hb(y))} ${xa} ${n1(y + ha(y))} ${xa} ${n1(y)}`;
     let bands = "";
     let edges = "";
     for (let y = y0 - pitch + phase; y < y1 + pitch; y += pitch) {
@@ -733,14 +760,15 @@ export function gondola(): string {
   // copy would put its ruled shade and its cap's highlight on the side toward the light.
   const [LR, LTOP, LFOOT] = [17, 258, 600];
   const mooring = (id: string, LX: number) => {
-    const cap = `<g transform="translate(0 ${LTOP - 240})"><path d="M${LX - LR - 3} 236h${LR * 2 + 6}v8h${-(LR * 2 + 6)}Z" fill="${pGold}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M${LX - LR + 1} 236C${LX - LR - 5} 222 ${LX - 7} 218 ${LX} 204C${LX + 7} 218 ${LX + LR + 5} 222 ${LX + LR - 1} 236Z" fill="${pGold}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+    const cap = `<g transform="translate(0 ${LTOP - 240})"><path d="M${LX - LR - 3} 236Q${LX} 244 ${LX + LR + 3} 236V244Q${LX} 252.4 ${LX - LR - 3} 244Z" fill="${pGold}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M${LX - LR + 1} 236C${LX - LR - 5} 222 ${LX - 7} 218 ${LX} 204C${LX + 7} 218 ${LX + LR + 5} 222 ${LX + LR - 1} 236Q${LX} 243.4 ${LX - LR + 1} 236Z" fill="${pGold}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
       <circle cx="${LX}" cy="201" r="5" fill="${pGold}" stroke="${ink}" stroke-width="1.8"/>
       <path d="M${LX - 9} 232C${LX - 11} 224 ${LX - 5} 219 ${LX - 2.4} 212" fill="none" stroke="${pGoldLite}" stroke-width="2" stroke-linecap="round"/><path d="M${LX + 5} 233C${LX + 9} 226 ${LX + 5} 221 ${LX + 2.6} 214M${LX + 10} 233C${LX + 13} 228 ${LX + 9} 224 ${LX + 7} 221" fill="none" stroke="${pGoldDeep}" stroke-width="1.2"/>
-      <path d="M${LX - LR - 1} 240h${LR * 2 + 2}" fill="none" stroke="${pGoldDeep}" stroke-width="1.2"/></g>`;
+      <path d="M${LX - LR - 1} 240.4Q${LX} 248.4 ${LX + LR + 1} 240.4" fill="none" stroke="${pGoldDeep}" stroke-width="1.2"/></g>`;
     let wriggle = "";
-    [[604.6, 30, 3, 1], [610.6, 27, -5, 0], [616.8, 25, 6, 1], [623.4, 21, -4, 0], [630, 18, 3, 1]].forEach(([y, w, dx, c]) => {
-      wriggle += `<path d="M${n1(LX + dx - w / 2)} ${y}q${n1(w / 4)} -2.4 ${n1(w / 2)} 0t${n1(w / 2)} 0" fill="none" stroke="${c ? pRed : pWhite}" stroke-width="3.4" stroke-opacity="0.8" stroke-linecap="round"/>`;
+    // (its reflection is as long as the pole is tall, broken shorter and fainter as it comes toward us)
+    [[604.6, 30, 3, 1], [610.6, 27, -5, 0], [616.8, 25, 6, 1], [623.4, 23, -4, 0], [631, 21, 4, 1], [640, 20, -5, 0], [650, 18, 3, 1], [661, 17, -4, 0], [674, 15, 5, 1], [689, 14, -3, 0], [706, 12, 4, 1], [726, 10, -3, 0], [750, 9, 3, 1]].forEach(([y, w, dx, c], i) => {
+      wriggle += `<path d="M${n1(LX + dx - w / 2)} ${y}q${n1(w / 4)} -2.4 ${n1(w / 2)} 0t${n1(w / 2)} 0" fill="none" stroke="${c ? pRed : pWhite}" stroke-width="3.4" stroke-opacity="${n1(Math.max(0.3, 0.8 - i * 0.05))}" stroke-linecap="round"/>`;
     });
     const rings = `<path d="M${LX - 34} ${LFOOT + 1}a34 8.6 0 0 0 68 0M${LX - 50} ${LFOOT + 3}a50 12 0 0 0 40 11.4M${LX + 22} ${LFOOT + 13.4}a50 12 0 0 0 28 -10.4" fill="none" stroke="${waterInk}" stroke-width="1.3" stroke-opacity="0.5" stroke-linecap="round"/>
       <path d="M${LX - 30} ${LFOOT + 3.6}a30 7 0 0 0 60 0" fill="none" stroke="#e9f3ee" stroke-width="1.4" stroke-opacity="0.6" stroke-linecap="round"/>`;
