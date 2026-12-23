@@ -94,3 +94,12 @@ export function mythicXPost(word: string, tier: Tier, offered: number | null, le
   const rest = offered === null || left === null ? "." : left <= 0 ? ", and it was the last one left to claim." : `, and ${left.toLocaleString("en-US")} ${left === 1 ? "is" : "are"} left to claim.`;
   return { text: withNetwork([`${word} has an owner. ${which}${rest}`], testnet), card: { word, alt: cardAlt(word) } };
 }
+
+/**
+ * Self-reply posted immediately beneath the main tweet so the main post keeps its native image or
+ * video (full X feed reach, no first-unfurl blank risk) while readers still get a clickable share
+ * card straight to the word's page (or `/play` on a held-back reveal day, naming no word).
+ */
+export function shareCardReply(word: string | null, url: string): string {
+  return word ? `See ${word.toUpperCase()} on Lexigotchi:\n${url}` : `Play Lexigotchi:\n${url}`;
+}

@@ -165,16 +165,26 @@ export async function getMediaStatus(mediaId: string, f: Fetch = fetch): Promise
 }
 
 /**
- * Publishes one X post at once, with the pictures named, and waits to hear how it went. Returns
- * the post's address on X, or null when Typefully's job was still running when we stopped asking
- * (it may still publish: the caller keeps its mark). Throws `TypefullyRefused` or
- * `TypefullyPostFailed` when nothing was posted.
+ * Publishes one X post at once (plus an optional immediate self-reply as `posts[1]`), with the
+ * pictures named, and waits to hear how it went. Returns the post's address on X, or null when
+ * Typefully's job was still running when we stopped asking (it may still publish: the caller keeps
+ * its mark). Throws `TypefullyRefused` or `TypefullyPostFailed` when nothing was posted.
  */
-export async function publishPost(text: string, mediaIds: readonly string[] = [], f: Fetch = fetch, waitMs = READY_MS): Promise<{ id: number; url: string | null }> {
+export async function publishPost(
+  text: string,
+  mediaIds: readonly string[] = [],
+  f: Fetch = fetch,
+  waitMs = READY_MS,
+  reply?: string | null,
+): Promise<{ id: number; url: string | null }> {
   const set = TYPEFULLY_SOCIAL_SET;
-  const post = { text, ...(mediaIds.length ? { media_ids: [...mediaIds] } : {}) };
+  const trimmedReply = reply?.trim() || "";
+  const posts: TypefullyXPostItem[] = [
+    { text, ...(mediaIds.length ? { media_ids: [...mediaIds] } : {}) },
+    ...(trimmedReply ? [{ text: trimmedReply }] : []),
+  ];
   // Only this call may say "refused": once it answers, the post exists and is set to go out now.
-  let d = await call<DraftDetail>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts: [post] } }, publish_at: "now" } }, f);
+  let d = await call<DraftDetail>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts } }, publish_at: "now" } }, f);
   const until = Date.now() + waitMs;
   while (d.publish_state !== "finished") {
     if (Date.now() > until) return { id: d.id, url: null };
