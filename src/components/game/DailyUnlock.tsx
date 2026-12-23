@@ -48,7 +48,9 @@ export function DailyUnlock() {
   const checking = viewer.environment === "loading" || (Boolean(address) && verified === null);
   const linkedX = profile.profile?.x ?? pub.profile?.x ?? null;
   const xCreatedAt = linkedX?.createdAt ?? null;
-  const xTooNew = Boolean(linkedX && xCreatedAt && !xOldEnough(xCreatedAt));
+  const xNotEligible = Boolean(linkedX && !xOldEnough(xCreatedAt));
+  const xUnlockDate =
+    xCreatedAt && Number.isFinite(new Date(xCreatedAt).getTime()) ? xEligibleOn(xCreatedAt) : null;
 
   const linkX = async () => {
     if (!address) {
@@ -71,10 +73,22 @@ export function DailyUnlock() {
           {checking ? "Checking your wallet…" : `${pub.xEnabled ? "Any one" : "Either one"} proves you’re one person.`}
         </div>
       </div>
-      {xTooNew && linkedX && xCreatedAt && (
+      {xNotEligible && linkedX && (
         <p className="rounded-lg border border-ink/15 bg-paper px-2.5 py-1.5 text-xs leading-snug text-ink/75">
-          Your linked X account (@{linkedX.username}) unlocks free letters on{" "}
-          {xEligibleOn(xCreatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })} (90-day age rule). Link Farcaster or verify with Coinbase to claim them today.
+          {xUnlockDate ? (
+            <>
+              Your linked X account (@{linkedX.username}) unlocks free letters on{" "}
+              {xUnlockDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })} (90-day age rule). Link Farcaster or verify with Coinbase to claim them today.
+            </>
+          ) : (
+            <>
+              Your linked X account (@{linkedX.username}) couldn’t be verified for the 90-day age rule.{" "}
+              <button type="button" onClick={() => openSheet({ kind: "profile" })} className="font-medium text-teal-ink underline">
+                Manage X in your profile
+              </button>
+              , or link Farcaster or verify with Coinbase to claim them today.
+            </>
+          )}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

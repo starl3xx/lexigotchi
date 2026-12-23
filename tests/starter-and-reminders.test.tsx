@@ -35,6 +35,8 @@ const env = vi.hoisted(() => ({
   xEnabled: true,
   emailEnabled: true,
   telegramEnabled: true,
+  profilesEnabled: true,
+  ownLoaded: true,
   configKnown: true,
   xProfile: null as { id: string; username: string; name: string | null; pfpUrl: string | null; createdAt: string | null; linkedAt: string | null } | null,
   emailSaved: null as { address: string; reminders: boolean } | null,
@@ -158,14 +160,14 @@ vi.mock("@/components/game/useProfile", () => ({
     configKnown: env.configKnown,
   }),
   useProfile: () => ({
-    enabled: true,
+    enabled: env.profilesEnabled,
     xEnabled: env.xEnabled,
     emailEnabled: env.emailEnabled,
     telegramEnabled: env.telegramEnabled,
     address: env.address,
     signedIn: true,
     sessionToken: "tok",
-    ownLoaded: true,
+    ownLoaded: env.ownLoaded,
     ownFailed: false,
     busy: false,
     error: null,
@@ -233,6 +235,8 @@ beforeEach(() => {
   env.xEnabled = true;
   env.emailEnabled = true;
   env.telegramEnabled = true;
+  env.profilesEnabled = true;
+  env.ownLoaded = true;
   env.configKnown = true;
   env.xProfile = null;
   env.emailSaved = null;
@@ -329,6 +333,22 @@ describe("DailyUnlock direct X flow", () => {
     expect(screen.getByText(/Your linked X account \(@freshacct\) unlocks free letters on/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Link X/i })).toBeNull();
   });
+
+  it("explains missing X age and offers profile management when createdAt is null", () => {
+    env.isAuthed = false;
+    env.xProfile = {
+      id: "124",
+      username: "unknownage",
+      name: "Unknown",
+      pfpUrl: null,
+      createdAt: null,
+      linkedAt: new Date().toISOString(),
+    };
+    renderWithQuery(<DailyUnlock />);
+    expect(screen.getByText(/couldn’t be verified for the 90-day age rule/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Manage X in your profile/i }));
+    expect(openSheet).toHaveBeenCalledWith({ kind: "profile" });
+  });
 });
 
 describe("WebRemindersHost & RemindersNudgeSheet", () => {
@@ -379,6 +399,20 @@ describe("WebRemindersHost & RemindersNudgeSheet", () => {
     });
     expect(openSheet).not.toHaveBeenCalled();
     expect(localStorage.getItem(REMINDERS_NUDGE_KEY)).toBe("1");
+  });
+
+  it("does not wait forever when profiles are disabled with a stored session", () => {
+    vi.useFakeTimers();
+    env.profilesEnabled = false;
+    env.emailEnabled = false;
+    env.telegramEnabled = false;
+    env.ownLoaded = false;
+    env.mintCount = 1;
+    renderWithQuery(<WebRemindersHost />);
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(openSheet).toHaveBeenCalledWith({ kind: "remindersNudge" });
   });
 
   it("offers 1-tap browser reminders or Email/Telegram setup inside RemindersNudgeSheet", () => {

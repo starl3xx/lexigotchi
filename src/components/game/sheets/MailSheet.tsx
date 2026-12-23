@@ -458,12 +458,14 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
   const unit = wordUnit(g.state);
   const daily = useDailyEligibility();
   const free = g.freeLetters;
-  // Chain freebies seamlessly: after pulling the free daily, point straight to the free pack of 5;
-  // after opening the free pack, point straight to today's free daily letter.
+  // Chain freebies strictly between the two starter freebies on chain:
+  // - after pulling the free daily (n === 1), point straight to the free pack of 5;
+  // - after opening the free pack (mail.free && n === 5), point straight to today's free daily.
+  // Paid packs (mail.free === false), practice packs, and reopened 5-packs always keep repeat-pack.
   const nextFreePack =
-    state.chainBacked && daily.eligible && Boolean(free && !free.packTaken && !free.packStop) && !(mail.free && n === 5);
+    state.chainBacked && n === 1 && daily.eligible && Boolean(free && !free.packTaken && !free.packStop);
   const nextFreeDaily =
-    daily.eligible && !state.dailyMinted && !(free && (free.done || free.stop)) && n !== 1;
+    state.chainBacked && mail.free && n === 5 && daily.eligible && !state.dailyMinted && !(free && (free.done || free.stop));
   const nextIsFree = nextFreePack || nextFreeDaily;
   const again = () => {
     if (!g.canAfford(packPrice)) return g.openSheet({ kind: "balance", need: { amount: packPrice, action: "a pack" } });

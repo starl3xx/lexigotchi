@@ -48,7 +48,7 @@ export function useReminderStatus() {
     viewer.environment === "loading" ||
     Boolean(push.detecting) ||
     push.state === "working" ||
-    (profile.signedIn && !profile.ownLoaded && !profile.ownFailed) ||
+    (profile.enabled && profile.signedIn && !profile.ownLoaded && !profile.ownFailed) ||
     (telegramQueryEnabled && telegramQ.isLoading) ||
     !pub.configKnown;
 
