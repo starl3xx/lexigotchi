@@ -27,6 +27,7 @@ export {
   isBackSide,
   nearestSide,
   restAngle,
+  settleTilt,
   showsBack,
 } from "./CaseSlab";
 

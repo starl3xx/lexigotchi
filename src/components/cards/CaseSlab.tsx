@@ -27,14 +27,27 @@ const TURN_PER_PX = 0.55;
 const TILT_PER_PX = 0.3;
 export const TILT_MAX = 12;
 
+/** Edge-on taper factor: 1 when flat (0°/180°), 0.25 when edge-on (90°/270°). */
+function edgeTiltScale(yDeg: number): number {
+  return 0.25 + 0.75 * Math.abs(Math.cos((yDeg * Math.PI) / 180));
+}
+
 /**
  * Vertical tilt for a mouse drag: full ±TILT_MAX when inspecting front or back, tapering gently
  * toward upright as the slab turns edge-on (90°/270°) so corners never seesaw outside the stage.
  */
 export function dragTilt(dy: number, yDeg: number): number {
   const clamped = Math.max(-TILT_MAX, Math.min(TILT_MAX, CASE_REST.x - dy * TILT_PER_PX));
-  const edgeScale = 0.25 + 0.75 * Math.abs(Math.cos((yDeg * Math.PI) / 180));
-  return clamped * edgeScale;
+  return clamped * edgeTiltScale(yDeg);
+}
+
+/**
+ * Caps interpolated vertical tilt during a settle/flip turn so a flip clicked while a mouse drag's
+ * ±TILT_MAX pitch is still settling never carries a steep tilt through edge-on (90°/270°).
+ */
+export function settleTilt(rawX: number, yDeg: number): number {
+  const limit = Math.max(Math.abs(CASE_REST.x), TILT_MAX * edgeTiltScale(yDeg));
+  return Math.max(-limit, Math.min(limit, rawX));
 }
 
 /** The angle the case rests at on a side (degrees round its upright axis): `turns` half-turns from the front. */
@@ -220,7 +233,9 @@ export function CaseSlab({
       const t = Math.min(1, (now - t0) / CASE_TURN_MS);
       if (t >= 1) return done();
       const k = ease(t);
-      draw(start.y + (end - start.y) * k, start.x + (CASE_REST.x - start.x) * k);
+      const nextY = start.y + (end - start.y) * k;
+      const nextX = start.x + (CASE_REST.x - start.x) * k;
+      draw(nextY, settleTilt(nextX, nextY));
       frame.current = requestAnimationFrame(step);
     };
     frame.current = requestAnimationFrame(step);
