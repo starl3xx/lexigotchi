@@ -6,6 +6,7 @@ import { miniAppEmbed, frameEmbed, BASE_APP_ID } from "@/lib/site";
 import { xEnabled } from "@/lib/profile/x";
 import { emailEnabled } from "@/lib/notify/email";
 import { landingExamples } from "@/lib/sets/landingExamples";
+import { landingOffer } from "@/lib/sets/landingOffer";
 import { landingStats } from "@/lib/onchain/landingStats";
 
 /**
@@ -37,12 +38,12 @@ export const revalidate = 60;
 export default async function Home() {
   // Read on the server, so the page offers X and email only while the game can use them, and live
   // onchain activity numbers stay fresh on the same 60-second cadence without shipping wallet code.
-  const [examples, stats] = await Promise.all([landingExamples(), landingStats().catch(() => null)]);
+  const [examples, stats, offer] = await Promise.all([landingExamples(), landingStats().catch(() => null), landingOffer().catch(() => null)]);
   return (
     <>
       <CountPage page="/" />
       <SawHome />
-      <LandingPage xOn={xEnabled()} emailOn={emailEnabled()} examples={examples} stats={stats} />
+      <LandingPage xOn={xEnabled()} emailOn={emailEnabled()} examples={examples} stats={stats} offer={offer} />
     </>
   );
 }

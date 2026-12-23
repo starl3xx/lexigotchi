@@ -60,7 +60,8 @@ describe("the docs quote them as they are", () => {
     expect(TOP_TIER.atLaunch).toBe(LAUNCH_CLAIMABLE_BY_TIER[TOP_TIER.name]);
     expect(TOP_TIER.atLaunch).toBeLessThan(TIER_COUNTS[TOP_TIER.name]);
     const landing = readFileSync(resolve(__dirname, "../src/components/landing/LandingPage.tsx"), "utf8");
-    expect(landing).toContain("{TOP_TIER.atLaunch}");
-    expect(landing).toContain("{TOP_TIER.name} words at launch");
+    // Live once it could be read ("22 of 44", lib/sets/landingOffer), and the launch's count otherwise.
+    expect(landing).toContain(": TOP_TIER.atLaunch}");
+    expect(landing).toContain("`${TOP_TIER.name} words at launch`");
   });
 });
