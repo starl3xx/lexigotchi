@@ -281,6 +281,8 @@ export type Sheet =
   /** Road to Opening Night (Dec 22) testnet beta checklist for the free Holidays 2026 card face. */
   | { kind: "betaCampaign" }
   | { kind: "addapp" }
+  /** One-time calm post-action reminders nudge for open-web players (WebRemindersHost / RemindersNudgeSheet). */
+  | { kind: "remindersNudge" }
   /** A claim just landed: the new word celebrates (sheets/CelebrateSheet). `bought`: it came from
    *  the Market instead, for this many $WORD, so the sheet shows it in its scene with what was paid. */
   | { kind: "celebrate"; word: string; bought?: { price: number } }

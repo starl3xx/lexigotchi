@@ -29,6 +29,7 @@ import { stageLine, stageLineup, upNext } from "./stagePick";
 import { useForSale } from "./useForSale";
 import { feedAllLabel, wordsToFeed } from "./feedAll";
 import { useEmptyStageCase } from "./useTodayPlan";
+import { useDailyEligibility } from "./DailyUnlock";
 import { WORDS_READ_FAILED } from "./WordsPending";
 import { SceneFrame, toneOf } from "../scenes/SceneFrame";
 import { SceneCard } from "../cards/SceneCard";
@@ -369,13 +370,21 @@ export function TodayStage() {
 function EmptyStage() {
   const g = useGame();
   const shape = useEmptyStageCase();
+  const daily = useDailyEligibility();
+  const freePackReady =
+    g.state.chainBacked && daily.eligible && Boolean(g.freeLetters && !g.freeLetters.packTaken && !g.freeLetters.packStop);
+  const freeDailyReady = daily.eligible && !g.state.dailyMinted && !(g.freeLetters && (g.freeLetters.done || g.freeLetters.stop));
   const say: Record<typeof shape, string | null> = {
     loading: null,
     error: WORDS_READ_FAILED,
     elsewhere: "Your words live in your other wallet. Connect it to look after them here.",
     spell: "Your letters can spell a word now. Spell it, and it moves in here.",
     more: "Your words will live here. A few more letters, and you can spell your first.",
-    start: "Your words will live here, each on a card of its own. Start with some letters.",
+    start: freePackReady
+      ? "Your words will live here, each on a card of its own. Open your free pack of 5 to start."
+      : freeDailyReady
+        ? "Your words will live here, each on a card of its own. Pull today’s free letter to start."
+        : "Your words will live here, each on a card of its own. Start with some letters.",
   };
   return (
     <section aria-label="Your stage" aria-busy={shape === "loading"} className="tt">
@@ -413,7 +422,17 @@ function EmptyStage() {
             Spell your first word
           </Button>
         )}
-        {(shape === "more" || shape === "start") && (
+        {shape === "start" && freePackReady && (
+          <Button variant="primary" full onClick={() => g.openPack()}>
+            Open your free pack of 5
+          </Button>
+        )}
+        {shape === "start" && !freePackReady && freeDailyReady && (
+          <Button variant="primary" full onClick={() => g.dailyMint()}>
+            Pull today’s free letter
+          </Button>
+        )}
+        {(shape === "more" || (shape === "start" && !freePackReady && !freeDailyReady)) && (
           <Button variant="primary" full onClick={() => g.nav("mint")}>
             {shape === "start" ? "Get letters" : "Mint more letters"}
           </Button>

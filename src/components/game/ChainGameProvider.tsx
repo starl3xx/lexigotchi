@@ -851,6 +851,9 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
 
   const chainSaysClaimed = (dayQ.data?.dailyUsed ?? false) || (relatedDayQ.data?.claimed ?? false);
   const dailyClaimed = chainSaysClaimed || (seenToday !== null && Date.now() - seenToday.at < DAILY_SEEN_TRUST_MS);
+  // Real envelopes torn open in this session for the connected wallet; drives post-mint nudges
+  // (AddAppHost in Farcaster and WebRemindersHost on the open web).
+  const [sessionMints, setSessionMints] = useState(0);
   const state: GameState = useMemo(() => {
     const unionLetters = chain.player ? sumLetterCounts([chain.player.letters, othersLettersQ.data ?? []]) : null;
     return {
@@ -900,7 +903,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       // ("contains a rare letter") whatever the week was.
       bountyTheme: resolveThemeForPeriod(bountyPeriod, bountyThemesQ.data),
       bountyThemeKnown: bountyThemesQ.data !== undefined,
-      mintCount: 0,
+      mintCount: sessionMints,
       freeSnackUsed,
       freeSnackState,
       jackpotWord: "",
@@ -908,7 +911,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     };
   },
     // careFor: the caretaker read lands after the words; `care` must follow it (Bugbot on #173).
-    [ui, status, chain.error, chain.params, chain.player, othersLettersQ.data, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, bountyPeriod, bountyThemesQ.data, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState],
+    [ui, status, chain.error, chain.params, chain.player, othersLettersQ.data, forSale, pityQ.data, myPityNotes, stageNotes, wordsQ.data, wordsQ.isLoading, wordsQ.isError, wordsQ.isFetching, dayQ.data, chainDayNow, bountyPeriod, bountyThemesQ.data, relatedDayQ.data, bucketsQ.data, dailyClaimed, seenToday, careFor, tierOf, freeSnackUsed, freeSnackState, sessionMints],
   );
 
   /** Run a batch, surfacing the two outcomes that matter: rejected, and "sent but unconfirmed". */
@@ -1328,6 +1331,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     if (!changed) return;
     // A pack on its way was the old wallet's too: it must not decide what waits for this one.
     setFlight(null);
+    setSessionMints(0);
     if (!mailNow.current) return;
     if (sheetNow.current?.kind === "mail") dispatch({ t: "sheet", sheet: null });
     setMail(null);
@@ -1437,6 +1441,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
     const piece = mailNow.current;
     if (!piece || piece.torn) return;
     setMail((m) => (m && m.seq === piece.seq ? { ...m, torn: true } : m));
+    setSessionMints((c) => c + 1);
     const number = piece.number;
     if (boxKey && number !== null) saveBox(boxKey, (list) => withoutMail(list, number));
     // A daily letter: the tile beside "claimed" was held back so the envelope could say it. The

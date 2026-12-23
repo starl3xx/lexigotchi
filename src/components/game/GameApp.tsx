@@ -47,6 +47,7 @@ import { useEarningsNote } from "./useEarningsNote";
 import { useSceneSync } from "../scenes/useWordScene";
 import { useWishlistSync } from "./useWishlist";
 import { AddAppHost } from "./AddAppHost";
+import { WebRemindersHost } from "./WebRemindersHost";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
 import { CaretDoubleLeft, CaretDoubleRight, DotsThree, IconContext, Lock, MagnifyingGlass, SkipForward, TelegramLogo, XLogo } from "./ui/icons";
 import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
@@ -117,6 +118,7 @@ const BalanceSheet = dynamic(() => import("./sheets/BalanceSheet").then((m) => m
 const ProfileSheet = dynamic(() => import("./sheets/ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
 const CheatSheet = dynamic(() => import("./sheets/CheatSheet").then((m) => m.CheatSheet), { ssr: false });
 const AddAppSheet = dynamic(() => import("./sheets/AddAppSheet").then((m) => m.AddAppSheet), { ssr: false });
+const RemindersNudgeSheet = dynamic(() => import("./sheets/RemindersNudgeSheet").then((m) => m.RemindersNudgeSheet), { ssr: false });
 const BetaCampaignSheet = dynamic(() => import("./sheets/BetaCampaignSheet").then((m) => m.BetaCampaignSheet), { ssr: false });
 const SceneSheet = dynamic(() => import("./sheets/SceneSheet").then((m) => m.SceneSheet), { ssr: false });
 const EarningsSheet = dynamic(() => import("./sheets/EarningsSheet").then((m) => m.EarningsSheet), { ssr: false });
@@ -369,6 +371,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
         {quickJumpOpen && <QuickJump open={quickJumpOpen} onClose={closeQuickJump} />}
         <SheetHost onActiveChange={setSheetActive} />
         <AddAppHost />
+        <WebRemindersHost />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()
             fires — no hidden button to synthetically click, which mobile popup blockers defeated. */}
         <WebSignInHost />
@@ -446,10 +449,12 @@ function XReturnHost() {
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     if (x === "linked") {
       bustPublicProfile(); // the cached public view would show no X for a while
-      void qc.invalidateQueries({ queryKey: ["profileMe"] });
-      void qc.invalidateQueries({ queryKey: ["profilePublic"] });
-      void qc.invalidateQueries({ queryKey: ["world"] });
+      for (const k of ["profileMe", "profilePublic", "world", "dailyStatus", "walletHoldings"]) {
+        void qc.invalidateQueries({ queryKey: [k] });
+      }
       toast("X linked", "good");
+      // Stay on the game screen so the newly unlocked free pack and daily buttons (or 90-day age notice) are right in front of them.
+      return;
     } else if (x === "held") {
       toast("Your current X account took today’s letter. You can change it tomorrow.", "info");
     } else if (x === "busy") {
@@ -541,6 +546,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "profile") return <ProfileSheet />;
   if (state.sheet?.kind === "cheatsheet") return <CheatSheet tab={state.sheet.tab} focus={state.sheet.focus} />;
   if (state.sheet?.kind === "addapp") return <AddAppSheet />;
+  if (state.sheet?.kind === "remindersNudge") return <RemindersNudgeSheet />;
   if (state.sheet?.kind === "betaCampaign") return <BetaCampaignSheet />;
   if (state.sheet?.kind === "celebrate") return <CelebrateSheet word={state.sheet.word} bought={state.sheet.bought} />;
   if (state.sheet?.kind === "boughtLetters") return <BoughtLettersSheet letterId={state.sheet.letterId} count={state.sheet.count} unitPrice={state.sheet.unitPrice} had={state.sheet.had} />;

@@ -117,6 +117,8 @@ function announce(next: Base) {
 
 export function useWebPush(): {
   state: PushState;
+  /** True while the initial browser/subscription check is still running. */
+  detecting?: boolean;
   error: string | null;
   /** The browser's own words for a failed turn-on, for a report. Null when there are none. */
   errorDetail: string | null;
@@ -298,5 +300,12 @@ export function useWebPush(): {
   else if (!address && base !== "on") state = "no-wallet";
   else state = base;
 
-  return { state, error: error ?? (state === "on" ? syncWarning : null), errorDetail: error ? errorDetail : null, enable, disable };
+  return {
+    state,
+    detecting: eligible && base === "detecting",
+    error: error ?? (state === "on" ? syncWarning : null),
+    errorDetail: error ? errorDetail : null,
+    enable,
+    disable,
+  };
 }

@@ -32,6 +32,7 @@ import { TileCharacter, usePrefersReducedMotion, useWordLife, type TileState } f
 import { Button, Sheet, TierBadge } from "../primitives";
 import { WordTiles } from "../LetterTile";
 import { fmtWord, listedBag, mineLower, mineUpper, useGame, wordAndUsd, wordUnit } from "../state";
+import { useDailyEligibility } from "../DailyUnlock";
 import { lessForSale } from "@/lib/market/forSale";
 import { UsdLine } from "../UsdNote";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
@@ -455,10 +456,30 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
   const claim = first ? g.claimFee(first.word) : g.tierClaimFee("Common");
   const packPrice = g.price("pack");
   const unit = wordUnit(g.state);
+  const daily = useDailyEligibility();
+  const free = g.freeLetters;
+  // Chain freebies seamlessly: after pulling the free daily, point straight to the free pack of 5;
+  // after opening the free pack, point straight to today's free daily letter.
+  const nextFreePack =
+    state.chainBacked && daily.eligible && Boolean(free && !free.packTaken && !free.packStop) && !(mail.free && n === 5);
+  const nextFreeDaily =
+    daily.eligible && !state.dailyMinted && !(free && (free.done || free.stop)) && n !== 1;
+  const nextIsFree = nextFreePack || nextFreeDaily;
   const again = () => {
     if (!g.canAfford(packPrice)) return g.openSheet({ kind: "balance", need: { amount: packPrice, action: "a pack" } });
     void g.buyPack();
   };
+  const nextAction = nextFreePack ? () => void g.openPack() : nextFreeDaily ? () => void g.dailyMint() : again;
+  const nextFullLabel = nextFreePack
+    ? "Open your free pack of 5"
+    : nextFreeDaily
+      ? "Pull today’s free letter"
+      : `${n === 1 ? "Rip a pack" : "Rip another pack"} · ${fmtWord(packPrice)} ${unit}`;
+  const nextShortLabel = nextFreePack
+    ? "Open free pack of 5"
+    : nextFreeDaily
+      ? "Pull free letter"
+      : `${n === 1 ? "Rip a pack" : "Rip another"} · ${fmtWord(packPrice)}`;
   const rarity = useRarity(pulls);
   // Its sounds follow its steps (mail/mailCues): never what it shows when it appears.
   useMailCues({
@@ -620,10 +641,10 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
                   </Button>
                 )}
               </div>
-              <Button full variant="primary" className="mt-2" onClick={again}>
-                {n === 1 ? "Rip a pack" : "Rip another pack"} · {fmtWord(packPrice)} {unit}
+              <Button full variant="primary" className="mt-2" onClick={nextAction}>
+                {nextFullLabel}
               </Button>
-              <UsdLine word={packPrice} className="mt-1.5 text-center" />
+              {!nextIsFree && <UsdLine word={packPrice} className="mt-1.5 text-center" />}
             </div>
           ) : (
             <>
@@ -664,11 +685,11 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
                     >
                       Find {article(nearMiss.missingLetter)} {nearMiss.missingLetter}
                     </Button>
-                    <Button variant="primary" className="flex-1" onClick={again}>
-                      {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
+                    <Button variant="primary" className="flex-1" onClick={nextAction}>
+                      {nextShortLabel}
                     </Button>
                   </div>
-                  <UsdLine word={packPrice} className="mt-1.5 text-center" />
+                  {!nextIsFree && <UsdLine word={packPrice} className="mt-1.5 text-center" />}
                 </div>
               )}
               {!nearMiss && (
@@ -677,11 +698,11 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
                     <Button variant="ghost" className="shrink-0 px-5" onClick={() => g.nav("claim")}>
                       Spell
                     </Button>
-                    <Button variant="primary" className="flex-1" onClick={again}>
-                      {n === 1 ? "Rip a pack" : "Rip another"} · {fmtWord(packPrice)}
+                    <Button variant="primary" className="flex-1" onClick={nextAction}>
+                      {nextShortLabel}
                     </Button>
                   </div>
-                  <UsdLine word={packPrice} className="mt-1.5 text-center" />
+                  {!nextIsFree && <UsdLine word={packPrice} className="mt-1.5 text-center" />}
                 </>
               )}
             </>
