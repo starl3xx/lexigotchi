@@ -35,6 +35,8 @@ import { DEFAULT_PARAMS } from "./params";
 import { THEMES } from "./themes";
 import { resolveThemeForPeriod, type BountyThemeOverrides } from "./bountyThemes";
 import { readBountyThemeOverridesStrict } from "./db/bountyThemes";
+import { bountyFieldText, currentField, type BountyField } from "./bountyField";
+import { worldSoon } from "./worldSnapshot";
 import { showcaseCardUrl, showcaseWordText } from "./showcase";
 import { NETWORK } from "./onchain/network";
 import { isChainBacked } from "./onchain/gameMode";
@@ -50,7 +52,7 @@ import { heldLine } from "./sets/copy";
 /** A held day's word in the bot's words: "part of an upcoming themed set". */
 const HELD_DAY_SHORT_BOT = "part of an upcoming themed set";
 import { shortAddress, type TgMention } from "./telegram";
-import { answerLeaderboard } from "./telegramLeaderboard";
+import { WORLD_WAIT_MS, answerLeaderboard } from "./telegramLeaderboard";
 
 /**
  * An answer: its words, and for a word that is held, its card's picture to send them under. A
@@ -174,10 +176,16 @@ export function jackpotText(f: JackpotFacts, nowSeconds: number): string {
 
 // ── /bounty ──────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * `field`: the words in this week's bounty now (lib/bountyField), or null when it couldn't be read:
+ * then nothing is said of who is in, never "nobody". It is left out too when the theme is unread,
+ * or when the kept world it came from is about another week or theme.
+ */
 export function bountyText(
   pot: number | null,
   nowSeconds: number,
   overrides?: Readonly<BountyThemeOverrides> | null,
+  field: BountyField | null = null,
 ): string {
   const periodDays = DEFAULT_PARAMS.bounty.periodDays;
   const period = Math.floor(Math.floor(nowSeconds / DAY) / periodDays);
@@ -189,6 +197,8 @@ export function bountyText(
   ];
   if (pot !== null) lines.push(`The pool is ${fmtWord(pot)} $WORD.`);
   lines.push(`The week ends in ${spanText(ends - nowSeconds)}. Every matching word that is staked and not asleep then shares the pool.`);
+  const now = overrides === null ? null : currentField(field, period, resolveThemeForPeriod(period, overrides));
+  if (now) lines.push(...bountyFieldText(now, pot));
   return lines.join("\n");
 }
 
@@ -437,11 +447,13 @@ export async function answer(cmd: { name: string; args: string }, where: { priva
       return { text: jackpotText(jackpot.facts, jackpot.now) };
     }
     case "bounty": {
-      const [buckets, overrides] = await Promise.all([
+      const [buckets, overrides, world] = await Promise.all([
         isChainBacked() ? soon(readFeeBuckets()) : Promise.resolve(null),
         isChainBacked() ? soon(readBountyThemeOverridesStrict(NETWORK.id)) : Promise.resolve(undefined),
+        // a kept world comes at once; a cold one is waited for, as the leaderboard waits
+        isChainBacked() ? worldSoon(WORLD_WAIT_MS).catch(() => null) : Promise.resolve(null),
       ]);
-      return { text: bountyText(buckets?.bounty ?? null, now, overrides) };
+      return { text: bountyText(buckets?.bounty ?? null, now, overrides, world?.body.bounty ?? null) };
     }
     case "word":
       return answerWord(cmd.args);

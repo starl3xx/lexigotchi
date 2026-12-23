@@ -17,7 +17,7 @@ import { getPublicClient } from "@/lib/onchain/reads";
 import { addressOf, allAddresses, deployBlock } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 import { scanAllWords } from "@/lib/keeper/scan";
-import { yieldWeight } from "@/lib/keeper/shares";
+import { bountyWeight, yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
 import { answerChainAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
@@ -133,6 +133,8 @@ export interface WorldSnapshot {
   yieldWeight: number;
   /** Each word's own part of that weight (0 for a word that earns nothing now). */
   weights: Record<string, number>;
+  /** Each word's weight in a bounty whose theme it fits (0 for one that is unstaked or asleep). */
+  bountyWeights: Record<string, number>;
   /** Activity in the current UTC calendar month, for the resetting monthly leaderboards. */
   monthly?: MonthlyActivity;
   /** Human label for the current UTC month, e.g. "December 2026". */
@@ -263,6 +265,7 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),
+    bountyWeights: Object.fromEntries(keeperWords.map((w) => [w.word, bountyWeight(w, tier)])),
     monthly,
     monthLabel,
   };

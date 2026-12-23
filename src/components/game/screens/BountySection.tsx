@@ -23,11 +23,13 @@ import { UsdLine } from "../UsdNote";
 import { RunningWords } from "../RunningWords";
 import { useTakenWords, useWordPool } from "../useTodayPlan";
 import { useSets } from "../useSets";
-import { useWorld } from "../useWorld";
+import { useMyWallets, useWorld } from "../useWorld";
 import { useTierOf } from "../useRarity";
 import { useWordOrder } from "../useWishlist";
 import { useOpenWord } from "../useDictionary";
 import { DEFAULT_PARAMS } from "@/lib/params";
+import { bountyFieldText, currentField } from "@/lib/bountyField";
+import { currentBountyPeriod } from "@/lib/bountyThemes";
 
 /** Words to spell shown before "and N more". */
 const TO_SPELL_SHOWN = 6;
@@ -115,6 +117,29 @@ function paysIn(nowMs: number, periodDays = DEFAULT_PARAMS.bounty.periodDays): s
   return `in ${days} day${days === 1 ? "" : "s"}`;
 }
 
+/**
+ * Who is in this week's bounty, and about what the player's words would get of it, or what one more
+ * Common word would (lib/bountyField: the bot's `/bounty` says the same). From the shared world, so
+ * a word staked a moment ago takes a minute or two to count. Nothing while the world, or its
+ * count for this week and theme, isn't known: that is never "nobody".
+ */
+function InSoFar() {
+  const { state } = useGame();
+  const world = useWorld().data;
+  const wallets = useMyWallets();
+  if (!state.chainBacked || state.bountyThemeKnown === false) return null;
+  const field = currentField(world?.bounty, currentBountyPeriod(Date.now()), state.bountyTheme);
+  if (!field) return null;
+  const mine = Object.keys(field.weights).filter((w) => wallets.has(world?.owners?.[w] ?? ""));
+  const [who, share] = bountyFieldText(field, state.potsKnown ? state.bountyPool : null, mine, wordUnit(state));
+  return (
+    <div data-bounty-field className="mt-2 border-t-2 border-ink/10 pt-2 text-sm leading-snug">
+      <p className="font-medium">{who}</p>
+      {share && <p className="text-ink/70">{share}</p>}
+    </div>
+  );
+}
+
 // Mock-flavor leaderboard — hidden on chain, where no such feed exists yet (absent beats fake).
 const LEADERBOARD = [
   { who: "wordsmith.eth", n: 11 },
@@ -130,8 +155,8 @@ export function BountySection() {
   // the jackpot's rule: staked, and not asleep (the keeper's bounty leaves count the same words)
   const eligible = matching.filter(jackpotEligible);
 
-  // The pot is real on chain (FeeRouter.bountyBalance); the share preview needs the whole field's
-  // weight, which only the mock invents — so the projection renders mock-only.
+  // The pot is real on chain (FeeRouter.bountyBalance), and so is the field: `InSoFar` shows it. The
+  // "projected cut" below is the practice game's own, whose field is invented.
   const POOL = state.bountyPool;
   const bountyRise = useRise(state.potsKnown ? POOL : undefined);
   const myWeight = eligible.reduce((a, w) => a + TIER_WEIGHT[w.tier], 0);
@@ -171,6 +196,7 @@ export function BountySection() {
             </div>
           )}
         </div>
+        <InSoFar />
       </Card>
 
       {/* Earnings not paid out yet (yield + bounty), union-bag wide. The keeper pays them every

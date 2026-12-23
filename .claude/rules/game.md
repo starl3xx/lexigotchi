@@ -177,7 +177,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   side from `lg`. There is no `bounty` view. Today keeps both cards; its bounty card links with
   `nav("jackpot", "bounty")`, and GameApp scrolls `main` to that `data-section` (a section already
   near the top, as in the second column, leaves the page at its top). A new link into part of a
-  screen adds a `ViewSection` the same way.
+  screen adds a `ViewSection` the same way. **The card says who is in so far** (starl3xx,
+  2026-12-23) and about what the player's words, or one more Common word, would get:
+  `lib/bountyField`, from `/api/world`'s `bounty`, weighed by the keeper's own `bountyWeight`. It
+  shows nothing while that count is unread or is about another week or theme.
 - **Today's word and the player's own words** (decisions.md #126; `lib/closestWord.ts`, pure and
   tested): once today's word is out, the Jackpot page's day entry and Today's jackpot tile name the
   player's closest word ("Your CRANK shares 4 letters with it, each in the same place.": in place,

@@ -9,7 +9,7 @@ const chain = vi.hoisted(() => ({ scans: 0, release: [] as (() => void)[], fail:
 vi.mock("@/lib/world", () => ({
   scanWorld: () => {
     const n = ++chain.scans;
-    const snap = { words: [{ word: "GLYPH", owner: "0xabc", number: n, raised: 5 }], letters: {}, wins: {}, yieldWeight: 10, weights: { GLYPH: 2 } };
+    const snap = { words: [{ word: "GLYPH", owner: "0xabc", number: n, raised: 5 }], letters: {}, wins: {}, yieldWeight: 10, weights: { GLYPH: 2 }, bountyWeights: { GLYPH: 1 } };
     if (chain.fail) return Promise.reject(new Error("rpc down"));
     if (!chain.hold) return Promise.resolve(snap);
     return new Promise((resolve) => chain.release.push(() => resolve(snap)));

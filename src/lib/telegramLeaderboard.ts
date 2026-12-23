@@ -42,7 +42,7 @@ export const BOARD_TOP = 10;
 /** A person is pinged by a leaderboard at most once in this long. */
 export const TAG_QUIET_S = 10 * 60;
 /** How long the answer waits for a world when none is kept (a scan reads every event since deploy). */
-const WORLD_WAIT_MS = 25_000;
+export const WORLD_WAIT_MS = 25_000;
 
 // ── Which board ──────────────────────────────────────────────────────────────────────────────────
 

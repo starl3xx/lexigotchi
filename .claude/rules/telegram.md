@@ -71,6 +71,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   (`/status` is not the System tab), sent with no parse mode, a fact that couldn't be read is left
   out (never zero or "nobody"), and a player's name is never written with an "@" (in Telegram that
   mentions someone else). 10 commands a minute per person (`allow("telegram", …)`).
+  **`/bounty` ends on who is in** and what one more Common word would get (starl3xx, 2026-12-23):
+  `lib/bountyField`, the bounty card's own lines, from the kept world (`worldSoon`).
   **`/bug what went wrong` files a report** (`lib/telegramReports.ts`, table `tester_reports`,
   migration 0019, `lib/db/testerReports.ts`): the words after the command, the reporter's Telegram
   name (never with an "@"), and Telegram's id of the screenshot it was typed under, if any. It is
