@@ -221,7 +221,16 @@ export function wordsHaveGate(): boolean {
  * or the tree a proof comes from. False on a network with no suite (the practice game).
  */
 export function wordsHaveClaimTiers(): boolean {
-  return REGISTRY.claimTiers === true && isSuiteDeployed();
+  return registrySaysClaimTiers() && isSuiteDeployed();
+}
+
+/**
+ * The flag alone, before there is a suite: the Words about to be deployed takes salted (word, tier)
+ * leaves, so the first root is built in that format. Only that root asks this (`planReserve`);
+ * `wordsHaveClaimTiers` is always false until the deploy.
+ */
+export function registrySaysClaimTiers(): boolean {
+  return REGISTRY.claimTiers === true;
 }
 
 /**

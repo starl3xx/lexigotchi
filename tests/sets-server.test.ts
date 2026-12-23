@@ -152,7 +152,9 @@ vi.mock("@/lib/db/sets", () => {
 vi.mock("@/lib/onchain/addresses", async (orig) => ({
   ...(await orig<typeof import("@/lib/onchain/addresses")>()),
   wordsHaveGate: () => world.gate,
-  wordsHaveClaimTiers: () => world.tiers,
+  // As in the real module: without a suite the first says no, whatever the flag says.
+  wordsHaveClaimTiers: () => world.tiers && world.deployed,
+  registrySaysClaimTiers: () => world.tiers,
   isSuiteDeployed: () => world.deployed,
 }));
 
