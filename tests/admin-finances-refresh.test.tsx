@@ -40,11 +40,12 @@ const PAYLOAD: AdminFinancesPayload = {
 };
 
 const reload = vi.fn();
+const clearError = vi.fn();
 let api: Record<string, unknown>;
 vi.mock("@/components/admin/useAdminApi", () => ({ useAdminApi: () => api }));
 
 async function show(over: Record<string, unknown> = {}) {
-  api = { data: PAYLOAD, loading: false, error: null, refusal: null, reload, send: vi.fn(), ...over };
+  api = { data: PAYLOAD, loading: false, error: null, refusal: null, reload, clearError, send: vi.fn(), ...over };
   const { FinancesTab } = await import("@/components/admin/tabs/FinancesTab");
   render(<FinancesTab />);
   return document.body.textContent ?? "";
@@ -52,6 +53,7 @@ async function show(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   reload.mockReset();
+  clearError.mockReset();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
 afterEach(() => {
@@ -74,6 +76,18 @@ describe("the Finances refresh", () => {
     const failed = await show({ error: "Failed to load (500)" });
     expect(failed).toContain("The refresh didn’t work (Failed to load (500))");
     expect(failed).toContain("Revenue to date");
+  });
+
+  it("forgets a failed refresh once a save brings fresh figures, and not when the save fails (Bugbot on #654)", async () => {
+    const starter = { ...PAYLOAD, isStarter: true };
+    for (const [answer, cleared] of [[{ ok: false, error: "conflict" }, 0], [{ ...PAYLOAD, fetchedAt: NOW + 60_000 }, 1]] as const) {
+      const send = vi.fn(async () => answer);
+      await show({ data: starter, error: "Failed to load (500)", send });
+      fireEvent.click(screen.getByRole("button", { name: "Save starter ledger" }));
+      await screen.findByText(cleared ? "Saved starter finances ledger." : "conflict");
+      expect(clearError).toHaveBeenCalledTimes(cleared);
+      cleanup();
+    }
   });
 
   it("says when Clanker's fees are old ones, and nothing when they are a minute's cache", async () => {

@@ -203,6 +203,7 @@ export function FinancesTab() {
     setSaving(false);
     if ("ok" in res && res.ok) {
       setSavedPayload(res);
+      api.clearError(); // the save's answer carries fresh figures: an earlier failed refresh is over
       setSaveOk(note);
       return true;
     }
