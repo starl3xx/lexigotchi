@@ -855,8 +855,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
   // (AddAppHost in Farcaster and WebRemindersHost on the open web).
   const [sessionMints, setSessionMints] = useState(0);
   // The player's own stakes and wakes, per wallet that sent them, so one that ends after a switch is
-  // never the next wallet's. Counted once one was sent and the wait for it is over, seen yet or not,
-  // and never told from the words' reads: a late read looks just like one (Bugbot on #667).
+  // never the next wallet's. Counted only when the chain shows it: a send may still revert. One slower
+  // than the wait is missed, and the next day's wake counts (Bugbot on #667).
   const [cares, setCares] = useState<Readonly<Record<string, number>>>({});
   const cared = useCallback((by: string | undefined) => {
     if (by) setCares((c) => ({ ...c, [by]: (c[by] ?? 0) + 1 }));
@@ -2758,7 +2758,6 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
         const staking = !w.staked;
         const startAddress = address;
         return track(staking ? `Staking ${word}` : `Unstaking ${word}`, async (run) => {
-          let sent = false;
           const landed = await sendAndSettle(
             run,
             staking ? `Stake ${word}` : `Unstake ${word}`,
@@ -2776,9 +2775,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               },
               pending: `Sent. ${word} will show as ${staking ? "staked" : "unstaked"} once the chain confirms it.`,
             },
-            () => (sent = true),
           );
-          if (staking && sent) cared(startAddress);
+          if (staking && landed) cared(startAddress);
           return landed;
         }, false);
       },
@@ -2810,7 +2808,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             () => (sent = true),
           );
           await reconcileFreeSnack(voucher, staker, startAddress, startQueryKey, sent, seen);
-          if (sent) cared(startAddress);
+          if (seen) cared(startAddress);
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
@@ -2851,7 +2849,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             () => (sent = true),
           );
           await reconcileFreeSnack(voucher, firstStaker, startAddress, startQueryKey, sent, seen);
-          if (sent) cared(startAddress);
+          if (seen) cared(startAddress);
           return seen ? "landed" : sent ? "pending" : "none";
         }, "none").catch((): WakeOutcome => "none");
       },
