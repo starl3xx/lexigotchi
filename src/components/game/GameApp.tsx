@@ -50,6 +50,7 @@ import { useSceneSync } from "../scenes/useWordScene";
 import { useWishlistSync } from "./useWishlist";
 import { AddAppHost } from "./AddAppHost";
 import { WebRemindersHost } from "./WebRemindersHost";
+import { WordmarkUnlockToast } from "./WordmarkUnlockToast";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
 import { CaretDoubleLeft, CaretDoubleRight, DotsThree, IconContext, Lock, MagnifyingGlass, SkipForward, TelegramLogo, XLogo } from "./ui/icons";
 import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
@@ -118,6 +119,7 @@ const WordRollRoundSheet = dynamic(() => import("./sheets/WordRollRoundSheet").t
 const AscendSheet = dynamic(() => import("./sheets/AscendSheet").then((m) => m.AscendSheet), { ssr: false });
 const BalanceSheet = dynamic(() => import("./sheets/BalanceSheet").then((m) => m.BalanceSheet), { ssr: false });
 const ProfileSheet = dynamic(() => import("./sheets/ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
+const PlayerSheet = dynamic(() => import("./sheets/PlayerSheet").then((m) => m.PlayerSheet), { ssr: false });
 const CheatSheet = dynamic(() => import("./sheets/CheatSheet").then((m) => m.CheatSheet), { ssr: false });
 const AddAppSheet = dynamic(() => import("./sheets/AddAppSheet").then((m) => m.AddAppSheet), { ssr: false });
 const RemindersNudgeSheet = dynamic(() => import("./sheets/RemindersNudgeSheet").then((m) => m.RemindersNudgeSheet), { ssr: false });
@@ -377,6 +379,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
         <SheetHost onActiveChange={setSheetActive} />
         <AddAppHost />
         <WebRemindersHost />
+        <WordmarkUnlockToast />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()
             fires — no hidden button to synthetically click, which mobile popup blockers defeated. */}
         <WebSignInHost />
@@ -550,6 +553,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "ascend") return <AscendSheet word={state.sheet.word} />;
   if (state.sheet?.kind === "balance") return <BalanceSheet />;
   if (state.sheet?.kind === "profile") return <ProfileSheet />;
+  if (state.sheet?.kind === "player") return <PlayerSheet address={state.sheet.address} />;
   if (state.sheet?.kind === "cheatsheet") return <CheatSheet tab={state.sheet.tab} focus={state.sheet.focus} />;
   if (state.sheet?.kind === "addapp") return <AddAppSheet />;
   if (state.sheet?.kind === "remindersNudge") return <RemindersNudgeSheet />;

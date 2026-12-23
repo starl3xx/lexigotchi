@@ -13,20 +13,20 @@
  * it. Fine for months; later it belongs on the event indexer (decisions.md #10).
  */
 import { getAbiItem, parseAbiItem } from "viem";
-import { getPublicClient } from "@/lib/onchain/reads";
+import { getPublicClient, readChainTime, toWholeWord } from "@/lib/onchain/reads";
 import { addressOf, allAddresses, deployBlock } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
-import { scanAllWords } from "@/lib/keeper/scan";
+import { scanAllWordsWithHistory } from "@/lib/keeper/scan";
 import { bountyWeight, yieldWeight } from "@/lib/keeper/shares";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { answerChainAbi, bountyAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, wordsAbi } from "@/lib/onchain/abis";
-import { toWholeWord } from "@/lib/onchain/reads";
+import { answerChainAbi, bountyAbi, feeRouterAbi, jackpotAbi, lettersAbi, rollsAbi, stakingAbi, wordsAbi } from "@/lib/onchain/abis";
 import { DEFAULT_PARAMS } from "@/lib/params";
 import { drawsOf } from "@/lib/jackpotDraws";
 import { bountyPotOf } from "@/lib/bountyField";
 import { currentBountyPeriod } from "@/lib/bountyThemes";
 import type { BoardKey } from "@/lib/boardInfo";
+import { GRAIL_LETTER_INDICES, LAUNCH_WEEK_END_MS, MAINNET_LAUNCH_MS } from "@/lib/wordmarks";
 
 const TRANSFER_SINGLE = parseAbiItem(
   "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
@@ -41,6 +41,7 @@ const WORD_REVEALED = getAbiItem({ abi: answerChainAbi, name: "WordRevealed" });
 const WORD_CLAIMED = getAbiItem({ abi: wordsAbi, name: "Claimed" });
 const LETTERS_REVEALED = getAbiItem({ abi: lettersAbi, name: "Revealed" });
 const ROLL_SUCCEEDED = getAbiItem({ abi: rollsAbi, name: "RollSucceeded" });
+const STAKING_FED = getAbiItem({ abi: stakingAbi, name: "Fed" });
 const ZERO = "0x0000000000000000000000000000000000000000";
 const WEI = 10n ** 18n;
 const DAY_SECONDS = 86_400;
@@ -121,14 +122,45 @@ export interface WorldWord {
   staked: boolean;
   /** UPPERCASE letters in the word, 0..5. */
   raised: number;
+  /** Per-position UPPERCASE flags for rendering real word cards. */
+  upper?: boolean[];
+  /** Ascension stage (0 = Plain, 1–4 = Gilded, 5 = Holographic). */
+  prestigeLevel?: number;
+  /** Whole days since last wake. */
+  daysUnfed?: number;
+  /** Raw `Staking.lastFed` unix timestamp (0 = freshly claimed / never fed). */
+  lastFed?: number;
   /** Its card number: #1 is the first word anyone made (lib/cardFacts `madeOrder`). */
   number?: number;
+}
+
+export interface WalletLetterHistory {
+  /** Ever received or sent a letter onchain. */
+  any: boolean;
+  /** Ever received or held an UPPERCASE letter (id 26..51). */
+  upper: boolean;
+  /** Ever received or held any of the 5 grail letters (q, x, z, j, k). */
+  grail: boolean;
+  /** True when at least one letter transfer occurred strictly within Base mainnet launch week. */
+  inLaunchWeek?: boolean;
 }
 
 export interface WorldSnapshot {
   words: WorldWord[];
   /** Loose letters per wallet (lowercase address): lowercase and UPPERCASE counts. */
   letters: Record<string, { lower: number; upper: number }>;
+  /** Distinct letter indices (0..25) currently held loose per wallet (for Grail Chaser & Pangram). */
+  letterIds?: Record<string, number[]>;
+  /** Historical letter milestones per wallet derived from the full ERC-1155 transfer log. */
+  letterEver?: Record<string, WalletLetterHistory>;
+  /** Every distinct word each wallet has ever claimed onchain (even if later sold/dissolved). */
+  claimedEver?: Record<string, string[]>;
+  /** Wallets with a confirmed onchain letter transfer or word claim strictly within Base mainnet launch week. */
+  launchWeekWallets?: Record<string, true>;
+  /** Distinct UTC calendar days each lowercase staker woke a word (`Staking.Fed`), bundled atomically with the matching `chainNowSec` clock. Absent when the Fed log read failed. */
+  fedSnapshot?: { days: Record<string, number[]>; chainNowSec: number };
+  /** Latest chain block timestamp in unix seconds at scan time. */
+  chainNowSec?: number;
   /** Jackpot wins per wallet: how many, and the whole $WORD they paid. */
   wins: Record<string, { count: number; amount: number }>;
   /** The keeper's total yield weight right now (Σ `yieldWeight` over every word). */
@@ -149,6 +181,7 @@ export interface LetterTransfer {
   to: string;
   ids: readonly bigint[];
   values: readonly bigint[];
+  blockNumber?: bigint | null;
 }
 
 /**
@@ -178,16 +211,102 @@ export function letterTotals(transfers: readonly LetterTransfer[], skip: Readonl
   return out;
 }
 
+/**
+ * Distinct 0..25 letter indices each wallet currently holds (combining lowercase 0..25 and UPPERCASE 26..51).
+ * Computed from the exact same transfer log as `letterTotals`, zero extra RPC calls.
+ */
+export function letterDistinctIds(transfers: readonly LetterTransfer[], skip: ReadonlySet<string>): Record<string, number[]> {
+  const bal = new Map<string, Map<number, bigint>>();
+  const move = (addr: string, id: bigint, delta: bigint) => {
+    const a = addr.toLowerCase();
+    if (skip.has(a)) return;
+    const raw = Number(id);
+    if (!Number.isInteger(raw) || raw < 0 || raw >= 52) return;
+    const letter = raw % 26;
+    let m = bal.get(a);
+    if (!m) {
+      m = new Map();
+      bal.set(a, m);
+    }
+    m.set(letter, (m.get(letter) ?? 0n) + delta);
+  };
+  for (const t of transfers) {
+    t.ids.forEach((id, i) => {
+      move(t.from, id, -t.values[i]);
+      move(t.to, id, t.values[i]);
+    });
+  }
+  const out: Record<string, number[]> = {};
+  for (const [a, m] of bal) {
+    const held: number[] = [];
+    for (const [letter, qty] of m) {
+      if (qty > 0n) held.push(letter);
+    }
+    if (held.length > 0) out[a] = held.sort((x, y) => x - y);
+  }
+  return out;
+}
+
+/**
+ * Historical per-wallet letter milestones from the full transfer log (zero extra RPC calls):
+ * survives spending/selling letters so Glow Up, Grail Chaser, and Lexi OG never miss a player.
+ */
+export function letterHistory(
+  transfers: readonly LetterTransfer[],
+  skip: ReadonlySet<string>,
+  launchWindow?: { startBlock: number; endBlock: number } | null,
+): Record<string, WalletLetterHistory> {
+  const out: Record<string, WalletLetterHistory> = {};
+  const touch = (addr: string, inWindow: boolean): WalletLetterHistory | null => {
+    const a = addr.toLowerCase();
+    if (skip.has(a)) return null;
+    let cur = out[a];
+    if (!cur) {
+      cur = { any: true, upper: false, grail: false };
+      out[a] = cur;
+    }
+    if (inWindow) cur.inLaunchWeek = true;
+    return cur;
+  };
+  for (const t of transfers) {
+    const bn = t.blockNumber != null ? Number(t.blockNumber) : undefined;
+    const inWindow = Boolean(
+      launchWindow && bn !== undefined && bn >= launchWindow.startBlock && bn <= launchWindow.endBlock,
+    );
+    const to = touch(t.to, inWindow);
+    const from = touch(t.from, inWindow);
+    t.ids.forEach((id, i) => {
+      if ((t.values[i] ?? 0n) <= 0n) return;
+      const raw = Number(id);
+      if (!Number.isInteger(raw) || raw < 0 || raw >= 52) return;
+      const isUpper = raw >= 26;
+      const isGrail = GRAIL_LETTER_INDICES.has(raw % 26);
+      if (to) {
+        if (isUpper) to.upper = true;
+        if (isGrail) to.grail = true;
+      }
+      if (from) {
+        if (isUpper) from.upper = true;
+        if (isGrail) from.grail = true;
+      }
+    });
+  }
+  return out;
+}
+
 export async function scanWorld(): Promise<WorldSnapshot> {
   const client = getPublicClient();
   const fromBlock = deployBlock();
   const letters = addressOf("letters");
-  const [keeperWords, singles, batches, won] = await Promise.all([
-    scanAllWords(),
+  const [wordsScan, singles, batches, won, fedLogs, chainNowSec] = await Promise.all([
+    scanAllWordsWithHistory(),
     client.getLogs({ address: letters, event: TRANSFER_SINGLE, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: letters, event: TRANSFER_BATCH, fromBlock, toBlock: "latest" }),
     client.getLogs({ address: addressOf("jackpot"), event: JACKPOT_WON, fromBlock, toBlock: "latest" }),
+    client.getLogs({ address: addressOf("staking"), event: STAKING_FED, fromBlock, toBlock: "latest" }).catch(() => null),
+    readChainTime().catch(() => Math.floor(Date.now() / 1000)),
   ]);
+  const keeperWords = wordsScan.words;
 
   // The weights are an ESTIMATE for the cards ("earns about X a day"), weighed as the keeper
   // weighs: a collab word at Legendary. Unlike the keeper, an unreadable sets table doesn't stop
@@ -196,8 +315,8 @@ export async function scanWorld(): Promise<WorldSnapshot> {
 
   const skip = new Set<string>([ZERO, ...Object.values(allAddresses()).map((a) => a.toLowerCase())]);
   const transfers: LetterTransfer[] = [
-    ...singles.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: [l.args.id!], values: [l.args.value!] })),
-    ...batches.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: l.args.ids!, values: l.args.values! })),
+    ...singles.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: [l.args.id!], values: [l.args.value!], blockNumber: l.blockNumber })),
+    ...batches.map((l) => ({ from: l.args.from!, to: l.args.to!, ids: l.args.ids!, values: l.args.values!, blockNumber: l.blockNumber })),
   ];
 
   const nowMs = Date.now();
@@ -255,15 +374,89 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     monthly = undefined;
   }
 
+  // Resolve exact [launchWeekStartBlock, launchWeekEndBlock] on Base mainnet so Lexi OG strictly
+  // checks actions inside [MAINNET_LAUNCH_MS, LAUNCH_WEEK_END_MS] (never pre-launch activity, and
+  // still verifiable permanently years after launch week ends).
+  let launchWindow: { startBlock: number; endBlock: number } | null = null;
+  if (NETWORK.id === 8453 && nowMs >= MAINNET_LAUNCH_MS) {
+    try {
+      const startSec = Math.floor(MAINNET_LAUNCH_MS / 1000);
+      const startBlock = await findMonthStartBlock(startSec, fromBlock, `launch-week-start:${NETWORK.id}:${fromBlock}`);
+      if (startBlock !== null) {
+        let endBlock = Number.MAX_SAFE_INTEGER;
+        if (nowMs > LAUNCH_WEEK_END_MS) {
+          const endSec = Math.floor(LAUNCH_WEEK_END_MS / 1000) + 1;
+          const firstAfter = await findMonthStartBlock(endSec, fromBlock, `launch-week-end:${NETWORK.id}:${fromBlock}`);
+          if (firstAfter !== null && firstAfter > 0n) endBlock = Number(firstAfter - 1n);
+          else endBlock = -1;
+        }
+        if (endBlock >= Number(startBlock)) {
+          launchWindow = { startBlock: Number(startBlock), endBlock };
+        }
+      }
+    } catch {
+      launchWindow = null;
+    }
+  }
+
+  const letterEver = letterHistory(transfers, skip, launchWindow);
+  const launchWeekWallets: Record<string, true> = {};
+  for (const [addr, hist] of Object.entries(letterEver)) {
+    if (hist.inLaunchWeek) launchWeekWallets[addr] = true;
+  }
+  if (launchWindow) {
+    for (const [owner, blocks] of Object.entries(wordsScan.claimBlocks)) {
+      if (blocks.some((bn) => {
+        const n = Number(bn);
+        return n >= launchWindow!.startBlock && n <= launchWindow!.endBlock;
+      })) {
+        launchWeekWallets[owner] = true;
+      }
+    }
+  }
+
+  // Best-effort: a Fed-only RPC failure never takes down `/api/world` or the leaderboard.
+  // Bundle `days` with its matching `chainNowSec` so callers never pair stale Fed days with a newer clock.
+  let fedSnapshot: WorldSnapshot["fedSnapshot"];
+  if (fedLogs !== null) {
+    const fedDaySets = new Map<string, Set<number>>();
+    for (const l of fedLogs) {
+      const staker = String(l.args.staker ?? "").toLowerCase();
+      const atSec = Number(l.args.at ?? 0n);
+      if (!staker || skip.has(staker) || atSec <= 0) continue;
+      let s = fedDaySets.get(staker);
+      if (!s) {
+        s = new Set();
+        fedDaySets.set(staker, s);
+      }
+      s.add(Math.floor(atSec / DAY_SECONDS));
+    }
+    const days: Record<string, number[]> = {};
+    for (const [staker, set] of fedDaySets) {
+      days[staker] = [...set].sort((a, b) => a - b);
+    }
+    fedSnapshot = { days, chainNowSec };
+  }
+
   return {
     words: keeperWords.map((w) => ({
       word: w.word,
       owner: w.owner.toLowerCase(),
       staked: w.staked,
       raised: w.raised ?? (w.upperAll ? 5 : 0),
+      upper: w.upper,
+      prestigeLevel: w.prestigeLevel,
+      daysUnfed: w.daysUnfed,
+      lastFed: w.lastFed,
       number: w.number,
     })),
     letters: letterTotals(transfers, skip),
+    letterIds: letterDistinctIds(transfers, skip),
+    letterEver,
+    claimedEver: wordsScan.claimedEver,
+    launchWeekWallets,
+    fedSnapshot,
+    chainNowSec,
     wins,
     yieldWeight: keeperWords.reduce((a, w) => a + yieldWeight(w, tier), 0),
     weights: Object.fromEntries(keeperWords.map((w) => [w.word, yieldWeight(w, tier)])),

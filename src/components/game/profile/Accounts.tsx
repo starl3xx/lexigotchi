@@ -7,6 +7,7 @@
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button } from "../primitives";
+import { Switch } from "../controls";
 import { CircleNotch, SealCheck, XLogo } from "../ui/icons";
 import { GameIcon } from "../GameIcon";
 import { useGame } from "../state";
@@ -14,6 +15,7 @@ import { useViewer } from "../useViewer";
 import { useVerifiedWallet } from "../useVerifiedWallet";
 import { useDailyEligibility } from "../DailyUnlock";
 import { useProfile } from "../useProfile";
+import { useWordmarkPrefs } from "../useWordmarks";
 import { useOpenUrl } from "../useShare";
 import { useFarcasterVouch } from "../useFarcasterVouch";
 import { isBetaCampaignOpen } from "@/lib/betaCampaign";
@@ -29,6 +31,7 @@ export function Accounts() {
   const { verified, recheck } = useVerifiedWallet();
   const daily = useDailyEligibility();
   const p = useProfile();
+  const wmPrefs = useWordmarkPrefs();
   const openUrl = useOpenUrl();
   // With no wallet and no Farcaster, there is nothing to check: the hook's "checking" would spin forever.
   const checking = daily.checking && (Boolean(address) || viewer.environment === "loading");
@@ -214,6 +217,49 @@ export function Accounts() {
           }
         />
       </div>
+
+      {/* Public Leaderboard card social links visibility (opt-in toggles) */}
+      {g.state.chainBacked && p.enabled && address && (
+        <div className="mt-3 border-t-2 border-dashed border-ink/15 pt-3">
+          <p className="text-xs font-medium text-ink">Show on your public player card</p>
+          <p className="mt-0.5 text-xs text-ink/70">
+            Choose which linked accounts appear when players tap you on the Leaderboard.
+          </p>
+          <div className="mt-2 space-y-2">
+            <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span className="text-ink">X</span>
+              <Switch
+                checked={wmPrefs.prefs?.showX ?? true}
+                disabled={wmPrefs.saving}
+                onChange={(e) => void wmPrefs.setSocialVisibility({ showX: e.target.checked })}
+              />
+            </label>
+            <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
+              <span className="text-ink">Farcaster</span>
+              <Switch
+                checked={wmPrefs.prefs?.showFarcaster ?? true}
+                disabled={wmPrefs.saving}
+                onChange={(e) => void wmPrefs.setSocialVisibility({ showFarcaster: e.target.checked })}
+              />
+            </label>
+            {p.telegramEnabled && (
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
+                <span className="text-ink">Telegram</span>
+                <Switch
+                  checked={wmPrefs.prefs?.showTelegram ?? false}
+                  disabled={wmPrefs.saving}
+                  onChange={(e) => void wmPrefs.setSocialVisibility({ showTelegram: e.target.checked })}
+                />
+              </label>
+            )}
+          </div>
+          {wmPrefs.error && (
+            <p role="status" className="mt-1.5 text-xs font-medium text-candy-ink">
+              {wmPrefs.error}
+            </p>
+          )}
+        </div>
+      )}
     </Section>
   );
 }

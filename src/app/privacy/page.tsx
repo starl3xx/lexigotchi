@@ -124,9 +124,10 @@ export default function PrivacyPage() {
         <p>
           <Lead>Your choices in the game.</Lead>
           Which reminders you want, the card face you picked for each word, which words are in a plastic case, your wishlist (up to{" "}
-          {WISH_LIMIT} words, never shown to anyone else), the card faces you own or were given, what you bought in the Shop, and
-          whether your free letters and free pack were taken. A free letter is once per profile, so that record also holds the key it
-          was claimed under: your FID, your X account’s ID, or a wallet address.
+          {WISH_LIMIT} words, never shown to anyone else), the card faces you own or were given, what you bought in the Shop, your
+          unlocked Wordmarks and which one you pinned beside your name, your daily wake streak, which linked social accounts you choose
+          to display on your public player card, and whether your free letters and free pack were taken. A free letter is once per
+          profile, so that record also holds the key it was claimed under: your FID, your X account’s ID, or a wallet address.
         </p>
         <p>
           <Lead>The Market.</Lead>
@@ -162,7 +163,9 @@ export default function PrivacyPage() {
         <List>
           <li>
             your profile: your linked X account (its username, name, picture, ID, and the dates it was made and linked) or your Farcaster
-            name and picture, and every wallet linked to your profile. Never your email address or your Telegram account;
+            name and picture, your pinned Wordmark and unlocked Wordmarks, every wallet linked to your profile, and whichever linked
+            social links (X, Farcaster, or Telegram) you choose to show on your public player card (Telegram starts off). Never your
+            email address;
           </li>
           <li>which words and letters each wallet holds, the leaderboards, jackpot wins, and what your words have earned;</li>
           <li>“Found by” your name, and how long you have held the word, on a word card’s back;</li>
@@ -295,7 +298,7 @@ export default function PrivacyPage() {
             ["Your email address", "Until you remove it or ask us to delete it. Unsubscribing stops the emails but keeps the address until then"],
             ["Browser reminder subscriptions", "Until you turn reminders off in that browser, or its push service tells us it is gone"],
             ["Your Telegram link", "Until you unlink it, send the bot /unlink, or block the bot"],
-            ["Your choices in the game, picks, and wishlist", "Until you change them or ask us to delete them"],
+            ["Your choices in the game, picks, Wordmarks, and wishlist", "Until you change them or ask us to delete them"],
             ["The days your wallet opened the game", "Until you ask us to delete them"],
             ["Visit counts at TelemetryDeck", "Under TelemetryDeck’s own terms. They name nobody, so we cannot find yours to delete them"],
             ["Bug reports", "Until you ask us to delete them"],
@@ -313,8 +316,9 @@ export default function PrivacyPage() {
       <Section id="storage" title="Cookies and what your browser keeps">
         <p>
           Lexigotchi sets no cookies, in the game or in the docs. Your session travels with each request instead. Your browser keeps some things for the game in its
-          own storage: your session, your unopened mail, which mailbox notes you have seen, your card face picks and wishlist (so they
-          work before you sign in), your settings (theme, sound, the sidebar), a note of the last day it told us your wallet visited, and, until you close the tab, that you saw the homepage.
+          own storage: your session, your unopened mail, which mailbox notes and Wordmark unlock notices you have seen, your card face
+          picks and wishlist (so they work before you sign in), your settings (theme, sound, the sidebar), a note of the last day it
+          told us your wallet visited, and, until you close the tab, that you saw the homepage.
           Your wallet software (RainbowKit, WalletConnect, Coinbase, Farcaster) keeps its own data in the same storage, and may set its own cookies when you use it. Clearing your
           browser’s storage for this site clears all of it: you sign in again, and your letters and words are still yours.
         </p>

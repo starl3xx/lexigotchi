@@ -44,9 +44,13 @@ export interface KeeperWord {
    * Derived from the same read, so the two can never disagree.
    */
   secondsUnfed: number;
+  /** Raw `Staking.lastFed` unix timestamp (0 = freshly claimed / never fed). */
+  lastFed?: number;
   prestigeLevel: number;
   /** All five escrowed letters uppercase. */
   upperAll: boolean;
+  /** Per-position UPPERCASE flags for the 5 escrowed letters. */
+  upper?: boolean[];
   /** UPPERCASE letters in the word, 0..5 (the world read's "raised" board). Absent in old fixtures. */
   raised?: number;
   /** Its card number: its place in the order words were first made (lib/cardFacts `madeOrder`). */

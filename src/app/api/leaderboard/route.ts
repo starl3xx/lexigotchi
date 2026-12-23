@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { isSuiteDeployed } from "@/lib/onchain/addresses";
 import { worldNow } from "@/lib/worldSnapshot";
 import { playerFaces } from "@/lib/profile/faces";
+import { getPinnedWordmarksBatch } from "@/lib/db/wordmarks";
+import { NETWORK } from "@/lib/onchain/network";
 import type { PublicFace } from "@/lib/profile/rules";
+import type { PinnedWordmarkSummary } from "@/lib/wordmarks";
 import {
   DEFAULT_LEADERBOARD_PAGE_SIZE,
   MAX_LEADERBOARD_PAGE_SIZE,
@@ -193,16 +196,24 @@ export async function GET(req: Request) {
       accountOf: world.accountOf,
     });
 
-    // Resolve faces for any remaining addresses on the returned page (+ `me`).
+    // Resolve faces + pinned Wordmarks for any remaining addresses on the returned page (+ `me`).
     const needed = new Set<string>();
     for (const r of sliced.rows) needed.add(r.address.toLowerCase());
     if (sliced.me) needed.add(sliced.me.row.address.toLowerCase());
-    await resolveMissingFaces(needed, { timeoutMs: SEARCH_WARMUP_TIMEOUT_MS });
+    const neededAccounts = [...new Set([...needed].map((a) => world.accountOf(a).toLowerCase()))];
+    const [, pinnedByAccount] = await Promise.all([
+      resolveMissingFaces(needed, { timeoutMs: SEARCH_WARMUP_TIMEOUT_MS }),
+      getPinnedWordmarksBatch(NETWORK.id, neededAccounts).catch(() => ({} as Record<string, PinnedWordmarkSummary>)),
+    ]);
 
     const profiles: Record<string, PublicFace> = {};
+    const pinnedWordmarks: Record<string, PinnedWordmarkSummary> = {};
     for (const addr of needed) {
       const face = knownProfiles[addr] ?? linkedOwnerFallbacks[addr];
       if (face) profiles[addr] = face;
+      const acct = world.accountOf(addr).toLowerCase();
+      const pin = pinnedByAccount[acct] ?? world.body.pinnedWordmarks?.[acct];
+      if (pin) pinnedWordmarks[addr] = pin;
     }
 
     const responseHeaders = searchIncomplete ? { "cache-control": "no-store" } : headers;
@@ -224,6 +235,7 @@ export async function GET(req: Request) {
         rows: sliced.rows,
         me: sliced.me,
         profiles,
+        pinnedWordmarks,
       } satisfies LeaderboardPageResponse,
       { headers: responseHeaders },
     );

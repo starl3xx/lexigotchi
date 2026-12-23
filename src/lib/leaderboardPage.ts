@@ -5,6 +5,7 @@
 import type { BoardKey, BoardScope } from "@/lib/boardInfo";
 import type { BoardRow } from "@/lib/world";
 import type { PublicFace } from "@/lib/profile/rules";
+import type { PinnedWordmarkSummary } from "@/lib/wordmarks";
 
 export const DEFAULT_LEADERBOARD_PAGE_SIZE = 25;
 export const MAX_LEADERBOARD_PAGE_SIZE = 50;
@@ -58,6 +59,8 @@ export interface LeaderboardPageResponse {
   me?: LeaderboardMe | null;
   /** Public faces for addresses present in `rows` and `me`. */
   profiles?: Record<string, PublicFace>;
+  /** Pinned Wordmarks (+ tier) for ranked accounts present in `rows` and `me`. */
+  pinnedWordmarks?: Record<string, PinnedWordmarkSummary>;
 }
 
 export function parseBoardKey(raw: string | null | undefined): BoardKey | null {

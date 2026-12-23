@@ -14,11 +14,13 @@ import { GameIcon } from "../GameIcon";
 import { Radio } from "../controls";
 import { useViewer } from "../useViewer";
 import { resolveIdentity, useProfile } from "../useProfile";
-import { OnchainBadges } from "../OnchainBadges";
+import { WordmarkMedallion, wordmarkLabel } from "../WordmarkMedallion";
+import { Tooltip } from "../Tooltip";
+import type { PinnedWordmarkSummary } from "@/lib/wordmarks";
 import type { NameSource } from "@/lib/profile/rules";
 import { Note, Quiet, shortAddress } from "./parts";
 
-export function You() {
+export function You({ pinned = null }: { pinned?: PinnedWordmarkSummary | null }) {
   const viewer = useViewer();
   const { address } = useAccount();
   const { openConnectModal } = useConnectModal();
@@ -48,7 +50,17 @@ export function You() {
           </span>
         )}
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate font-display text-xl font-extrabold">{me.name ?? (address ? shortAddress(address) : "No wallet yet")}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="truncate font-display text-xl font-extrabold">{me.name ?? (address ? shortAddress(address) : "No wallet yet")}</div>
+            {pinned && (
+              <Tooltip label={`Pinned Wordmark: ${wordmarkLabel(pinned.id, pinned.tier)}`} side="bottom">
+                <span className="wm-host inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-ink/20 bg-card py-0.5 pl-1 pr-2.5 text-xs font-medium text-ink">
+                  <WordmarkMedallion id={pinned.id} tier={pinned.tier} size="xs" />
+                  <span>{wordmarkLabel(pinned.id, pinned.tier)}</span>
+                </span>
+              </Tooltip>
+            )}
+          </div>
           <div className="mt-0.5 text-xs text-ink/70">
             {!address ? (
               "Your wallet is your account"
@@ -103,11 +115,6 @@ export function You() {
         </div>
       )}
       {p.error && <Note>{p.error}</Note>}
-
-      {/* your onchain badges, once you've earned one (they lived on the Showcase) */}
-      <div className="mt-3 empty:hidden [&>div]:mb-0">
-        <OnchainBadges />
-      </div>
     </div>
   );
 }

@@ -1084,3 +1084,50 @@ export const playerPollVotes = pgTable(
 
 export type PlayerPollRow = typeof playerPolls.$inferSelect;
 export type PlayerPollVoteRow = typeof playerPollVotes.$inferSelect;
+
+/**
+ * Unlocked Wordmarks per canonical profile account (migration 0030).
+ * Ratchet-only: once a Wordmark is earned or levels up (Silver I → Gold II → Prismatic III),
+ * it never downgrades even if the player later sells or dissolves words.
+ * `mintTxHash` is reserved for optional soulbound ERC-1155 minting on Base.
+ */
+export const playerWordmarks = pgTable(
+  "player_wordmarks",
+  {
+    chainId: integer("chain_id").notNull(),
+    /** Canonical profile account (first wallet in wallet_links), lowercase. */
+    account: text("account").notNull(),
+    /** WordmarkId from src/lib/wordmarks.ts. */
+    wordmarkId: text("wordmark_id").notNull(),
+    /** 1 = Silver / one-off, 2 = Gold (II), 3 = Prismatic (III). */
+    tier: integer("tier").notNull().default(1),
+    unlockedAt: timestamp("unlocked_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    mintTxHash: text("mint_tx_hash"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.chainId, t.account, t.wordmarkId] }),
+    index("player_wordmarks_account_idx").on(t.chainId, t.account),
+  ],
+);
+
+/**
+ * Player Collector Card & public profile preferences (migration 0030).
+ * Own table (never columns on `profiles`) so existing profile reads stay safe before migration.
+ * Holds the player's 1 pinned Wordmark, opt-in public social visibility flags, and wake streak.
+ */
+export const playerCardPrefs = pgTable("player_card_prefs", {
+  /** Canonical profile account (first wallet in wallet_links), lowercase. */
+  account: text("account").primaryKey(),
+  pinnedWordmark: text("pinned_wordmark"),
+  showX: boolean("show_x").notNull().default(true),
+  showFarcaster: boolean("show_farcaster").notNull().default(true),
+  showTelegram: boolean("show_telegram").notNull().default(false),
+  wakeStreak: integer("wake_streak").notNull().default(0),
+  bestWakeStreak: integer("best_wake_streak").notNull().default(0),
+  lastWakeDay: integer("last_wake_day"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type PlayerWordmarkRow = typeof playerWordmarks.$inferSelect;
+export type PlayerCardPrefsRow = typeof playerCardPrefs.$inferSelect;
