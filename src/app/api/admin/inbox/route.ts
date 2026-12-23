@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkAdmin, refusalBody } from "@/lib/admin/serverAuth";
-import { activeAccounts, deleteMailing, listedFaces, MailboxNotReady, sendToMailboxes, sentMailings } from "@/lib/db/gifts";
+import { activeAccounts, deleteMailing, everyAccount, listedFaces, MailboxNotReady, sendToMailboxes, sentMailings } from "@/lib/db/gifts";
 import { giftableFaces, isSendNoteId, mailingOf, mailingProblem, type GiftableFace, type SentMailing } from "@/lib/inbox/gifts";
 
 /**
@@ -9,9 +9,10 @@ import { giftableFaces, isSendNoteId, mailingOf, mailingProblem, type GiftableFa
  * (lib/admin/serverAuth), and never cached.
  *
  * GET — what the tab shows before it offers to send: how many profiles are active now (the same
- * query the send uses), and the faces it can give.
- * POST `{ sendId, title, body, face, confirm: "SEND" }` — a note to everyone, or (with a face) a note
- * and its face to every active profile, in one transaction. The same `sendId` again keeps nothing.
+ * query the send uses), how many have ever connected, and the faces it can give.
+ * POST `{ sendId, title, body, face, everyone?, confirm: "SEND" }` — a note to everyone, or (with a
+ * face) a note and its face to every active profile, or with `everyone: true` to every
+ * profile that has ever connected, in one transaction. The same `sendId` again keeps nothing.
  * POST `{ action: "delete", noteId, takeBack, confirm: "DELETE" }` — take one send out of every
  * mailbox (a typo, a mistake). A gift's faces stay given unless `takeBack`. Only the owner's sends,
  * never a reminder's.
@@ -27,6 +28,8 @@ export interface MailboxBroadcastState {
   configured: boolean;
   /** Profiles active in the last 30 days, or null when that couldn't be read. */
   active: number | null;
+  /** Profiles that have ever connected, or null when that couldn't be read. */
+  everyone: number | null;
   /** The faces the tab offers, or null when the Shop's list couldn't be read (no face can be given then). */
   faces: GiftableFace[] | null;
   /** What was sent on this build, newest first, to delete one; null when that couldn't be read. */
@@ -36,9 +39,14 @@ export interface MailboxBroadcastState {
 export async function GET(req: Request) {
   const gate = await checkAdmin(req);
   if (!gate.ok) return NextResponse.json(refusalBody(gate), { status: gate.status, headers: NO_STORE });
-  if (!process.env.DATABASE_URL) return NextResponse.json({ ok: true, configured: false, active: null, faces: null, sent: null } satisfies MailboxBroadcastState, { headers: NO_STORE });
-  const [active, listed, sent] = await Promise.all([activeAccounts().then((a) => a.length).catch(() => null), listedFaces().catch(() => null), sentMailings().catch(() => null)]);
-  return NextResponse.json({ ok: true, configured: true, active, faces: listed ? giftableFaces(listed) : null, sent } satisfies MailboxBroadcastState, { headers: NO_STORE });
+  if (!process.env.DATABASE_URL) return NextResponse.json({ ok: true, configured: false, active: null, everyone: null, faces: null, sent: null } satisfies MailboxBroadcastState, { headers: NO_STORE });
+  const [active, everyone, listed, sent] = await Promise.all([
+    activeAccounts().then((a) => a.length).catch(() => null),
+    everyAccount().then((a) => a.length).catch(() => null),
+    listedFaces().catch(() => null),
+    sentMailings().catch(() => null),
+  ]);
+  return NextResponse.json({ ok: true, configured: true, active, everyone, faces: listed ? giftableFaces(listed) : null, sent } satisfies MailboxBroadcastState, { headers: NO_STORE });
 }
 
 export async function POST(req: Request) {
@@ -56,7 +64,7 @@ export async function POST(req: Request) {
   const problem = mailingProblem(body, listed ?? new Set());
   if (problem) return refuse(problem);
   try {
-    const result = await sendToMailboxes(mailingOf(body as { sendId: string; title: string; body: string; face?: unknown }));
+    const result = await sendToMailboxes(mailingOf(body as { sendId: string; title: string; body: string; face?: unknown; everyone?: unknown }));
     return NextResponse.json({ ok: true, ...result }, { headers: NO_STORE });
   } catch (err) {
     if (err instanceof MailboxNotReady) return refuse("The mailbox’s tables aren’t there yet: run migrations 0024 and 0025 first.", 503);

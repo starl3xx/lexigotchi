@@ -15,7 +15,7 @@
  */
 import { sql } from "drizzle-orm";
 import { getDb, closeDb } from "@/lib/db/client";
-import { accountsOfStrict, activeAccounts, deleteMailing, giftedFacesOf, listedFaces, MailboxNotReady, sendToMailboxes, sentMailings } from "@/lib/db/gifts";
+import { accountsOfStrict, activeAccounts, deleteMailing, giftedFacesOf, everyAccount, listedFaces, MailboxNotReady, sendToMailboxes, sentMailings } from "@/lib/db/gifts";
 import { readNotes, currentBuild } from "@/lib/db/gameNotes";
 import { shopAddress } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
@@ -61,6 +61,18 @@ async function main() {
 
   const active = await activeAccounts();
   check("active: seen in the last 30 days, one a profile (A and its linked wallet are one)", JSON.stringify(active) === JSON.stringify([A, B]), active);
+
+  // everyone who ever connected: by a wallet's sighting or a profile's row, one a profile, whenever it last played
+  const MADE = "0x00000000000000000000000000000000000000d1"; // a profile with no sighting
+  await db.execute(sql`DELETE FROM profiles WHERE address = ${MADE}`);
+  await db.execute(sql`INSERT INTO profiles (address) VALUES (${MADE})`);
+  const everyone = await everyAccount();
+  check("everyone: a linked wallet counts for its profile, and an old player and a profile with no sighting are in", JSON.stringify(everyone) === JSON.stringify([A, B, OLD, MADE].sort()), everyone);
+  const ny = await sendToMailboxes({ sendId: "gift-0009", title: "Hi", body: "A face.", face: "newyear2027", everyone: true });
+  const has = await Promise.all([A, B, OLD, MADE].map(async (a) => (await giftedFacesOf([a])).has("newyear2027")));
+  check("the send reaches every one of them, once", ny.to === 4 && ny.faces === 4 && has.every(Boolean), ny);
+  await deleteMailing("mail-gift-0009", { takeBack: true });
+  await db.execute(sql`DELETE FROM profiles WHERE address = ${MADE}`);
 
   // the Shop lists Outer Space: it can't be given; the Sea Floor has no row, so it can; the gift-only
   // face (Holidays 2026) can always be given; the Bookshelf opens by words now and can't be given

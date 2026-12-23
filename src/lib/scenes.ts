@@ -8,8 +8,9 @@
  * Stock (dark) / Unlocked at 3 words
  * spelled: Stage, Bookshelf, Writer’s desk / Unlocked at 5 words spelled: Bedtime, Spring, Winter
  * hill / Unlocked at 10 words spelled: Trophy case, Marquee, Telephone wire / Shop ($5 USDC each):
- * Outer space, Sea floor, Night rooftop, Zen garden, Synthwave, Gondola". Holidays 2026 is the one
- * face outside that list: of it he said, on 2026-11-28, "Given to everyone for free
+ * Outer space, Sea floor, Night rooftop, Zen garden, Synthwave, Gondola". Two
+ * faces are outside that list, and are only given: New Year 2027 (below), and Holidays 2026, of
+ * which he said, on 2026-11-28, "Given to everyone for free
  * (airdrop/airmail)".
  *
  * - **Every player, from the start** (FREE_SCENES): the stock card, where every word starts (no
@@ -39,8 +40,10 @@
  *   day: "let's not release gondola in the shop yet"), so nobody can get it and nothing a player
  *   reads names it (tests/faces-not-out-yet.test.ts). A bought face is the PROFILE's, for every word it holds,
  *   and never the word's: a word that is sold reaches its buyer on the stock card.
- * - **Given by mail, never sold** (GIFT_SCENES): Holidays 2026. A profile has it only when the
- *   owner's console GAVE it (decisions.md #77, part 4: lib/inbox/gifts, table `gift_faces`).
+ * - **Given by mail, never sold** (GIFT_SCENES): Holidays 2026 and New Year 2027. A profile has one
+ *   only when the owner's console GAVE it (decisions.md #77, part 4: lib/inbox/gifts, table
+ *   `gift_faces`), or when it holds the face's token. New Year 2027 (decisions.md #143) goes to every
+ *   wallet that has connected by 6pm ET / 23:00 UTC on December 31, 2026; until then nobody has it.
  * - **A gift is a gift, of any face.** The Bookshelf was the Shop's until 2026-11-28, never
  *   listed, and the console could give it. A profile that was given a face that now opens by
  *   words has it at any count (`canUseScene`).
@@ -82,6 +85,7 @@ export const SCENE_IDS = [
   "synthwave",
   "gondola",
   "holidays2026",
+  "newyear2027",
 ] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
@@ -132,9 +136,10 @@ export function isShopScene(id: SceneId): boolean {
  * profile's only when a gift row says so. A class of its own, apart from the Shop's, because such a
  * face is never sold: no Shop item can grant it (lib/shop/scenes `sceneOfItem` reads SHOP_SCENES
  * alone), the Shop never offers it, and the console can always give it (a Shop face can be given
- * only while the Shop doesn't list it: lib/inbox/gifts).
+ * only while the Shop doesn't list it: lib/inbox/gifts). **A new one goes at the END:** a face's
+ * place here is its token id (lib/cosmeticMetadata `GIFT_COSMETICS`: 1001, 1002, and on).
  */
-export const GIFT_SCENES: readonly SceneId[] = ["holidays2026"];
+export const GIFT_SCENES: readonly SceneId[] = ["holidays2026", "newyear2027"];
 
 export function isGiftScene(id: SceneId): boolean {
   return GIFT_SCENES.includes(id);
@@ -177,6 +182,7 @@ export const SCENES: readonly SceneMeta[] = [
   { id: "synthwave", name: "Synthwave", blurb: "A grid road into a setting sun." },
   { id: "gondola", name: "Gondola", blurb: "Along a gondola, on a Venetian canal.", inline: "the Gondola" },
   { id: "holidays2026", name: "Holidays 2026", blurb: "A rug by the fire, snow at the window." },
+  { id: "newyear2027", name: "New Year 2027", blurb: "Fireworks over the harbor at midnight." },
 ];
 
 /**

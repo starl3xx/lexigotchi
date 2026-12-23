@@ -67,6 +67,8 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   // drawn as shapes (#14). The picture before the audit was
   // d6bba33dd967ca6eda60a165db56080a2b58cdf73f4f1043281047c3071fee65.
   holidays2026: { sha256: "6101f749ae77158ff6f4e9826a01edb614465bba8494a25646a7727538f540a5", length: 153684 },
+  // "Much better! Lock in New Year 2027 (that's the name we'll use)" (2026-12-23, of its second version)
+  newyear2027: { sha256: "f8ba7ada14c8a56c0c6bd07b41aa92ac05b38637551b694fc86e711146d94520", length: 103044 },
   // The seven of 2026-11-29, each as he locked it that day, in his words.
   // "N6-C! Lock it in!" (N6-C was the petrol blue wall, one of three walls he was shown in place of the green.)
   // The audit: the inkwell's collar is as wide as its mouth (#12). The picture before the audit was
@@ -104,7 +106,7 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-describe("the sixteen places are the pictures the owner approved", () => {
+describe("the seventeen places are the pictures the owner approved", () => {
   for (const [id, want] of Object.entries(APPROVED) as [SceneId, { sha256: string; length: number }][]) {
     it(`${id} is its approved drawing, character for character`, () => {
       const art = cardArt(id, "Rare");
@@ -116,7 +118,7 @@ describe("the sixteen places are the pictures the owner approved", () => {
 
   it("pins every face that is a place, and only those: the two stock faces are printed in the word's rarity", () => {
     expect(Object.keys(APPROVED).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
-    expect(Object.keys(APPROVED)).toHaveLength(16);
+    expect(Object.keys(APPROVED)).toHaveLength(17);
   });
 
   it("is the same picture for every rarity, so one pin holds a place whatever word stands on it", () => {

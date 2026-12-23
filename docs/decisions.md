@@ -7630,6 +7630,19 @@ setter. All small, riding existing suite patterns.
       The partner lines name no time.
     - **On a phone the X popup is one line,** the newest post: the full card covered the bottom
       quarter of the page.
+143. **New Year 2027 is a gift to every wallet that has connected.** (starl3xx, 2026-12-23: "we need a
+     New Year 2026 face with fireworks", then "Lock in New Year 2027 (that's the name we'll use)...
+     we'll send it to any wallet that's connected to the game 6 hours before the new year ET".)
+    - **The face** (`newyear2027`): midnight on a harbor jetty, with fireworks over the water. The
+      owner chose the place from four sketches, and locked its second version. It is a gift-only face
+      (`GIFT_SCENES`), so it is never sold. Its token id would be 1002, and none is minted: the
+      mailbox gives it.
+    - **The send** is one press in the console's Broadcast tab, at **6pm ET / 23:00 UTC on December
+      31, 2026**. It goes to everyone who has ever connected (`everyAccount`: a wallet sighting or a
+      profile, one a profile), and not only to the players of the last 30 days. A wallet that first
+      connects after the send does not get it.
+    - **Until it is sent it is a surprise:** no player copy names it
+      (`tests/faces-not-out-yet.test.ts`). The player docs name it once it is out.
 
 ## Pricing & launch economics (decided June 2026)
 

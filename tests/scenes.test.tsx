@@ -54,7 +54,7 @@ window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListene
 afterEach(cleanup);
 
 describe("the scene list", () => {
-  it("is eighteen faces in the picker's order: by how a face is got, then by the words it takes, each named once", () => {
+  it("is nineteen faces in the picker's order: by how a face is got, then by the words it takes, each named once", () => {
     // Within one count, the order the owner's plan names them (2026-11-29): "3 words spelled: Stage,
     // Bookshelf, Writer’s desk / 5 words spelled: Bedtime, Spring, Winter hill / 10 words spelled:
     // Trophy case, Marquee, Telephone wire / Shop: Outer space, Sea floor, Night rooftop, Zen garden,
@@ -78,8 +78,9 @@ describe("the scene list", () => {
       "synthwave",
       "gondola",
       "holidays2026",
+      "newyear2027",
     ]);
-    expect(SCENE_IDS).toHaveLength(18);
+    expect(SCENE_IDS).toHaveLength(19);
     expect(SCENES.map((s) => s.id)).toEqual([...SCENE_IDS]);
     expect(new Set(SCENES.map((s) => s.name)).size).toBe(SCENES.length);
     expect(SCENES.map((s) => s.name)).toEqual([
@@ -101,6 +102,7 @@ describe("the scene list", () => {
       "Synthwave",
       "Gondola",
       "Holidays 2026",
+      "New Year 2027",
     ]);
     // the picker lists them in this order, and a face later in it slides in from the right
     expect(swapSide("stage", "marquee")).toBe("next");
@@ -121,7 +123,7 @@ describe("the scene list", () => {
 
   it("has ids that share links and saved picks carry for good, the newer ones too", () => {
     // four came on 2026-11-28, seven on 2026-11-29 (the owner, of the seven's names and ids: "names are good")
-    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"]) {
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"]) {
       expect(isSceneId(id), id).toBe(true);
       expect(parseLinkScene(id), id).toBe(id);
       expect(storedScene(id), id).toBe(id);
@@ -203,6 +205,7 @@ describe("who has which face (the owner's plan)", () => {
     ["synthwave", null],
     ["gondola", null],
     ["holidays2026", null],
+    ["newyear2027", null],
   ];
 
   it("opens each face at its own count of words spelled: checked at 0, 2, 3, 4, 5, 9, and 10 words", () => {
@@ -263,7 +266,7 @@ describe("who has which face (the owner's plan)", () => {
   });
 
   it("gives the gift-only face only to a profile it was GIVEN to: words never open it, and nothing sells it", () => {
-    expect([...GIFT_SCENES]).toEqual(["holidays2026"]);
+    expect([...GIFT_SCENES]).toEqual(["holidays2026", "newyear2027"]);
     for (const gift of GIFT_SCENES) {
       expect(isGiftScene(gift)).toBe(true);
       expect(isShopScene(gift)).toBe(false);
@@ -372,7 +375,7 @@ describe("what the picker says about the faces that open by words", () => {
   });
 
   it("gives each new face one short line, in the house's copy", () => {
-    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const) {
+    for (const id of ["seafloor", "marquee", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const) {
       const { blurb } = sceneMeta(id);
       expect(blurb.length, id).toBeGreaterThan(10);
       expect(blurb.length, id).toBeLessThan(50);
@@ -462,7 +465,7 @@ describe("the card's art (lib/cardArt)", () => {
     for (const { scene, tier } of every) expect(cardArt(scene, tier)).toBe(cardArt(scene, tier));
   });
 
-  // How many elements each of the sixteen places has, as the owner approved it (tests/face-pins
+  // How many elements each of the seventeen places has, as the owner approved it (tests/face-pins
   // holds the pictures themselves). A place is drawn far finer than the faces it replaced, and FIVE
   // are over the 400 this rule held every face to: the Trophy Case, Spring, the Bookshelf, Holidays
   // 2026, and, of the seven locked on 2026-11-29, Bedtime (403: three over). A locked drawing is
@@ -488,6 +491,7 @@ describe("the card's art (lib/cardArt)", () => {
     zengarden: 331,
     synthwave: 346,
     gondola: 205, // 203 until its poles moved behind the boat (decisions.md #125): each pole is now one group, made smaller
+    newyear2027: 211,
   };
 
   it("stays a few hundred shapes: a picture, where a scene used to be a thousand elements in the page", () => {
@@ -498,9 +502,9 @@ describe("the card's art (lib/cardArt)", () => {
       if (approved === undefined) expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThan(400);
       else expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThanOrEqual(approved);
     }
-    // the sixteen places, and only they, are held to their own count; the largest is 600
+    // the seventeen places, and only they, are held to their own count; the largest is 600
     expect(Object.keys(APPROVED_SHAPES).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
-    expect(Object.keys(APPROVED_SHAPES)).toHaveLength(16);
+    expect(Object.keys(APPROVED_SHAPES)).toHaveLength(17);
     expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(600);
     expect(Object.entries(APPROVED_SHAPES).filter(([, n]) => n >= 400).map(([id]) => id).sort()).toEqual(["bedtime", "bookshelf", "holidays2026", "spring", "trophy"]);
     // each count is the picture's own, exactly: a face that lost a shape changed too
@@ -542,6 +546,7 @@ describe("the card's art (lib/cardArt)", () => {
       synthwave: "sww",
       gondola: "gdw",
       holidays2026: "w",
+      newyear2027: "nyw",
     });
   });
 
@@ -550,7 +555,7 @@ describe("the card's art (lib/cardArt)", () => {
     expect(cardArt("stock", "Rare")).toContain(CARD_LOOKS.Rare.ink);
     expect(cardArt("darkstock", "Rare")).not.toBe(cardArt("darkstock", "Mythic"));
     expect(cardArt("darkstock", "Rare")).toContain(CARD_LOOKS.Rare.tint);
-    for (const scene of ["stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const)
+    for (const scene of ["stage", "bookshelf", "spring", "trophy", "marquee", "space", "seafloor", "rooftop", "holidays2026", "newyear2027", "writersdesk", "bedtime", "winterhill", "telephonewire", "zengarden", "synthwave", "gondola"] as const)
       expect(cardArt(scene, "Rare")).toBe(cardArt(scene, "Mythic"));
     // the list that says so is true of every face: a face changes with the rarity exactly when it is listed
     expect([...RARITY_FACES].sort()).toEqual(["darkstock", "stock"]);
@@ -658,10 +663,10 @@ describe("the dark stock face (decisions.md #57)", () => {
     expect(art).toMatch(new RegExp(`id="pool" gradientUnits="userSpaceOnUse" cx="${CARD_W / 2}" cy="${FEET_Y + 4}" r="640"`));
   });
 
-  it("is a dark face, as Outer Space, Night Rooftop, the Marquee, Bedtime, Winter Hill, and Synthwave are: the card's own light is fainter over it", () => {
+  it("is a dark face, as Outer Space, Night Rooftop, the Marquee, Bedtime, Winter Hill, Synthwave, and New Year 2027 are: the card's own light is fainter over it", () => {
     // the owner, 2026-11-28: "dark face for marquee is good". Bedtime, Winter Hill, and Synthwave
     // (2026-11-29) are night pictures, each drawn as a dark face: its file says where the word's light is.
-    expect([...DARK_SCENES].sort()).toEqual(["bedtime", "darkstock", "marquee", "rooftop", "space", "synthwave", "winterhill"]);
+    expect([...DARK_SCENES].sort()).toEqual(["bedtime", "darkstock", "marquee", "newyear2027", "rooftop", "space", "synthwave", "winterhill"]);
     for (const scene of ["bedtime", "winterhill", "synthwave"] as const) {
       expect(render(<SceneFrame scene={scene} word="CRANE" upper={[true, true, true, false, false]} tier="Rare" animated={false} />).container.querySelector(".cf")!.className, scene).toContain("cf-dark");
       cleanup();

@@ -23,6 +23,7 @@ describe("what can be sent", () => {
     const faces = giftableFaces(listed);
     expect(faces.map((f) => [f.id, f.giftable])).toEqual([
       ["holidays2026", true],
+      ["newyear2027", true],
       ["space", false],
       ["seafloor", true],
       ["rooftop", true],
@@ -30,7 +31,7 @@ describe("what can be sent", () => {
       ["synthwave", true],
       ["gondola", true],
     ]);
-    expect(faces[1].why).toMatch(/listed in the Shop/);
+    expect(faces[2].why).toMatch(/listed in the Shop/);
     // never a free face (everyone has those already), nor one that opens by words (it is earned):
     // the Bookshelf left the Shop's class on 2026-11-28 and can't be given any more
     for (const id of ["stock", "darkstock", "stage", "bookshelf", "writersdesk", "bedtime", "spring", "winterhill", "trophy", "marquee", "telephonewire"]) expect(faces.map((f) => f.id)).not.toContain(id);
@@ -41,12 +42,12 @@ describe("what can be sent", () => {
     // USDC ... Then on Tuesday we'll redeploy with all 6 in the shop". The console reads what is
     // listed from the `shop_items` rows, so nothing here changes on either day.
     const threeListed = new Set(["space", "seafloor", "synthwave"]);
-    expect(giftableFaces(threeListed).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026", "rooftop", "zengarden", "gondola"]);
+    expect(giftableFaces(threeListed).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026", "newyear2027", "rooftop", "zengarden", "gondola"]);
     const ok = { sendId: "send-0001", title: "A new face", body: "For you." };
     for (const face of ["seafloor", "synthwave"]) expect(mailingProblem({ ...ok, face }, threeListed), face).toMatch(/listed in the Shop/);
     for (const face of ["rooftop", "zengarden", "gondola"]) expect(mailingProblem({ ...ok, face }, threeListed), face).toBeNull();
     const allSix = new Set<string>(SHOP_SCENES);
-    expect(giftableFaces(allSix).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026"]);
+    expect(giftableFaces(allSix).filter((f) => f.giftable).map((f) => f.id)).toEqual(["holidays2026", "newyear2027"]);
   });
 
   it("the gift-only face can ALWAYS be given: it is never sold, so no Buy can stand beside it", () => {
@@ -89,6 +90,17 @@ describe("what can be sent", () => {
     expect(mailingProblem({ ...ok, face: "stage" }, listed)).toMatch(/isn't a card face the game can give/);
     for (const face of ["writersdesk", "bedtime", "winterhill", "telephonewire"]) expect(mailingProblem({ ...ok, face }, listed), face).toMatch(/isn't a card face the game can give/); // each opens by words
     expect(mailingProblem({ ...ok, face: "<script>" }, listed)).toMatch(/isn't a card face/);
+  });
+
+  it("can go to everyone who has ever connected (the owner, 2026-12-23: \"any wallet that's connected to the game\")", () => {
+    const ok = { sendId: "send-0001", title: "Happy New Year", body: "For you.", face: "newyear2027", everyone: true };
+    expect(mailingProblem(ok, listed)).toBeNull();
+    // a note with no face goes to everyone already, and a value that isn't yes is refused, never dropped
+    expect(mailingProblem({ ...ok, face: null }, listed)).toMatch(/only for a face/);
+    for (const everyone of [false, "yes", 1, ""]) expect(mailingProblem({ ...ok, everyone }, listed), String(everyone)).toMatch(/isn't clear/);
+    // and a checked send keeps it: without it, the face would go to the active players alone
+    expect(mailingOf(ok).everyone).toBe(true);
+    expect("everyone" in mailingOf({ ...ok, everyone: undefined })).toBe(false);
   });
 
   it("is sent once: the note's id is the send's", () => {
@@ -313,6 +325,14 @@ describe("POST /api/admin/inbox", () => {
     expect(r.body).toEqual({ ok: true, to: 3, notes: 3, faces: 3 });
     // the face reaches the send: with none, the send would be a plain note to everyone
     expect(sendToMailboxes).toHaveBeenCalledWith({ sendId: "send-0001", title: "A new face", body: "For you.", face: "holidays2026" });
+  });
+
+  it("sends to everyone who has ever connected, and refuses a value it can't read", async () => {
+    await post({ ...good, everyone: true });
+    expect(sendToMailboxes).toHaveBeenCalledWith({ sendId: "send-0001", title: "A new face", body: "For you.", face: "holidays2026", everyone: true });
+    sendToMailboxes.mockClear();
+    expect((await post({ ...good, everyone: "yes" })).status).toBe(400);
+    expect(sendToMailboxes).not.toHaveBeenCalled();
   });
 
   it("says the migrations are owed when the tables aren't there", async () => {

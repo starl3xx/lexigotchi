@@ -1205,7 +1205,7 @@ export const CONTRACTS: ContractDef[] = [
         danger: true,
         args: [
           { name: "recipients", type: "address[]", help: "[0x…,0x…]" },
-          { name: "id", type: "uint256", help: "the Shop item id, or 1001 for Holidays 2026" },
+          { name: "id", type: "uint256", help: "the Shop item id, 1001 for Holidays 2026, or 1002 for New Year 2027" },
         ],
       },
       {

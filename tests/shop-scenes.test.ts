@@ -39,7 +39,7 @@ describe("what a Shop item is", () => {
   });
 
   it("never sells the gift-only face: a row that names it grants nothing and puts nothing on sale", () => {
-    expect([...GIFT_SCENES]).toEqual(["holidays2026"]);
+    expect([...GIFT_SCENES]).toEqual(["holidays2026", "newyear2027"]);
     for (const gift of GIFT_SCENES) {
       expect(sceneOfItem(meta("scene", gift)), gift).toBeNull();
       const metaOf = () => meta("scene", gift);

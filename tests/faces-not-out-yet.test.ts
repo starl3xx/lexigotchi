@@ -1,6 +1,9 @@
 /**
- * One card face is in the game's code and can't be had by anyone yet (decisions.md #81, #86):
+ * Two card faces are in the game's code and can't be had by anyone yet (decisions.md #81, #86, #143):
  *
+ * - **New Year 2027** is a gift, and a surprise until it is sent: at 6pm ET / 23:00 UTC on December
+ *   31, 2026, to every wallet that has connected by then. Once it is out, the pull request that
+ *   names it in the player docs takes it off this list.
  * - **Gondola** is a Shop face the Shop holds back: the redeploy of 2026-12-02 listed it, and the
  *   owner switched it off the same day ("let's not release gondola in the shop yet"). Until he
  *   switches it on, nobody can get it, so nothing a player reads may say it exists, is on sale,
@@ -35,7 +38,7 @@ import { STUDIO_RANDOM_SKIP } from "@/lib/admin/cardStudio";
 const ROOT = resolve(__dirname, "..");
 
 /** The faces nobody can get yet. A face leaves this list the day a player can have it. */
-const NOT_OUT_YET: readonly SceneId[] = ["gondola"];
+const NOT_OUT_YET: readonly SceneId[] = ["gondola", "newyear2027"];
 
 function walk(dir: string, keep: (path: string) => boolean): string[] {
   const out: string[] = [];
@@ -74,8 +77,8 @@ describe("the faces nobody can get yet", () => {
     expect(NOT_OUT_YET).not.toContain("space");
   });
 
-  it("is only the Gondola, which the Shop still holds back (Holidays 2026 was sent on 2026-12-22)", () => {
-    expect([...NOT_OUT_YET].sort()).toEqual(["gondola"]);
+  it("is the Gondola, which the Shop still holds back, and New Year 2027, which is not sent yet (Holidays 2026 was, on 2026-12-22)", () => {
+    expect([...NOT_OUT_YET].sort()).toEqual(["gondola", "newyear2027"]);
     expect(GIFT_SCENES).toContain("holidays2026");
     expect(SHOP_SCENES.filter((id) => !NOT_OUT_YET.includes(id))).toEqual(["space", "seafloor", "rooftop", "zengarden", "synthwave"]);
     // a face that opens by words is never on it: every player can earn one from the day it ships
@@ -104,6 +107,8 @@ describe("the faces nobody can get yet", () => {
     expect(namesOf("rooftop").test("Night Rooftop")).toBe(true);
     expect(namesOf("rooftop").test("a rooftop")).toBe(true); // the id is the plain word: a docs line about a roof is worth a look
     expect(namesOf("seafloor").test("Outer Space is in the Shop")).toBe(false);
+    expect(namesOf("newyear2027").test("the New Year 2027 face")).toBe(true);
+    expect(namesOf("newyear2027").test("Happy new year")).toBe(false);
     // the two names that joined on 2026-11-29
     expect(namesOf("zengarden").test("the Zen Garden")).toBe(true);
     expect(namesOf("zengarden").test("a zen  garden")).toBe(true);
