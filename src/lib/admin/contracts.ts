@@ -122,7 +122,7 @@ export const FEE_SOURCES: FeeSourceDef[] = [
   { id: 5, key: "PRESTIGE", label: "Prestige", bps: bpsOf(SPLITS.prestige ?? SPLITS.roll), note: "ascension attempt fee" },
   { id: 6, key: "ROYALTY", label: "Market sale fee", bps: bpsOf(SPLITS.royalty), note: "10% of a word or letter sale (SaleFees) → Rewards Pool by default; tunable independently from Shop" },
   { id: 7, key: "SHOP", label: "Shop buyback", bps: bpsOf(SPLITS.royalty), note: "20% of USDC Shop sales swapped to $WORD → Rewards Pool (0% jackpot enforced by Shop.sol)" },
-  { id: 8, key: "FORGE", label: "Rare-letter Forge", bps: bpsOf(SPLITS.roll), note: "post-launch Forge fee → standard 75 / 10 / 10 / 5 split" },
+  { id: 8, key: "FORGE", label: "Letterpress", bps: bpsOf(SPLITS.roll), note: "a weekend press (2 × the pack price) → standard 75 / 10 / 10 / 5 split" },
 ];
 
 /** A fee source argument's help: every FeeRouter source by its id. */
@@ -363,7 +363,7 @@ export const CONTRACTS: ContractDef[] = [
         fn: "setForger",
         signature: "setForger(address)",
         title: "Set rare-letter forger",
-        desc: "Wire the post-launch Forge contract allowed to burn 5 lowercase letters and mint 1 from forgeCap, or pass 0x0 to disable forging. A Forge can be named ONCE (a contract, not the owner): after that only 0x0 works (decisions.md #95).",
+        desc: "Name the Letterpress contract, the one allowed to burn 5 lowercase letters and mint 1 from forgeCap, or pass 0x0 to stop it for good. It can be named ONCE (a contract, not the owner): after that only 0x0 works (decisions.md #95).",
         kind: "owner",
         group: "Wiring",
         danger: true,

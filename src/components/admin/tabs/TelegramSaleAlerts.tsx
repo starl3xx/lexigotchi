@@ -1,6 +1,6 @@
 "use client";
 /**
- * The settings of the bot's Market sale posts in the beta group (lib/telegramSales.ts says the
+ * The settings of the bot's Market sale posts in the Telegram group (lib/telegramSales.ts says the
  * rule), in the Broadcast tab: whether it posts word sales and from what total, whether it posts
  * letter sales and from what total, and how many sale posts a day at most. Gated on the server
  * (`/api/admin/telegram/sales`). The bot's next run, within five minutes, follows what is saved here.
@@ -101,7 +101,7 @@ export function TelegramSaleAlerts() {
     <AdminCard title={title}>
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
-          The bot posts in the beta group when something sells on the Market, one post per purchase, within half an hour of it. Each kind is posted
+          The bot posts in the Telegram group when something sells on the Market, one post per purchase, within half an hour of it. Each kind is posted
           when what the buyer paid for it adds up to at least its floor, at $WORD&apos;s value now (test $WORD counts at real $WORD&apos;s value); a
           floor of 0 posts every sale of that kind. The post gives the word or letters and the $WORD paid, never a dollar figure, and names nobody.
         </span>

@@ -1,6 +1,6 @@
 "use client";
 /**
- * Post to the beta testers' Telegram group AS THE BOT, from the Broadcast tab: the composer's text
+ * Post to the Lexigotchi Telegram group AS THE BOT, from the Broadcast tab: the composer's text
  * as a message, or a poll. Gated on the server (`/api/admin/telegram`, lib/admin/serverAuth.ts),
  * because this speaks to every tester in the game's name.
  *
@@ -59,7 +59,7 @@ export function TelegramBroadcast({ text }: { text: string }) {
     <AdminCard title={title}>
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
         <span className="text-xs">
-          Goes to the Telegram group at once, as @lexigotchi_bot{api.data?.members ? ` (${api.data.members} members, you and the bot included)` : ""}. It
+          Goes to the Lexigotchi Telegram group at once, as @lexigotchi_bot{api.data?.members ? ` (${api.data.members} members, you and the bot included)` : ""}. It
           can&apos;t be edited or taken back from here. Sent as typed, with no link preview. In a message, **two stars** make bold and `backticks` make text that a tap copies.
         </span>
       </Banner>

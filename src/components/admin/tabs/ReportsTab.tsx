@@ -1,7 +1,7 @@
 "use client";
 /**
- * Reports — what beta testers told the bot with `/bug` (lib/telegramReports), newest first. Gated
- * on the server (useAdminApi): these are testers' own words from a private group, with their
+ * Reports — what players told the bot with `/bug` (lib/telegramReports), newest first. Gated
+ * on the server (useAdminApi): these are players' own words from a private group, with their
  * Telegram names.
  *
  * Marking a report FIXED makes the bot reply to it where it was filed, once, with an optional note.
@@ -60,7 +60,7 @@ export function ReportsTab() {
         <>
           <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
             <span className="text-xs">
-              Testers file these in Telegram with <code>/bug what went wrong</code>, in the group or in a private chat with the bot. Only this console shows them.
+              Players file these in Telegram with <code>/bug what went wrong</code>, in the group or in a private chat with the bot. Only this console shows them.
               Marking one fixed makes the bot reply to it, once.
             </span>
           </Banner>

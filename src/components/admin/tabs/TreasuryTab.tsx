@@ -86,7 +86,7 @@ export function TreasuryTab() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <MetricCard icon={<Coins weight="bold" size={14} />} label="Rewards Pool" tone="accent" value={h ? fmtUsd(h.pool) : "—"} sub="funds UPPERCASE yield" series={data?.series.pool} />
           <MetricCard icon={<Trophy weight="bold" size={14} />} label="Jackpot" tone="warning" value={h ? fmtUsd(h.jackpot) : "—"} sub="self-funded from fees" series={data?.series.jackpot} />
-          <MetricCard icon={<Coins weight="bold" size={14} />} label="Bounty Pool" value={h ? fmtUsd(h.bountyPool) : "—"} sub="carve off by default · seed to fund" series={data?.series.bounty} />
+          <MetricCard icon={<Coins weight="bold" size={14} />} label="Bounty Pool" value={h ? fmtUsd(h.bountyPool) : "—"} sub="the weekly bounty, at the end of the run" series={data?.series.bounty} />
           <MetricCard icon={<Wallet weight="bold" size={14} />} label="Treasury (cum.)" value={h ? fmtUsd(h.treasury) : "—"} sub="leaves to the owner wallet per fee" series={data?.series.treasury} />
         </div>
       </section>

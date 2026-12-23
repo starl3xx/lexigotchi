@@ -85,6 +85,16 @@ describe("funnelOf and newSince", () => {
   });
 });
 
+describe("players since the game opened", () => {
+  it("counts whoever left a trace from that hour on, not the beta's sightings, and never the team", () => {
+    const rows = buildPlayerRows(inputs()); // A was last seen at T0 + 2 min, B at T0 + 5 s, the team at T0
+    expect(funnelOf(rows, T0 + 60_000)).toMatchObject({ seen: 2, sinceOpening: 1 });
+    expect(funnelOf(rows, T0 + 60 * 60_000).sinceOpening).toBe(0);
+    expect(funnelOf(rows, T0).sinceOpening).toBe(2);
+    expect(funnelOf(rows).sinceOpening).toBe(0);
+  });
+});
+
 describe("parseSighting", () => {
   it("takes a wallet and where the game runs, lowercased", () => {
     expect(parseSighting({ address: "0xAbC0000000000000000000000000000000000001", via: "farcaster" })).toEqual({
@@ -132,6 +142,17 @@ describe("featureSwitches", () => {
     const json = JSON.stringify(featureSwitches());
     for (const v of ["x-secret-value-123", "re_secret_value_456", "999:bot-token-value"]) expect(json).not.toContain(v);
     expect(json).toContain("PROFILES_ENABLED=true");
+  });
+
+  it("ask for no sponsorship settings on Base, where it is off on purpose, and do on a testnet", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PAYMASTER_ENABLED", "");
+    vi.stubEnv("PAYMASTER_URL", "");
+    for (const [chain, needs] of [["8453", 0], ["84532", 2]] as const) {
+      vi.resetModules();
+      vi.stubEnv("NEXT_PUBLIC_CHAIN_ID", chain);
+      const { featureSwitches } = await import("@/lib/admin/switches");
+      expect(featureSwitches().find((s) => s.key === "paymaster")).toMatchObject({ on: false, missing: { length: needs } });
+    }
   });
 });
 

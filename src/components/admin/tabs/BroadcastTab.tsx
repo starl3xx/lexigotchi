@@ -5,7 +5,7 @@
  * theme (lib/themes.ts, the rotation the keeper pays on), fills a cast from a template, and opens
  * the Farcaster composer with the /play embed, so every announcement is a launchable card.
  *
- * The same text can go to the beta testers' Telegram group as the bot, and so can a poll
+ * The same text can go to the Lexigotchi Telegram group as the bot, and so can a poll
  * (TelegramBroadcast, gated on the server).
  */
 import { useState } from "react";

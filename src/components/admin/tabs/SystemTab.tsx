@@ -84,6 +84,16 @@ function GameCard({ data }: { data: SystemPayload }) {
           )
         }
       />
+      <KeyVal
+        k="Open to players"
+        v={
+          g.closed ? (
+            <StatusBadge tone="warning">closed: “Coming soon”, and no automatic posts or reminders</StatusBadge>
+          ) : (
+            <StatusBadge tone="ok">open</StatusBadge>
+          )
+        }
+      />
       <KeyVal k="Real $WORD at stake" v={g.realEconomy ? "yes (mainnet)" : "no"} />
       {g.brake && (
         <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
