@@ -152,7 +152,7 @@ describe("xMilestones pure ladder & copy", () => {
     expect(found.map((f) => f.mark)).toEqual(["jackpot:100000000", "first:holo", "first:gilded", "packs:250", "words:50"]);
   });
 
-  it("excludes dissolved words from liveClaimedWords unless claimed again later", () => {
+  it("excludes dissolved words by tokenId (ignoring spoofed Dissolved.word) unless claimed again later", () => {
     const { liveWords } = liveClaimedWords(
       [
         { tokenId: 1n, word: "CRANE", blockNumber: 10n, logIndex: 0 },
@@ -161,7 +161,8 @@ describe("xMilestones pure ladder & copy", () => {
       ],
       [
         { tokenId: 1n, word: "CRANE", blockNumber: 15n, logIndex: 0 },
-        { tokenId: 2n, word: "FUNGI", blockNumber: 18n, logIndex: 0 },
+        // Spoofed caller-supplied word ("CRANE") on tokenId 2n must dissolve FUNGI, never CRANE
+        { tokenId: 2n, word: "CRANE", blockNumber: 25n, logIndex: 0 },
       ],
     );
     expect([...liveWords]).toEqual(["CRANE"]);

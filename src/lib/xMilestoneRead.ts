@@ -37,35 +37,37 @@ function compareLogOrder(a: { blockNumber?: bigint | null; logIndex?: number | n
 }
 
 /**
- * Compute currently owned words by replaying `Claimed` and `Dissolved` events in chain order
- * (a dissolved word leaves the live set unless claimed again later). Pure, so tests can pin it.
+ * Compute currently owned words by replaying `Claimed` and `Dissolved` events in chain order,
+ * keyed strictly by `tokenId` (never trusting the caller-supplied `Dissolved.word` string).
+ * A dissolved token leaves the live set unless claimed again later. Pure, so tests can pin it.
  */
 export function liveClaimedWords(
   claimed: readonly { tokenId?: bigint; word?: string; blockNumber?: bigint | null; logIndex?: number | null }[],
   dissolved: readonly { tokenId?: bigint; word?: string; blockNumber?: bigint | null; logIndex?: number | null }[],
 ): { liveWords: Set<string>; tokenWords: Map<bigint, string> } {
   const tokenWords = new Map<bigint, string>();
-  const events: Array<{ kind: "claim" | "dissolve"; word: string; blockNumber?: bigint | null; logIndex?: number | null }> = [];
+  const events: Array<{ kind: "claim" | "dissolve"; tokenId: bigint; blockNumber?: bigint | null; logIndex?: number | null }> = [];
   for (const log of claimed) {
+    if (typeof log.tokenId !== "bigint") continue;
     if (typeof log.word === "string" && log.word.length > 0) {
-      const upper = log.word.toUpperCase();
-      if (typeof log.tokenId === "bigint") tokenWords.set(log.tokenId, upper);
-      events.push({ kind: "claim", word: upper, blockNumber: log.blockNumber, logIndex: log.logIndex });
+      tokenWords.set(log.tokenId, log.word.toUpperCase());
     }
+    events.push({ kind: "claim", tokenId: log.tokenId, blockNumber: log.blockNumber, logIndex: log.logIndex });
   }
   for (const log of dissolved) {
-    if (typeof log.word === "string" && log.word.length > 0) {
-      events.push({ kind: "dissolve", word: log.word.toUpperCase(), blockNumber: log.blockNumber, logIndex: log.logIndex });
-    } else if (typeof log.tokenId === "bigint") {
-      const w = tokenWords.get(log.tokenId);
-      if (w) events.push({ kind: "dissolve", word: w, blockNumber: log.blockNumber, logIndex: log.logIndex });
-    }
+    if (typeof log.tokenId !== "bigint") continue;
+    events.push({ kind: "dissolve", tokenId: log.tokenId, blockNumber: log.blockNumber, logIndex: log.logIndex });
   }
   events.sort(compareLogOrder);
-  const liveWords = new Set<string>();
+  const liveIds = new Set<bigint>();
   for (const ev of events) {
-    if (ev.kind === "claim") liveWords.add(ev.word);
-    else liveWords.delete(ev.word);
+    if (ev.kind === "claim") liveIds.add(ev.tokenId);
+    else liveIds.delete(ev.tokenId);
+  }
+  const liveWords = new Set<string>();
+  for (const id of liveIds) {
+    const w = tokenWords.get(id);
+    if (w) liveWords.add(w);
   }
   return { liveWords, tokenWords };
 }
