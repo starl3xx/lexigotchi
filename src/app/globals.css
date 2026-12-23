@@ -4250,13 +4250,4 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     width: auto;
   }
-  .x-popup-grid-media {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .x-popup-thumb {
-    display: none;
-  }
-  .x-popup-text {
-    -webkit-line-clamp: 2;
-  }
 }

@@ -33,6 +33,7 @@ import {
 import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
 import { BETA_REWARD_NAME, isPreLaunchCountdownOpen, MAINNET_LAUNCH_LABEL } from "@/lib/betaCampaign";
 import { hasEnoughLandingStats, type LandingActivityStats } from "@/lib/onchain/landingStats";
+import type { LandingOffer } from "@/lib/sets/landingOffer";
 import { NETWORK } from "@/lib/onchain/network";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
 import { TileCharacter, TileWord } from "@/components/game/TileCharacter";
@@ -362,17 +363,21 @@ export const A = ({ href, children }: { href: string; children: ReactNode }) => 
  * `stats`: live onchain activity counts (`lib/onchain/landingStats`), shown inside the beta
  * social-proof section once every counter clears its display floor; omitted cleanly when null or
  * below floor.
+ * `offer`: the words on offer and how many of the rarest are left (`lib/sets/landingOffer`); null
+ * when they can't be read, and the facts are then the launch's own counts.
  */
 export function LandingPage({
   xOn = false,
   emailOn = false,
   examples = null,
   stats = null,
+  offer = null,
 }: {
   xOn?: boolean;
   emailOn?: boolean;
   examples?: ExampleSlots | null;
   stats?: LandingActivityStats | null;
+  offer?: LandingOffer | null;
 }) {
   const slots = examples ?? HOUSE_SLOTS;
   const steps = stepVisuals(slots.lead);
@@ -483,17 +488,22 @@ export function LandingPage({
       {/* The facts, derived: the dictionary, the top tier, the rarest letter's supply, the free start */}
       <section aria-label="The game in numbers" className="mx-auto max-w-6xl px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          <Stat figure={CLAIMABLE}>words at launch, one owner each</Stat>
+          {/* live once the counts could be read (lib/sets/landingOffer); otherwise the launch's own */}
+          {offer ? (
+            <Stat figure={offer.words.toLocaleString("en-US")}>words, one owner each</Stat>
+          ) : (
+            <Stat figure={CLAIMABLE}>words at launch, one owner each</Stat>
+          )}
           {/* the top tier wears its mark (TierMark: six corners), as it does everywhere in the game */}
           <Stat
             figure={
               <>
-                {TOP_TIER.atLaunch}
+                {offer ? offer.topLeft || offer.top : TOP_TIER.atLaunch}
                 <TierMark tier={TOP_TIER.name} size={30} />
               </>
             }
           >
-            {TOP_TIER.name} words at launch
+            {offer ? (offer.topLeft > 0 ? `of ${offer.top} ${TOP_TIER.name} words left to claim` : `${TOP_TIER.name} words, every one owned`) : `${TOP_TIER.name} words at launch`}
           </Stat>
           <Stat
             figure={
@@ -509,7 +519,7 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Founding Partners: Clanker & Doodles (publicly confirmed ahead of mainnet; five-word sets stay unrevealed until their reveals) */}
+      {/* Founding Partners: Clanker & Doodles (five-word sets stay unrevealed until their reveals) */}
       <section aria-label="Founding Partners" className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
         <div className="grid gap-4 md:grid-cols-2">
           <a
@@ -546,7 +556,7 @@ export function LandingPage({
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-ink/70">
-                  A five-word collab set in Clanker’s colors reveals shortly after launch.
+                  A five-word collab set in Clanker’s colors is on its way.
                 </p>
               </div>
             </div>
@@ -586,7 +596,7 @@ export function LandingPage({
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-ink/70">
-                  A five-word collab set in Doodles’ colors joins right after mainnet launch.
+                  A five-word collab set in Doodles’ colors is on its way.
                 </p>
               </div>
             </div>
