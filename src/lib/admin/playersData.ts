@@ -49,7 +49,9 @@ import {
   emptyActivity,
   funnelOf,
   groupPlayers,
+  hasTrace,
   newSince,
+  sightingsSince,
   type ChainActivity,
   type Funnel,
   type Holdings,
@@ -83,6 +85,8 @@ export interface PlayersPayload {
   ok: true;
   at: number;
   network: { id: number; name: string; isTestnet: boolean };
+  /** On Base: the opening (ms). Only players with a trace since then are here. Null on a testnet: everyone. */
+  since: number | null;
   sources: { chain: SourceState; sightings: SourceState; database: SourceState; names: SourceState };
   /** Members of the Telegram group (bots and the operator included), or null. */
   telegram: { members: number | null };
@@ -214,6 +218,7 @@ export function operatorWallets(): Set<string> {
 export async function loadPlayers(): Promise<PlayersPayload> {
   const live = isSuiteDeployed();
   const db = isCampaignConfigured();
+  const since = NETWORK.isTestnet ? null : OPENS_AT_MS;
   const sources: PlayersPayload["sources"] = {
     chain: live ? "ok" : "no_deployment",
     sightings: db ? "ok" : "no_database",
@@ -279,6 +284,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
         lastVia: s.lastVia,
         fid: s.fid,
       }));
+      if (since !== null) sightings = sightingsSince(sightings, since);
     } catch (err) {
       sources.sightings = isMissingTable(err) ? "not_migrated" : "error";
     }
@@ -355,7 +361,9 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     faces,
   });
   // One grouping for both tables (lib/admin/playerRows.ts groupPlayers): the reminders are built from it.
-  const players = groupPlayers(rows, links ? (account) => links!.walletsOf(account) : undefined);
+  const grouped = groupPlayers(rows, links ? (account) => links!.walletsOf(account) : undefined);
+  // On Base, a profile or a reminder from the beta is not a player until they turn up here.
+  const players = since === null ? grouped : grouped.filter(hasTrace);
   const reachRows = buildReachRows({
     players,
     profiles: profilesKnown ? profiles : null,
@@ -383,10 +391,11 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     ok: true,
     at: now,
     network: { id: NETWORK.id, name: NETWORK.name, isTestnet: NETWORK.isTestnet },
+    since,
     sources,
     telegram: { members: await chatMemberCount() },
     farcaster,
-    funnel: funnelOf(players, NETWORK.isTestnet ? null : OPENS_AT_MS),
+    funnel: funnelOf(players),
     funnelKnown: (() => {
       // No deployment is a fact (nobody did anything onchain), not an unread chain.
       const chainOk = sources.chain === "ok" || sources.chain === "no_deployment";
@@ -396,7 +405,6 @@ export async function loadPlayers(): Promise<PlayersPayload> {
       return {
         any: chainOk && profilesOk && sources.sightings === "ok" && telegramKnown,
         seen: sources.sightings === "ok",
-        sinceOpening: chainOk && sources.sightings === "ok",
         faucet: chainOk,
         letters: chainOk,
         words: chainOk,
@@ -410,7 +418,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
       };
     })(),
     newPlayers: { day: newSince(players, now, DAY_MS), week: newSince(players, now, 7 * DAY_MS) },
-    wallets: rows.filter((r) => !r.operator).length,
+    wallets: rows.filter((r) => !r.operator && (since === null || hasTrace(r))).length,
     players,
     reach: {
       rows: reachRows,

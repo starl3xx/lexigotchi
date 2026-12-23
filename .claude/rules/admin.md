@@ -81,8 +81,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   that offer THIS network's contracts,
   Farcaster users), plus the Telegram group's member count; a funnel and new-player counts that
   leave out the TEAM's wallets (the allowlist, `TEAM_WALLETS`, registry roles, server keys, and any
-  wallet linked into a team account). A sighting names no chain, so on Base the beta's wallets are
-  still in it: “Here since opening” (`lib/opening`'s hour) is the count that starts at zero. **One row per PLAYER** (`groupPlayers`; starl3xx, 2026-11-27:
+  wallet linked into a team account). **On Base the tab is mainnet only** (the owner, 2026-12-22:
+  "i don't really care about beta players anymore"): a sighting names no chain, so only visits from `lib/opening`'s
+  hour count (`sightingsSince`), and a player needs a visit, an action, a holding, or a listing since then
+  (`hasTrace`: a profile or a reminder kept from the beta is not one). **One row per PLAYER** (`groupPlayers`; starl3xx, 2026-11-27:
   "this is one player"): an account's wallets are listed in its row and added up, and the funnel
   counts players. **Reminders and accounts** (`playerReach.ts` pure, `tabs/PlayerReach.tsx`), per
   player: linked accounts (Farcaster ids from Neynar, X, a confirmed email, Telegram, Coinbase
