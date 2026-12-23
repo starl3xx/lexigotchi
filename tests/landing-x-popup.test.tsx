@@ -125,9 +125,12 @@ describe("LandingXPopup", () => {
       Object.defineProperty(window, "innerWidth", { value: w, writable: true, configurable: true });
       act(() => void window.dispatchEvent(new Event("resize")));
     };
+    fireEvent.pointerEnter(screen.getByTestId("landing-x-popup")); // paused, and it never says it left
     turn(390);
-    turn(844);
+    turn(1440);
     expect(screen.getByLabelText("Show post 1 of 2").getAttribute("aria-current")).toBe("true");
     expect(screen.getByText("View on X").closest("a")?.getAttribute("href")).toBe(SAMPLE_POSTS[0].url);
+    act(() => void vi.advanceTimersByTime(7_000));
+    expect(screen.getByLabelText("Show post 2 of 2").getAttribute("aria-current")).toBe("true"); // and it moves again
   });
 });

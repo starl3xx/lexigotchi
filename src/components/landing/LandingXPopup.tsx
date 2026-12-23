@@ -237,6 +237,9 @@ export function LandingXPopup({
   useEffect(() => {
     if (!compact) return;
     setActiveIndex(0);
+    // The card leaves without saying the pointer or the focus left it, which would pause it for good.
+    setHovered(false);
+    setFocused(false);
     settledIndexRef.current = 0;
     pendingTargetRef.current = null;
     lastTrackWidthRef.current = 0;

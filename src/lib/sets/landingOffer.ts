@@ -24,9 +24,9 @@ const READ_TIMEOUT_MS = 6_000;
 
 async function read(): Promise<LandingOffer | null> {
   const [now, collab] = await Promise.all([serving(), collabNow()]);
-  // With no root from the chain, what is held back is this server's best guess (`serving`), and a
-  // guess is never shown as live (Bugbot on #664).
-  if (!now.ok || !now.chainRoot || !collab.known) return null;
+  // With no root from the chain, or no sets, what is held back is this server's best guess
+  // (`serving`), and a guess is never shown as live (Bugbot on #664).
+  if (!now.ok || !now.chainRoot || !now.book.known || !collab.known) return null;
   const offered = WORDS.filter((w) => !now.held.has(w));
   const top = offered.filter((w) => tierWith(w, collab.words) === TOP_TIER.name);
   const claimed = await claimedAmong(top);

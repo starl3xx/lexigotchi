@@ -19,10 +19,10 @@ import { WORDS } from "@/lib/dictionary";
 import { wordTier } from "@/lib/economy";
 import { readLandingOffer } from "@/lib/sets/landingOffer";
 
-const offer = vi.hoisted(() => ({ root: "0x1" as string | null, known: true, held: [] as string[], claimed: [] as string[] | null }));
+const offer = vi.hoisted(() => ({ root: "0x1" as string | null, known: true, book: true, held: [] as string[], claimed: [] as string[] | null }));
 vi.mock("@/lib/onchain/addresses", async (real) => ({ ...(await real<typeof import("@/lib/onchain/addresses")>()), isSuiteDeployed: () => true }));
 vi.mock("@/lib/sets/server", () => ({
-  serving: async () => ({ ok: true, chainRoot: offer.root, held: new Set(offer.held) }),
+  serving: async () => ({ ok: true, chainRoot: offer.root, held: new Set(offer.held), book: { known: offer.book } }),
   collabNow: async () => ({ known: offer.known, words: new Map() }),
   claimedAmong: async () => offer.claimed,
 }));
@@ -152,7 +152,9 @@ describe("the live offer", () => {
     expect(await readLandingOffer()).toBeNull(); // the held words would be a guess (Bugbot on #664)
     Object.assign(offer, { root: "0x1", known: false });
     expect(await readLandingOffer()).toBeNull();
-    Object.assign(offer, { known: true, claimed: null });
+    Object.assign(offer, { known: true, book: false }); // the sets came back between the two reads
+    expect(await readLandingOffer()).toBeNull();
+    Object.assign(offer, { book: true, claimed: null });
     expect(await readLandingOffer()).toBeNull();
   });
 });
