@@ -11,6 +11,10 @@
  * THE GROUND is the jetty's deck, seen from a little above. The eye is at the far waterline (HZ),
  * and every board runs to the one vanishing point there (VX, HZ). The word stands on the far half.
  *
+ * THE POSTS are seen from that same height (`sag`), so their tops, just under it, are nearly edge-on.
+ * The owner saw it on this harbour's sunset version: "does the perspective on the two poles match the
+ * scene? they seem subtly off somehow", and of this face, "same would go for the New Year version".
+ *
  * THE REFLECTIONS are worked out, not scattered. Still water shows a thing straight below itself and
  * as far under the horizon as it stands over it: a burst at (x, y) lies about (x, 2 x HZ - y).
  * Ripples draw that out toward us (`lying`). The jetty hides part of each. Its piles stand BETWEEN
@@ -304,9 +308,9 @@ export function newyear2027(): string {
   let pileShade = "";
   let rings = "";
   for (const x of [220, 510, 800, 1090]) {
-    piles += `M${x - 16} ${NW - 3}V553Q${x} 560 ${x + 16} 553V${NW - 3}Z`;
-    pileShade += `M${x + 5} ${NW + 2}V556M${x + 9} ${NW + 2}V555.5M${x + 12.5} ${NW + 2}V554.5`;
-    rings += `M${x - 24} 556Q${x} 568 ${x + 24} 556`;
+    piles += `M${x - 16} ${NW - 3}V553Q${x} 565.6 ${x + 16} 553V${NW - 3}Z`;
+    pileShade += `M${x + 5} ${NW + 2}V558.5M${x + 9} ${NW + 2}V557.5M${x + 12.5} ${NW + 2}V556`;
+    rings += `M${x - 24} 556Q${x} 575 ${x + 24} 556`;
   }
   const beam =
     solid(piles, "#7c6167", INK, 2) + line(pileShade, INK, 1.3, 0.35) + line(rings, "#b9b4d8", 1.6, 0.55) +
@@ -316,15 +320,20 @@ export function newyear2027(): string {
   for (let y = NW + 9; y < Y1; y += 11) for (let x = X0 - r() * 90; x < X1; x += 80 + r() * 90) swell += `M${n1(x)} ${n1(y)}q11 -3.4 22 0t22 0`;
 
   // ---- the mooring posts, a matched pair, each with a rope off the card --------------------------
+  // A round thing seen from the eye's height is a line, and it opens as it sinks below: by the same
+  // share at every height, or the post is seen from two places at once. `sag` is that share, set by
+  // the post's foot on the deck: its top, just under the eye, is nearly edge-on.
+  const sag = (y: number, half: number) => (half * (y - HZ)) / 585;
   const post = (x: number): string => {
     const [T, F] = [366, 474];
-    const turns = [394, 402, 410];
+    const C = T + 6; // the worn edge of its top
     return (
       line(`M${x - 34} ${F + 3}H${x + 36}M${x - 29} ${F + 7}H${x + 33}M${x - 22} ${F + 11}H${x + 24}`, INK, 1.4, 0.4) +
-      solid(`M${x - 25} ${T}V${F}Q${x} ${F + 13} ${x + 25} ${F}V${T}Z`, "url(#nyp" + (x < VX ? "l" : "r") + ")", INK, 2.4) +
-      line(`M${x - 13} ${T + 10}V${F + 5}M${x - 4} ${T + 12}V${F + 6}M${x + 13} ${T + 10}V${F + 5}`, INK, 1.1, 0.32) +
-      `<ellipse cx="${x}" cy="${T}" rx="25" ry="8" fill="#c7a58f" stroke="${INK}" stroke-width="2.2"/><ellipse cx="${x - 1}" cy="${T}" rx="13" ry="3.8" fill="none" stroke="${INK}" stroke-width="1.1" stroke-opacity="0.45"/>` +
-      turns.map((y) => { const c = curveOf(quad([x - 26, y], [x, y + 15], [x + 26, y], 16)); return rope(c, 7, "#dcc69b", INK, 1.3); }).join("")
+      solid(`M${x - 20} ${T}L${x - 25} ${C}V${F}Q${x} ${n1(F + 2 * sag(F, 25))} ${x + 25} ${F}V${C}L${x + 20} ${T}Z`, `url(#nyp${x < VX ? "l" : "r"})`, INK, 2.4) +
+      line(`M${x - 13} ${C + 5}V${F + 4}M${x - 4} ${C + 6}V${F + 5}M${x + 13} ${C + 5}V${F + 4}`, INK, 1.1, 0.32) +
+      solid(`M${x - 20} ${T}L${x - 25} ${C}Q${x} ${n1(C + 2 * sag(C, 25))} ${x + 25} ${C}L${x + 20} ${T}Z`, "#cba892", INK, 1.6) +
+      `<ellipse cx="${x}" cy="${T}" rx="20" ry="${n1(sag(T, 20) + 0.9)}" fill="#cba892" stroke="${INK}" stroke-width="2"/>` +
+      [394, 402, 410].map((y) => rope(curveOf(quad([x - 26, y], [x, n1(y + 2 * sag(y, 26))], [x + 26, y], 16)), 7, "#dcc69b", INK, 1.3)).join("")
     );
   };
   const mooring = (x: number, dir: number) => rope(curveOf(quad([x + dir * 25, 404], [x + dir * 48, 446], [x + dir * 74, 380], 26)), 7, "#dcc69b", INK, 1.3);
