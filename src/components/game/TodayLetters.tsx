@@ -9,14 +9,20 @@
  * to raise it, as in the Bag. Past the limit, one tile says how many more and opens the Bag. Then
  * the two ways forward: Spell (when the letters spell a word now) and Mint more.
  */
+import { useEffect, useState } from "react";
+import { useAccount, useBalance } from "wagmi";
 import { Button, Card, Countdown, SectionTitle } from "./primitives";
 import { LetterTile } from "./LetterTile";
 import { DailyUnlock, useDailyEligibility } from "./DailyUnlock";
-import { Check } from "./ui/icons";
+import { Bell, Check, X } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import { idxToChar, useGame } from "./state";
 import { useCanSpell, useEmptyStageCase } from "./useTodayPlan";
 import { wordsUnknown } from "./WordsPending";
+import { useReminderStatus } from "./useReminderStatus";
+import { NETWORK } from "@/lib/onchain/network";
+
+export const REMINDERS_ROW_DISMISSED_KEY = "lexigotchi:reminders-row-dismissed:v1";
 
 /** Letter tiles before the "+N" tile: two rows of six on a phone. */
 const SHOWN = 12;
@@ -24,10 +30,20 @@ const SHOWN = 12;
 export function TodayLetters() {
   const g = useGame();
   const { state } = g;
+  const { address } = useAccount();
   const daily = useDailyEligibility();
   // Spelling uses the connected wallet's own letters, and only a word nobody owns (useTodayPlan).
   const canSpell = useCanSpell();
   const stage = useEmptyStageCase();
+  const freePackReady =
+    state.chainBacked && daily.eligible && Boolean(g.freeLetters && !g.freeLetters.packTaken && !g.freeLetters.packStop);
+  const freeDailyReady = daily.eligible && !state.dailyMinted && !(g.freeLetters && (g.freeLetters.done || g.freeLetters.stop));
+  const { data: ethBalance } = useBalance({
+    address,
+    chainId: NETWORK.id,
+    query: { enabled: Boolean(address && state.chainBacked && (freePackReady || freeDailyReady)) },
+  });
+  const needsGasNote = state.chainBacked && (freePackReady || freeDailyReady) && ethBalance?.value === 0n;
   if (state.status !== "ready") return null;
 
   const loose = [
@@ -41,13 +57,27 @@ export function TodayLetters() {
   const hidden = loose.slice(shown.length).reduce((s, l) => s + l.c, 0);
   // One loud "get letters" button on Today at a time. With no word of the player's own on stage, the
   // empty stage asks for letters when they have none or too few ("start", "more"); otherwise (their
-  // words on stage, or all in a linked wallet) this card asks, unless they can spell already.
+  // words on stage, or all in a linked wallet) this card asks, unless they can spell already or have
+  // a free pack or daily waiting right above.
   const stageAsks = !state.words.some((w) => w.mine) && (stage === "start" || stage === "more");
-  const mintLoud = !canSpell && !stageAsks;
+  const mintLoud = !canSpell && !stageAsks && !freePackReady && !freeDailyReady;
 
   return (
     <Card>
       <SectionTitle action={<span className="text-xs font-medium text-ink/70">{total} loose</span>}>Your letters</SectionTitle>
+
+      {/* free starter pack of 5: shown right on Today once verified, until opened */}
+      {freePackReady && (
+        <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border-2 border-ink/20 bg-wash-teal p-2.5">
+          <div className="min-w-0 text-sm text-ink/70">
+            <span className="font-medium text-ink">Your free pack of 5 is ready.</span>
+            <div className="text-xs text-ink/70">Five letters, on the house.</div>
+          </div>
+          <Button variant="primary" size="sm" onClick={() => g.openPack()}>
+            Open free
+          </Button>
+        </div>
+      )}
 
       {/* today's free letter */}
       <div className="mb-3 rounded-xl border-2 border-dashed border-ink/25 p-2.5">
@@ -98,7 +128,7 @@ export function TodayLetters() {
               </div>
             </div>
             <Button
-              variant="primary"
+              variant={freePackReady ? "ghost" : "primary"}
               size="sm"
               onClick={() => {
                 const idx = g.dailyMint();
@@ -110,14 +140,25 @@ export function TodayLetters() {
             </Button>
           </div>
         )}
+        {needsGasNote && (
+          <p className="mt-2 border-t border-dashed border-ink/15 pt-1.5 text-xs text-ink/70">
+            Free in $WORD · needs a tiny bit of ETH on Base for gas.
+          </p>
+        )}
       </div>
 
       {/* the loose letters, UPPERCASE first */}
       {loose.length === 0 ? (
         <p className="py-2 text-center text-sm text-ink/70">
-          {/* "yet" is for a newcomer; while the words still load, the player may well have some */}
-          No loose letters{state.words.length > 0 || wordsUnknown(state) ? " right now" : " yet"}. Mint a pack of 5
-          {state.dailyMinted ? "" : ", or take your free letter"}.
+          {freePackReady ? (
+            "No loose letters yet. Open your free pack above to get started."
+          ) : (
+            <>
+              {/* "yet" is for a newcomer; while the words still load, the player may well have some */}
+              No loose letters{state.words.length > 0 || wordsUnknown(state) ? " right now" : " yet"}. Mint a pack of 5
+              {state.dailyMinted ? "" : ", or take your free letter"}.
+            </>
+          )}
         </p>
       ) : (
         <div className="flex flex-wrap gap-2 md:gap-2.5">
@@ -163,6 +204,73 @@ export function TodayLetters() {
           {total > 0 ? "Mint more" : "Mint letters"}
         </Button>
       </div>
+
+      <ReminderSetupRow hasActivity={total > 0 || state.words.length > 0 || state.mintCount > 0 || state.dailyMinted} />
     </Card>
+  );
+}
+
+/**
+ * Quiet, dismissible 1-line reminders row for connected wallets that have taken a first step
+ * and don't yet have any reminder channel turned on.
+ */
+function ReminderSetupRow({ hasActivity }: { hasActivity: boolean }) {
+  const { state, openSheet } = useGame();
+  const { waiting, hasAnyChannel, canOfferAny } = useReminderStatus();
+  const [visible, setVisible] = useState(false);
+
+  const eligible = state.chainBacked && hasActivity && !waiting && !hasAnyChannel && canOfferAny;
+
+  useEffect(() => {
+    if (!eligible) {
+      setVisible(false);
+      return;
+    }
+    try {
+      setVisible(localStorage.getItem(REMINDERS_ROW_DISMISSED_KEY) !== "1");
+    } catch {
+      setVisible(true);
+    }
+  }, [eligible]);
+
+  if (!eligible || !visible) return null;
+
+  const dismiss = () => {
+    setVisible(false);
+    try {
+      localStorage.setItem(REMINDERS_ROW_DISMISSED_KEY, "1");
+    } catch {
+      /* ignore private-browsing storage errors */
+    }
+  };
+
+  const hasStaked = state.words.some((w) => w.mine && w.staked);
+
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-ink/15 pt-2.5 text-xs text-ink/70">
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        <Bell weight="bold" size={13} className="shrink-0 text-ink/60" />
+        <span className="truncate">
+          {hasStaked ? "Want a nudge before a word gets sleepy?" : "Want a nudge for tomorrow’s free letter?"}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => openSheet({ kind: "profile", focus: "reminders" })}
+          className="font-medium text-teal-ink underline underline-offset-2"
+        >
+          Set up
+        </button>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss reminders suggestion"
+          className="round-btn flex h-6 w-6 items-center justify-center rounded-md text-ink/50 hover:bg-ink/10 hover:text-ink"
+        >
+          <X size={12} weight="bold" />
+        </button>
+      </span>
+    </div>
   );
 }

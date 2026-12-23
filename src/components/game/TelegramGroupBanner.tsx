@@ -21,7 +21,16 @@ export function TelegramGroupBanner() {
   // Start hidden until mount so SSR and hydration match and regulars never see a flash.
   const [visible, setVisible] = useState(false);
 
-  const eligible = Boolean(TELEGRAM_GROUP_URL) && state.chainBacked && !isSignedOut(state);
+  // Wait until the player has taken a first onchain step (at least one letter, word, or mint)
+  // so brand-new wallets see a calm Today screen focused on claiming their free starter letters.
+  const hasActivity =
+    (state.lower?.some((c) => c > 0) ?? false) ||
+    (state.upper?.some((c) => c > 0) ?? false) ||
+    (state.words?.length ?? 0) > 0 ||
+    (state.mintCount ?? 0) > 0 ||
+    state.dailyMinted === true;
+
+  const eligible = Boolean(TELEGRAM_GROUP_URL) && state.chainBacked && !isSignedOut(state) && hasActivity;
 
   useEffect(() => {
     if (!eligible) {

@@ -57,21 +57,44 @@ export function Accounts() {
     <Section id="accounts" title="Accounts" sub="Any one of these unlocks your free letters, and makes the first word you wake each day free.">
       <div className={`mt-2 flex items-start gap-2 rounded-xl border-2 border-ink/15 px-3 py-2 text-sm ${daily.eligible ? "bg-wash-teal" : "bg-wash-gold"}`}>
         <GameIcon name="gift" size={18} className="mt-0.5 shrink-0" />
-        <span>
-          <span className="font-medium">Free letters:</span>{" "}
-          {daily.eligible ? (
-            <>
-              a pack of 5 and 10 daily letters, one a day.
-              {fl &&
-                (fl.done || fl.dailyLeft != null) &&
-                ` ${fl.done ? `You’ve had all ${fl.dailyLimit} daily letters` : `${fl.dailyLeft} daily letter${fl.dailyLeft === 1 ? "" : "s"} left`}${fl.packTaken ? ", and your pack is opened." : ", and your pack is waiting in Mint."}`}
-            </>
-          ) : checking ? (
-            <>checking your accounts…</>
-          ) : (
-            <>link {dailyWith} for a pack of 5 and 10 daily letters.</>
+        <div className="min-w-0 flex-1">
+          <span>
+            <span className="font-medium">Free letters:</span>{" "}
+            {daily.eligible ? (
+              <>
+                a pack of 5 and 10 daily letters, one a day.
+                {fl &&
+                  (fl.done || fl.dailyLeft != null) &&
+                  ` ${fl.done ? `You’ve had all ${fl.dailyLimit} daily letters` : `${fl.dailyLeft} daily letter${fl.dailyLeft === 1 ? "" : "s"} left`}${fl.packTaken ? ", and your pack is opened." : ", and your free pack of 5 is ready."}`}
+              </>
+            ) : checking ? (
+              <>checking your accounts…</>
+            ) : (
+              <>link {dailyWith} for a pack of 5 and 10 daily letters.</>
+            )}
+          </span>
+          {daily.eligible && g.state.chainBacked && g.state.status === "ready" && (
+            (() => {
+              const packReady = Boolean(fl && !fl.packTaken && !fl.packStop);
+              const dailyReady = !g.state.dailyMinted && !(fl && (fl.done || fl.stop));
+              if (!packReady && !dailyReady) return null;
+              return (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {packReady && (
+                    <Button size="sm" variant="primary" onClick={() => g.openPack()}>
+                      Open free pack
+                    </Button>
+                  )}
+                  {dailyReady && (
+                    <Button size="sm" variant={packReady ? "ghost" : "primary"} onClick={() => g.dailyMint()}>
+                      Pull free letter
+                    </Button>
+                  )}
+                </div>
+              );
+            })()
           )}
-        </span>
+        </div>
       </div>
 
       <div className="divide-y-2 divide-ink/10">

@@ -8,13 +8,16 @@
  * identity 2026-04-09), so for them the verify path isn't the fallback, it's the door.
  */
 import { useAccount } from "wagmi";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { Button } from "./primitives";
-import { SealCheck, XLogo } from "./ui/icons";
+import { CircleNotch, SealCheck, XLogo } from "./ui/icons";
 import { useGame } from "./state";
 import { useViewer } from "./useViewer";
 import { useVerifiedWallet } from "./useVerifiedWallet";
-import { usePublicProfile } from "./useProfile";
+import { useProfile, usePublicProfile } from "./useProfile";
+import { useOpenUrl } from "./useShare";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
+import { xEligibleOn, xOldEnough } from "@/lib/profile/rules";
 
 /** One answer for "may this player pull the daily?" — both screens branch on this. */
 export function useDailyEligibility(): { eligible: boolean; checking: boolean } {
@@ -35,20 +38,59 @@ export function useDailyEligibility(): { eligible: boolean; checking: boolean } 
 export function DailyUnlock() {
   const viewer = useViewer();
   const { verified, recheck } = useVerifiedWallet();
-  const { xEnabled } = usePublicProfile();
+  const pub = usePublicProfile();
+  const profile = useProfile();
+  const openUrl = useOpenUrl();
+  const { openConnectModal } = useConnectModal();
   const { openSheet } = useGame();
   const { address } = useAccount();
   // No wallet, nothing to check: useVerifiedWallet keeps `null` until a wallet connects.
   const checking = viewer.environment === "loading" || (Boolean(address) && verified === null);
+  const linkedX = profile.profile?.x ?? pub.profile?.x ?? null;
+  const xCreatedAt = linkedX?.createdAt ?? null;
+  const xNotEligible = Boolean(linkedX && !xOldEnough(xCreatedAt));
+  const xUnlockDate =
+    xCreatedAt && Number.isFinite(new Date(xCreatedAt).getTime()) ? xEligibleOn(xCreatedAt) : null;
+
+  const linkX = async () => {
+    if (!address) {
+      if (openConnectModal) openConnectModal();
+      else openSheet({ kind: "profile" });
+      return;
+    }
+    const inHost = viewer.environment === "farcaster";
+    const url = await profile.startXLink(inHost ? "page" : "redirect");
+    if (!url) return;
+    if (inHost) void openUrl(url);
+    else window.location.assign(url);
+  };
 
   return (
     <div className="space-y-2">
       <div className="text-sm text-ink/70">
-        A free pack of 5 plus 10 free daily letters, for linking Farcaster{xEnabled ? ", X," : ""} or a Coinbase-verified wallet.
+        A free pack of 5 plus 10 free daily letters, for linking Farcaster{pub.xEnabled ? ", X," : ""} or a Coinbase-verified wallet.
         <div className="text-xs text-ink/70">
-          {checking ? "Checking your wallet…" : `${xEnabled ? "Any one" : "Either one"} proves you’re one person.`}
+          {checking ? "Checking your wallet…" : `${pub.xEnabled ? "Any one" : "Either one"} proves you’re one person.`}
         </div>
       </div>
+      {xNotEligible && linkedX && (
+        <p className="rounded-lg border border-ink/15 bg-paper px-2.5 py-1.5 text-xs leading-snug text-ink/75">
+          {xUnlockDate ? (
+            <>
+              Your linked X account (@{linkedX.username}) unlocks free letters on{" "}
+              {xUnlockDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })} (90-day age rule). Link Farcaster or verify with Coinbase to claim them today.
+            </>
+          ) : (
+            <>
+              Your linked X account (@{linkedX.username}) couldn’t be verified for the 90-day age rule.{" "}
+              <button type="button" onClick={() => openSheet({ kind: "profile" })} className="font-medium text-teal-ink underline">
+                Manage X in your profile
+              </button>
+              , or link Farcaster or verify with Coinbase to claim them today.
+            </>
+          )}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
@@ -67,10 +109,10 @@ export function DailyUnlock() {
           />{" "}
           Connect Farcaster
         </Button>
-        {/* Linking X needs a wallet signature and a trip to X, which the Profile sheet runs. */}
-        {xEnabled && (
-          <Button variant="ghost" onClick={() => openSheet({ kind: "profile" })}>
-            <XLogo weight="bold" /> Link X
+        {/* Direct 1-tap X OAuth: signs in if needed and redirects straight to X consent. */}
+        {pub.xEnabled && !linkedX && (
+          <Button variant="ghost" disabled={profile.busy} onClick={() => void linkX()}>
+            {profile.busy ? <CircleNotch weight="bold" className="animate-spin" /> : <XLogo weight="bold" />} Link X
           </Button>
         )}
         <a
@@ -90,6 +132,11 @@ export function DailyUnlock() {
           </button>
         )}
       </div>
+      {profile.error && (
+        <p role="alert" className="text-xs font-medium text-candy-ink">
+          {profile.error}
+        </p>
+      )}
     </div>
   );
 }

@@ -13,9 +13,22 @@ import { join } from "node:path";
 import { TELEGRAM_GROUP_URL } from "@/lib/site";
 
 const openUrl = vi.fn();
-let mockState: { chainBacked: boolean; status: "ready" | "connecting" | "signed-out" } = {
+let mockState: {
+  chainBacked: boolean;
+  status: "ready" | "connecting" | "signed-out";
+  lower?: number[];
+  upper?: number[];
+  words?: unknown[];
+  mintCount?: number;
+  dailyMinted?: boolean;
+} = {
   chainBacked: true,
   status: "ready",
+  lower: [1],
+  upper: [],
+  words: [],
+  mintCount: 0,
+  dailyMinted: false,
 };
 
 vi.mock("@/components/game/state", () => ({
@@ -32,7 +45,15 @@ const { TelegramGroupBanner, TG_GROUP_DISMISSED_KEY } = await import(
 beforeEach(() => {
   localStorage.clear();
   openUrl.mockClear();
-  mockState = { chainBacked: true, status: "ready" };
+  mockState = {
+    chainBacked: true,
+    status: "ready",
+    lower: [1],
+    upper: [],
+    words: [],
+    mintCount: 0,
+    dailyMinted: false,
+  };
 });
 
 afterEach(cleanup);
@@ -71,9 +92,27 @@ describe("TelegramGroupBanner", () => {
     rerender(<TelegramGroupBanner />);
     expect(screen.queryByText("Join the players’ Telegram group")).toBeNull();
 
-    mockState = { chainBacked: false, status: "ready" };
+    mockState = { chainBacked: false, status: "ready", lower: [1] };
     rerender(<TelegramGroupBanner />);
     expect(screen.queryByText("Join the players’ Telegram group")).toBeNull();
+  });
+
+  it("waits until a brand-new wallet has at least one letter, word, or mint", () => {
+    mockState = {
+      chainBacked: true,
+      status: "ready",
+      lower: [],
+      upper: [],
+      words: [],
+      mintCount: 0,
+      dailyMinted: false,
+    };
+    const { rerender } = render(<TelegramGroupBanner />);
+    expect(screen.queryByText("Join the players’ Telegram group")).toBeNull();
+
+    mockState = { ...mockState, dailyMinted: true };
+    rerender(<TelegramGroupBanner />);
+    expect(screen.getByText("Join the players’ Telegram group")).toBeTruthy();
   });
 });
 

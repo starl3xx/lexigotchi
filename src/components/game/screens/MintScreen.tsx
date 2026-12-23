@@ -5,6 +5,7 @@
  * letters (open-tabletop companion desk), above the interactive 26-letter Specimen Tray.
  */
 import { useState } from "react";
+import { useAccount, useBalance } from "wagmi";
 import { Button, Card, Countdown, Pill } from "../primitives";
 import { LetterTile } from "../LetterTile";
 import { Check } from "../ui/icons";
@@ -15,6 +16,7 @@ import { DailyUnlock, useDailyEligibility } from "../DailyUnlock";
 import { PendingReveal } from "../PendingReveal";
 import { LetterOdds, supplyStatus } from "../LetterOdds";
 import { useLetterSupply } from "../useLetterSupply";
+import { NETWORK } from "@/lib/onchain/network";
 
 export function MintScreen() {
   const g = useGame();
@@ -41,7 +43,19 @@ export function MintScreen() {
       ? `Free · ${free.dailyLeft} of ${free.dailyLimit} left`
       : "Free · 1 a day";
 
+  const { address } = useAccount();
   const showFreePack = Boolean(state.chainBacked && daily.eligible && free && !free.packTaken && !free.packStop);
+  const freeDailyReady = daily.eligible && !state.dailyMinted && !(free && (free.done || free.stop));
+  const totalAssets =
+    state.lower.reduce((s, c) => s + c, 0) + state.upper.reduce((s, c) => s + c, 0) + state.words.length;
+  // Lead with free starter letters for newcomers who still have their free pack or haven't unlocked yet.
+  const prioritizeFree = showFreePack || (!daily.eligible && totalAssets === 0);
+  const { data: ethBalance } = useBalance({
+    address,
+    chainId: NETWORK.id,
+    query: { enabled: Boolean(address && state.chainBacked && (showFreePack || freeDailyReady)) },
+  });
+  const needsGasNote = state.chainBacked && (showFreePack || freeDailyReady) && ethBalance?.value === 0n;
 
   return (
     <div className="space-y-4">
@@ -65,10 +79,10 @@ export function MintScreen() {
         <PendingReveal />
       </div>
 
-      {/* Collector's Counter: focal cel-bordered Pack desk (left) + open-tabletop Daily desk (right) */}
-      <div className="grid gap-4 lg:grid-cols-[1.25fr_0.95fr] lg:items-stretch">
+      {/* Collector's Counter: focal cel-bordered Pack desk + open-tabletop Free Letters desk (free first for newcomers) */}
+      <div className={`grid gap-4 lg:items-stretch ${prioritizeFree ? "lg:grid-cols-2" : "lg:grid-cols-[1.25fr_0.95fr]"}`}>
         {/* Pack of 5: paid, for every wallet */}
-        <Card tint="candy" className="flex flex-col justify-between gap-4">
+        <Card tint="candy" className={`flex flex-col justify-between gap-4 ${prioritizeFree ? "order-2" : ""}`}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-2xl font-extrabold leading-tight">Pack of 5</h2>
@@ -119,13 +133,29 @@ export function MintScreen() {
           </div>
         </Card>
 
-        {/* Open-tabletop Daily Desk (+ Free Pack when available) */}
-        <div className="mint-desk">
+        {/* Open-tabletop Free Letters Desk (Free Pack first when waiting, then Daily letter) */}
+        <div className={`mint-desk ${prioritizeFree ? "order-1" : ""}`}>
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-base font-extrabold">{daily.eligible ? "Daily letter" : "Free letters"}</h2>
+              <h2 className="font-display text-base font-extrabold">{daily.eligible ? (showFreePack ? "Free letters" : "Daily letter") : "Free letters"}</h2>
               <Pill tone="teal">{dailyBadge}</Pill>
             </div>
+
+            {/* The free pack: once per verified profile (decisions.md #21), shown above the daily when waiting. */}
+            {showFreePack && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-ink/20 bg-wash-teal px-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-display text-sm font-extrabold">Your free pack</span>
+                    <Pill tone="teal">Free · once</Pill>
+                  </div>
+                  <p className="mt-0.5 text-xs text-ink/70">Five letters, on the house, for proving you’re one person.</p>
+                </div>
+                <Button size="sm" variant="primary" onClick={() => g.openPack()}>
+                  Open free
+                </Button>
+              </div>
+            )}
 
             {state.dailyMinted ? (
               <div className="flex items-center gap-3 rounded-xl border border-ink/15 bg-card px-3 py-2.5">
@@ -164,26 +194,16 @@ export function MintScreen() {
                 <span className="text-sm text-ink/70">
                   One free letter a day, on the house, until you’ve had {free?.dailyLimit ?? 10}.
                 </span>
-                <Button size="sm" onClick={() => g.dailyMint()}>
+                <Button size="sm" variant={showFreePack ? "ghost" : "primary"} onClick={() => g.dailyMint()}>
                   Pull free
                 </Button>
               </div>
             )}
 
-            {/* The free pack: once per verified profile (decisions.md #21). */}
-            {showFreePack && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-ink/15 bg-card px-3 py-2.5">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-display text-sm font-extrabold">Your free pack</span>
-                    <Pill tone="teal">Free · once</Pill>
-                  </div>
-                  <p className="mt-0.5 text-xs text-ink/70">Five letters, on the house, for proving you’re one person.</p>
-                </div>
-                <Button size="sm" onClick={() => g.openPack()}>
-                  Open free
-                </Button>
-              </div>
+            {needsGasNote && (
+              <p className="text-xs text-ink/70">
+                Free in $WORD · needs a tiny bit of ETH on Base for gas.
+              </p>
             )}
           </div>
 
