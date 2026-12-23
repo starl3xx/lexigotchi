@@ -51,8 +51,12 @@ export const MILESTONE_THRESHOLDS: Record<"packs" | "words" | "burned" | "jackpo
   jackpot: [100_000_000, 250_000_000, 500_000_000, 1_000_000_000],
 };
 
-/** Priority order when multiple tracks cross on the same run: collector firsts, then packs/words/burn/pot. */
-const TRACK_PRIORITY: readonly MilestoneTrack[] = ["firstHolo", "firstGilded", "packs", "words", "burned", "jackpot"];
+/**
+ * Priority order when multiple tracks cross on the same run: live jackpot pot goes first because
+ * a daily payout can reset it, while collector firsts and cumulative counters stay monotonic for
+ * the next 5-minute run.
+ */
+const TRACK_PRIORITY: readonly MilestoneTrack[] = ["jackpot", "firstHolo", "firstGilded", "packs", "words", "burned"];
 
 export function milestoneMark(track: MilestoneTrack, threshold: number): string {
   if (track === "firstGilded") return "first:gilded";
@@ -122,6 +126,8 @@ export interface MilestoneLedgerStat {
 
 export interface MilestonePictureSpec {
   track: MilestoneTrack;
+  /** True on a test network (e.g. Base Sepolia), false on Base mainnet. */
+  testnet: boolean;
   /** Short kicker at top-left of the broadside ("BASE MAINNET · MILESTONE"). */
   kicker: string;
   /** Stamp text inside the circular postmark ring (e.g. "No. 250", "100M", "★5"). */
@@ -174,15 +180,17 @@ export function milestonePictureSpec(
   testnet: boolean,
 ): MilestonePictureSpec {
   const kicker = testnet ? "BASE SEPOLIA · BETA MILESTONE" : "BASE MAINNET · MILESTONE";
+  const net = testnet ? "Base Sepolia" : "Base";
   const u = testnet ? "test $WORD" : "$WORD";
   const ledger = buildLedger(snap, m.track, testnet);
 
   switch (m.track) {
     case "packs": {
       const fig = m.threshold.toLocaleString("en-US");
-      const letters = snap.lettersMinted > 0 ? `${snap.lettersMinted.toLocaleString("en-US")} living letters minted on ${testnet ? "Base Sepolia" : "Base"}` : "Living letters minted from the Lexigotchi Mint";
+      const letters = snap.lettersMinted > 0 ? `${snap.lettersMinted.toLocaleString("en-US")} living letters minted on ${net}` : "Living letters minted from the Lexigotchi Mint";
       return {
         track: m.track,
+        testnet,
         kicker,
         stampTop: "PACK",
         stampMain: fig,
@@ -190,7 +198,7 @@ export function milestonePictureSpec(
         headline: "PACKS RIPPED",
         subline: letters,
         ledger,
-        alt: `Lexigotchi milestone card: ${fig}+ packs ripped on Base, with ${snap.lettersMinted.toLocaleString("en-US")} living letters minted.`,
+        alt: `Lexigotchi milestone card: ${fig}+ packs ripped on ${net}, with ${snap.lettersMinted.toLocaleString("en-US")} living letters minted.`,
         filename: `milestone-packs-${m.threshold}.png`,
       };
     }
@@ -199,7 +207,7 @@ export function milestonePictureSpec(
       const open = snap.openWords && snap.openWords > 0 ? snap.openWords : null;
       const subline = open
         ? `${snap.wordsClaimed.toLocaleString("en-US")} of ${open.toLocaleString("en-US")} open words now have owners`
-        : "Each word is 1 of 1 on Base";
+        : `Each word is 1 of 1 on ${net}`;
       const progress = open
         ? {
             ratio: Math.max(0.02, Math.min(1, snap.wordsClaimed / open)),
@@ -208,6 +216,7 @@ export function milestonePictureSpec(
         : undefined;
       return {
         track: m.track,
+        testnet,
         kicker,
         stampTop: "WORDS",
         stampMain: fig,
@@ -216,7 +225,7 @@ export function milestonePictureSpec(
         subline,
         progress,
         ledger,
-        alt: `Lexigotchi milestone card: ${fig}+ unique 1-of-1 words claimed on Base.`,
+        alt: `Lexigotchi milestone card: ${fig}+ unique 1-of-1 words claimed on ${net}.`,
         filename: `milestone-words-${m.threshold}.png`,
       };
     }
@@ -224,6 +233,7 @@ export function milestonePictureSpec(
       const fig = fmtMilestoneWord(m.threshold);
       return {
         track: m.track,
+        testnet,
         kicker,
         stampTop: "BURNED",
         stampMain: fig,
@@ -232,7 +242,7 @@ export function milestonePictureSpec(
         headline: "PERMANENTLY BURNED",
         subline: "Every pack, roll, claim, and ascension shrinks supply",
         ledger,
-        alt: `Lexigotchi milestone card: ${fig} ${u} permanently burned through gameplay on Base.`,
+        alt: `Lexigotchi milestone card: ${fig} ${u} permanently burned through gameplay on ${net}.`,
         filename: `milestone-burned-${fig.toLowerCase()}.png`,
       };
     }
@@ -240,6 +250,7 @@ export function milestonePictureSpec(
       const fig = fmtMilestoneWord(m.threshold);
       return {
         track: m.track,
+        testnet,
         kicker,
         stampTop: "POT",
         stampMain: fig,
@@ -248,7 +259,7 @@ export function milestonePictureSpec(
         headline: "DAILY JACKPOT POT",
         subline: "One secret word wins it daily, staked and awake",
         ledger,
-        alt: `Lexigotchi milestone card: the daily jackpot pot has reached ${fig} ${u} on Base.`,
+        alt: `Lexigotchi milestone card: the daily jackpot pot has reached ${fig} ${u} on ${net}.`,
         filename: `milestone-jackpot-${fig.toLowerCase()}.png`,
       };
     }
@@ -256,15 +267,16 @@ export function milestonePictureSpec(
       const w = (m.word ?? "WORDS").toUpperCase();
       return {
         track: m.track,
+        testnet,
         kicker,
         stampTop: "FIRST",
         stampMain: "★1",
         figure: w,
         headline: "FIRST GILDED WORD",
-        subline: "The very first word ascended to Stage 1 on Base",
+        subline: `The very first word ascended to Stage 1 on ${net}`,
         ledger,
         word: w,
-        alt: `Lexigotchi milestone card: ${w} is the very first Gilded Stage 1 word on Base.`,
+        alt: `Lexigotchi milestone card: ${w} is the very first Gilded Stage 1 word on ${net}.`,
         filename: `milestone-first-gilded-${w.toLowerCase()}.png`,
       };
     }
@@ -272,15 +284,16 @@ export function milestonePictureSpec(
       const w = (m.word ?? "WORDS").toUpperCase();
       return {
         track: m.track,
+        testnet,
         kicker,
         stampTop: "FIRST",
         stampMain: "★5",
         figure: w,
         headline: "FIRST HOLOGRAPHIC",
-        subline: "The very first word ascended to max Stage 5 on Base",
+        subline: `The very first word ascended to max Stage 5 on ${net}`,
         ledger,
         word: w,
-        alt: `Lexigotchi milestone card: ${w} is the very first Holographic Stage 5 word on Base.`,
+        alt: `Lexigotchi milestone card: ${w} is the very first Holographic Stage 5 word on ${net}.`,
         filename: `milestone-first-holo-${w.toLowerCase()}.png`,
       };
     }
@@ -302,6 +315,7 @@ export function milestoneXPost(
   testnet: boolean,
 ): MilestoneXPost {
   const u = testnet ? "test $WORD" : "$WORD";
+  const net = testnet ? "Base Sepolia" : "Base";
   const spec = milestonePictureSpec(m, snap, testnet);
   const lines: string[] = [];
 
@@ -311,8 +325,8 @@ export function milestoneXPost(
       lines.push(`${fig}+ PACKS RIPPED 👀`);
       const detail =
         snap.wordsClaimed > 0
-          ? `${snap.lettersMinted.toLocaleString("en-US")} living letters minted and ${snap.wordsClaimed.toLocaleString("en-US")} unique words claimed on Base`
-          : `${snap.lettersMinted.toLocaleString("en-US")} living letters minted on Base`;
+          ? `${snap.lettersMinted.toLocaleString("en-US")} living letters minted and ${snap.wordsClaimed.toLocaleString("en-US")} unique words claimed on ${net}`
+          : `${snap.lettersMinted.toLocaleString("en-US")} living letters minted on ${net}`;
       lines.push(detail);
       lines.push("Claim your 15 free starter letters at lexigotchi.fun");
       break;
@@ -322,8 +336,8 @@ export function milestoneXPost(
       lines.push(`${fig}+ WORDS CLAIMED 👀`);
       lines.push(
         snap.openWords
-          ? `${snap.wordsClaimed.toLocaleString("en-US")} of ${snap.openWords.toLocaleString("en-US")} open 1-of-1 words now have owners on Base`
-          : "Every word in the dictionary is 1 of 1 on Base",
+          ? `${snap.wordsClaimed.toLocaleString("en-US")} of ${snap.openWords.toLocaleString("en-US")} open 1-of-1 words now have owners on ${net}`
+          : `Every word in the dictionary is 1 of 1 on ${net}`,
       );
       lines.push("Claim yours before someone else spells it");
       break;
@@ -332,7 +346,7 @@ export function milestoneXPost(
       const fig = fmtMilestoneWord(m.threshold);
       lines.push(`${fig} ${u} BURNED 🔥`);
       lines.push("Every pack ripped, letter raised, word claimed, and ascension permanently shrinks supply");
-      lines.push("Play on Base at lexigotchi.fun 👀");
+      lines.push(`Play on ${net} at lexigotchi.fun 👀`);
       break;
     }
     case "jackpot": {
@@ -343,13 +357,13 @@ export function milestoneXPost(
     }
     case "firstGilded": {
       const w = (m.word ?? "WORDS").toUpperCase();
-      lines.push(`FIRST GILDED WORD ON BASE: ${w} ✨`);
+      lines.push(`FIRST GILDED WORD ON ${net.toUpperCase()}: ${w} ✨`);
       lines.push(`${w} is the very first word ascended to Stage 1 in Lexigotchi 👀`);
       break;
     }
     case "firstHolo": {
       const w = (m.word ?? "WORDS").toUpperCase();
-      lines.push(`FIRST HOLOGRAPHIC ★5 WORD ON BASE: ${w} ✨`);
+      lines.push(`FIRST HOLOGRAPHIC ★5 WORD ON ${net.toUpperCase()}: ${w} ✨`);
       lines.push(`${w} just reached max ascension in Lexigotchi 👀`);
       break;
     }

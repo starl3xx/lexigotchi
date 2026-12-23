@@ -58,7 +58,8 @@ vi.mock("@/lib/raritySoon", async (orig) => ({
 }));
 
 const snapState = vi.hoisted(() => ({ current: null as MilestoneSnapshot | null }));
-vi.mock("@/lib/xMilestoneRead", () => ({
+vi.mock("@/lib/xMilestoneRead", async (orig) => ({
+  ...(await orig<typeof import("@/lib/xMilestoneRead")>()),
   readMilestoneSnapshot: async () => snapState.current,
 }));
 
@@ -101,6 +102,7 @@ vi.mock("@/lib/telegram", async (orig) => ({
 }));
 
 const { GET } = await import("@/app/api/cron/x-posts/route");
+const { liveClaimedWords } = await import("@/lib/xMilestoneRead");
 
 beforeEach(() => {
   marks.taken.clear();
@@ -137,16 +139,32 @@ describe("xMilestones pure ladder & copy", () => {
     expect(findCrossedMilestones({ packsOpened: 600, lettersMinted: 3_000, wordsClaimed: 10 }, new Set(["packs:1000"]))).toEqual([]);
   });
 
-  it("orders collector firsts ahead of volume milestones", () => {
+  it("orders live jackpot pot first so a payout never swallows it, then collector firsts and volume", () => {
     const snap: MilestoneSnapshot = {
       packsOpened: 300,
       lettersMinted: 1_550,
       wordsClaimed: 60,
+      jackpotPot: 120_000_000,
       firstGildedWord: "CRANE",
       firstHoloWord: "OXBOW",
     };
     const found = findCrossedMilestones(snap, new Set());
-    expect(found.map((f) => f.mark)).toEqual(["first:holo", "first:gilded", "packs:250", "words:50"]);
+    expect(found.map((f) => f.mark)).toEqual(["jackpot:100000000", "first:holo", "first:gilded", "packs:250", "words:50"]);
+  });
+
+  it("excludes dissolved words from liveClaimedWords unless claimed again later", () => {
+    const { liveWords } = liveClaimedWords(
+      [
+        { tokenId: 1n, word: "CRANE", blockNumber: 10n, logIndex: 0 },
+        { tokenId: 2n, word: "FUNGI", blockNumber: 11n, logIndex: 0 },
+        { tokenId: 1n, word: "CRANE", blockNumber: 20n, logIndex: 0 },
+      ],
+      [
+        { tokenId: 1n, word: "CRANE", blockNumber: 15n, logIndex: 0 },
+        { tokenId: 2n, word: "FUNGI", blockNumber: 18n, logIndex: 0 },
+      ],
+    );
+    expect([...liveWords]).toEqual(["CRANE"]);
   });
 
   it("keeps every track under 280 weighted chars and clean of house-rule violations", () => {
@@ -171,8 +189,13 @@ describe("xMilestones pure ladder & copy", () => {
         expect(text).not.toMatch(/\$\d/);
         expect(text).not.toMatch(/\b(yield|fed|NFT|scene|lottery|ticket|drawn)\b/i);
         expect(spec.alt.length).toBeGreaterThan(20);
-        if (testnet) expect(text).toContain(TESTNET_LINE);
-        else expect(text).not.toContain(TESTNET_LINE);
+        if (testnet) {
+          expect(text).toContain(TESTNET_LINE);
+          expect(text).not.toMatch(/\bon Base\b(?! Sepolia)/i);
+          expect(spec.alt).not.toMatch(/\bon Base\b(?! Sepolia)/i);
+        } else {
+          expect(text).not.toContain(TESTNET_LINE);
+        }
       }
     }
   });

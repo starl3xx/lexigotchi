@@ -114,7 +114,7 @@ function broadsideFrameUri(w: number, h: number, ink: string): string {
 }
 
 /** Real Lexigotchi Mint envelope + five lore-accurate lowercase letters emerging above the torn edge. */
-function PacksStage() {
+function PacksStage({ testnet }: { testnet: boolean }) {
   const envW = 580;
   const k = envW / ENV.w;
   const envH = Math.round(ENV.h * k);
@@ -230,7 +230,7 @@ function PacksStage() {
             color: "rgba(27, 23, 20, 0.56)",
           }}
         >
-          Base Mainnet · Special Delivery
+          {testnet ? "Base Sepolia · Special Delivery" : "Base Mainnet · Special Delivery"}
         </div>
         <div
           style={{
@@ -420,7 +420,7 @@ export async function drawMilestonePicture(spec: MilestonePictureSpec): Promise<
       );
     }
   } else if (spec.track === "packs") {
-    rightStage = <PacksStage />;
+    rightStage = <PacksStage testnet={spec.testnet} />;
   } else if (spec.track === "words") {
     // Use a real dictionary word ("WORDS") on an engraved stock card!
     rightStage = <CollectorCardStage word="WORDS" palette={palette} progress={spec.progress} />;
