@@ -139,6 +139,8 @@ export function useAdminApi<T>(path: string) {
     data,
     loading,
     error,
+    /** Forget a failed load, once something else (a save's answer) has given the tab newer data. */
+    clearError: () => setError(null),
     refusal,
     reload: (fresh = true) => void load(fresh),
     signIn,

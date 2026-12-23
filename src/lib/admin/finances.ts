@@ -219,6 +219,8 @@ export interface ClankerRecentPayment {
 }
 
 export interface ClankerWordFees {
+  /** When Clanker gave these figures (ms). Older than the page's own time when its API stopped answering. */
+  readAt?: number;
   tokenAddress: string;
   poolAddress: string | null;
   deployedAt: string | null;
