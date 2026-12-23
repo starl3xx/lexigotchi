@@ -158,6 +158,13 @@ const HERO_LOOKS: readonly Omit<HeroPreset, "word">[] = [
 
 const QUOTES: readonly { quote: string; handle: string; role: string; href: string }[] = [
   {
+    quote:
+      "Excited to support @starl3xx and his OG @clanker_world token $word, which he has now integrated into a brand new addictive game for word nerds called @lexigotchi.",
+    handle: "@toady_hawk",
+    role: "CEO, Clanker",
+    href: "https://x.com/toady_hawk/status/2135581725757460862",
+  },
+  {
     quote: "Just got into the Lexigotchi beta and I’m hooked... Scrabble meets Wordle, but every word has exactly one owner.",
     handle: "@Based_Buddy",
     role: "Beta player on X",
@@ -587,11 +594,11 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Social proof: what beta players are saying on X */}
+      {/* Social proof: what players are saying on X */}
       <section aria-label="What players are saying" className="border-y-[3px] border-ink bg-paper-dark/60">
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-16">
-          <SectionHead title="Early word from the beta." />
-          <div className="mt-8 grid gap-6 md:grid-cols-2">
+          <SectionHead title="What players are saying." />
+          <div className="mt-8 grid gap-6 lg:grid-cols-3">
             {QUOTES.map((q) => (
               <a
                 key={q.href}
