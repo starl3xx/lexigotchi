@@ -231,7 +231,12 @@ export async function ratchetWakeStreak(
       .onConflictDoUpdate({
         target: playerCardPrefs.account,
         set: {
-          wakeStreak: currentStreak,
+          // Only update `wakeStreak` when this observation is at least as recent as `last_wake_day`
+          // so a stale concurrent read can never overwrite a newer wake streak.
+          wakeStreak:
+            lastWakeDay !== null
+              ? sql`CASE WHEN ${lastWakeDay} >= COALESCE(${playerCardPrefs.lastWakeDay}, -1) THEN ${currentStreak} ELSE ${playerCardPrefs.wakeStreak} END`
+              : sql`CASE WHEN ${playerCardPrefs.lastWakeDay} IS NULL THEN ${currentStreak} ELSE ${playerCardPrefs.wakeStreak} END`,
           bestWakeStreak: sql`GREATEST(${playerCardPrefs.bestWakeStreak}, ${bestStreak})`,
           ...(lastWakeDay !== null
             ? { lastWakeDay: sql`GREATEST(COALESCE(${playerCardPrefs.lastWakeDay}, -1), ${lastWakeDay})` }

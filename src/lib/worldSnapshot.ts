@@ -219,8 +219,8 @@ async function build(): Promise<WorldNow> {
     letterEver: snap.letterEver ?? {},
     claimedEver: snap.claimedEver ?? {},
     launchWeekWallets: snap.launchWeekWallets ?? {},
-    // Preserve last known `fedDays` if this scan's `Staking.Fed` log query failed transiently.
-    fedDays: snap.fedDays ?? cached?.fedDays,
+    // Never pair stale cached `fedDays` with a newer `chainNowSec`; leave undefined on Fed scan failure.
+    fedDays: snap.fedDays,
     chainNowSec: snap.chainNowSec ?? Math.floor(Date.now() / 1000),
     wins: snap.wins,
     accountOf: links.accountOf,

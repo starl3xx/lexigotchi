@@ -25,7 +25,7 @@ import { isMissingTable } from "@/lib/db/profiles";
 import { walletsOfAccount } from "@/lib/db/walletLinks";
 import { getPlayerCardPrefs, getPlayerWordmarks, ratchetWakeStreak, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { NETWORK } from "@/lib/onchain/network";
-import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
+import { addressOf, deployBlock, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { getPublicClient, readChainTime } from "@/lib/onchain/reads";
 import { stakingAbi } from "@/lib/onchain/abis";
 import { worldNow } from "@/lib/worldSnapshot";
@@ -403,43 +403,49 @@ export async function loadPlayerCollector(
   );
   const seenBeforeLaunch = earliestSeenMs !== null && earliestSeenMs < MAINNET_LAUNCH_MS;
   // Compute Clockwork wake streak directly from onchain `Staking.Fed` UTC calendar days using
-  // the chain's own clock (`world.chainNowSec`). When `verifyLiveWake` is requested right after a
-  // wake tx, query recent `Staking.Fed` logs directly (never `lastFed`, which is also written on
-  // first stake without a `Fed` event). When `world.fedDays` is unavailable due to an RPC hiccup,
-  // fall back to persisted `prefs.wakeStreak` / `prefs.bestWakeStreak` so streaks never drop to 0.
+  // the chain's own clock (`world.chainNowSec`). When `verifyLiveWake` is requested (or when the
+  // world's global Fed scan failed), query this player's indexed `Staking.Fed` history directly
+  // from `deployBlock()` to `"latest"` so there is never a stale block gap.
   const fallbackTodayDay = Math.floor(world.chainNowSec / 86_400);
   let bestWakeStreak = prefs.bestWakeStreak;
   let currentStreak =
     prefs.lastWakeDay !== null && prefs.lastWakeDay >= fallbackTodayDay - 1 ? prefs.wakeStreak : 0;
-  if (world.fedDays !== undefined) {
-    const fedDaySet = new Set<number>();
-    for (const w of allWallets) {
-      for (const d of world.fedDays[w] ?? []) fedDaySet.add(d);
-    }
-    let chainClockSec = world.chainNowSec;
 
-    if (opts.verifyLiveWake && allWallets.length > 0) {
-      try {
-        const client = getPublicClient();
-        const [latestBlock, chainNow] = await Promise.all([client.getBlockNumber(), readChainTime()]);
-        const lookback = latestBlock > 2_000n ? latestBlock - 2_000n : 0n;
-        const recentFed = await client.getLogs({
+  let fedDaySet: Set<number> | null = null;
+  let chainClockSec = world.chainNowSec;
+
+  if (opts.verifyLiveWake && allWallets.length > 0) {
+    try {
+      const client = getPublicClient();
+      const [recentFed, chainNow] = await Promise.all([
+        client.getLogs({
           address: addressOf("staking"),
           event: STAKING_FED_EVENT,
           args: { staker: allWallets as `0x${string}`[] },
-          fromBlock: lookback,
+          fromBlock: deployBlock(),
           toBlock: "latest",
-        });
-        chainClockSec = chainNow;
-        for (const l of recentFed) {
-          const atSec = Number(l.args.at ?? 0n);
-          if (atSec > 0) fedDaySet.add(Math.floor(atSec / 86_400));
-        }
-      } catch {
-        // Fall back cleanly to `world.fedDays`
+        }),
+        readChainTime(),
+      ]);
+      chainClockSec = chainNow;
+      fedDaySet = new Set<number>();
+      for (const l of recentFed) {
+        const atSec = Number(l.args.at ?? 0n);
+        if (atSec > 0) fedDaySet.add(Math.floor(atSec / 86_400));
       }
+    } catch {
+      fedDaySet = null;
     }
+  }
 
+  if (fedDaySet === null && world.fedDays !== undefined) {
+    fedDaySet = new Set<number>();
+    for (const w of allWallets) {
+      for (const d of world.fedDays[w] ?? []) fedDaySet.add(d);
+    }
+  }
+
+  if (fedDaySet !== null) {
     const todayChainDay = Math.floor(chainClockSec / 86_400);
     const computedStreak = computeWakeStreak(fedDaySet, todayChainDay);
     bestWakeStreak = Math.max(computedStreak.best, prefs.bestWakeStreak);
