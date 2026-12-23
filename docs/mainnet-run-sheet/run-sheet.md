@@ -133,11 +133,11 @@ Testers who finish the beta checklist were promised the Holidays 2026 face on ma
 ### The Collector’s case at launch, or later {#case}
 - who: you
 - status: decided
-- decided: The owner, 2026-12-22: later. Nothing offers it on mainnet until then.
+- decided: The owner, 2026-12-22: on the day after all (“can we take care of the collector’s case now?”), right after the registry PR. Nothing offers it until the registry names ItemFees.
 - source: `docs/next-redeploy.md` section 5, step 13 (the order the Sepolia case went live in)
 - choice: case
-  - day: On the day, after the registry PR — ItemFees, the case item switched off, its fee, the registry naming ItemFees, then the item switched on.
-  - later*: Later — Nothing offers the case until the registry names ItemFees.
+  - day*: On the day, after the registry PR — ItemFees, the case item switched off, its fee, the registry naming ItemFees, then the item switched on.
+  - later: Later — Nothing offers the case until the registry names ItemFees.
 ### When to lock Words’ raisers and Rolls’ Staking {#locks}
 - who: you
 - status: decided
