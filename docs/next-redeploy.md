@@ -1,6 +1,12 @@
-# The next redeploy: Base Sepolia rehearsal #5, Tuesday 2026-12-01
+# Redeploy log & post-launch tracker (Base mainnet live 2026-12-22)
 
-> **Status, Wednesday 2026-12-02 (the day itself, moved from Tuesday):** stages 1 to 4 are done.
+> **Status, Tuesday 2026-12-22 (Base mainnet live):** Base mainnet (`base.v1`, chain ID `8453`,
+> `config/deployments.json`) launched at 9:00 PM CST (2026-12-23 03:00 UTC) with the full 11-contract
+> suite, Shop + Cosmetics + ItemFees (Collector’s case, item 6), and Letterpress deployed and live.
+> The historical Base Sepolia rehearsal #5 record below is preserved for reference and contract
+> fingerprint / registry-flag verification (`tests/next-redeploy.test.ts`).
+
+> **Historical status, Wednesday 2026-12-02 (Sepolia rehearsal #5):** stages 1 to 4 are done.
 > #365, #492, and #489 merged (14:26 to 14:38 UTC). The suite deployed from the old deployer in
 > blocks 66,508,217 to 66,508,232 and the Shop in 66,508,678 to 66,508,679, with the V2 head
 > `0xfe23…ffae8` and the salted reserve root `0x9aff…2e4a`: 308 words held back, 14 themed sets and

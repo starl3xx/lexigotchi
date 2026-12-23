@@ -30,6 +30,8 @@ import {
   setRevealed,
   setUnlocked,
   setOpen,
+  letterpressOpen,
+  wordRevealed,
   type Notification,
 } from "@/lib/notify/templates";
 import { clamp, LIMITS } from "@/lib/notify/limits"; // NOT ./send — see limits.ts
@@ -75,8 +77,10 @@ function gallery(day: number): { kind: "nudge" | "receipt"; when: string; note: 
     { kind: "nudge", when: "the sets cron, hourly: a set’s words are shown", note: setRevealed(SAMPLE_SET) },
     { kind: "nudge", when: "the sets cron, hourly: a set unlocks, with a first day", note: setUnlocked(SAMPLE_SET, { limit: 1 }) },
     { kind: "nudge", when: "the sets cron, hourly: a set’s first day ends", note: setOpen(SAMPLE_SET) },
+    { kind: "nudge", when: "keeper, weekends: the 48-hour Letterpress window opened", note: letterpressOpen({ windowId: 1, maxPerProfile: 2, hoursOpen: 48 }) },
+    { kind: "nudge", when: "reveal-ping cron, daily: today’s secret word is out (opt-in)", note: wordRevealed({ word: "CABIN", winner: null }, 4_800_000, "$WORD", day) },
     { kind: "nudge", when: "not yet wired — pity hit the 85% cap", note: pityCapped("q", day) },
-    { kind: "receipt", when: "the Market’s sales reader — a word sold (Farcaster or browser, not email)", note: marketSold([{ kind: "word", name: "CABIN", qty: 1, amount: 2_400_000, txHash: SAMPLE_HASH, logIndex: 7 }], day)! },
+    { kind: "receipt", when: "the Market’s sales reader — a word sold (Farcaster, browser, email, Telegram DM, and mailbox)", note: marketSold([{ kind: "word", name: "CABIN", qty: 1, amount: 2_400_000, txHash: SAMPLE_HASH, logIndex: 7 }], day)! },
     { kind: "receipt", when: "the Market’s sales reader — part of a letter listing sold", note: marketSold([{ kind: "letter", name: "w", qty: 3, amount: 3_900_000, txHash: SAMPLE_HASH, logIndex: 9 }], day)! },
     { kind: "receipt", when: "a browser turned reminders on — once, to that browser", note: remindersOn() },
   ];

@@ -1,8 +1,8 @@
 # Lexigotchi contracts
 
 Foundry contracts for Lexigotchi on **Base**. They implement the v0.2 spec mechanics and are the
-on-chain counterpart of the off-chain economy sim (`src/lib/sim`). **Phase 0 — code-complete and
-unit-tested, NOT yet audited.** See the [pre-mainnet checklist](#pre-mainnet-checklist).
+on-chain counterpart of the off-chain economy sim (`src/lib/sim`). **Live on Base mainnet**
+(`config/deployments.json`, chain ID 8453); internally audited across 15 passes in [`AUDIT.md`](./AUDIT.md) (no external audit).
 
 ## Setup & test
 
@@ -44,6 +44,8 @@ The whole economy flows through one accounting hub, mirroring the sim's four-buc
 | **AnswerChain** | Lexigotchi's own pre-committed daily-word reverse hash-chain — the jackpot word is unsteerable and needs no LHAW dependency. |
 | **Jackpot** | One `keccak256(word)` lookup against the day's AnswerChain word: exists + staked + not-hungry → pay the whole pot, else roll over. Case-agnostic. |
 | **YieldDistributor / Bounty** | `MerkleEpochs` distributors: the keeper posts per-epoch share roots; funds are pulled from the FeeRouter bucket at open time, so a distributor can never pay more than was funded. |
+| **Shop / Cosmetics** | USDC Shop for ERC-1155 card faces and accessories (Collector’s case), splitting 80% to the studio and swapping 20% into $WORD for the Rewards Pool. |
+| **Letterpress** | Weekend 48-hour letter forge registered with `Letters.setForger` and `FeeRouter.setCollector`: burns 5 lowercase letters + $2 in $WORD to mint a targeted letter from the separate Grail reserve. |
 
 ## Trust model (documented seams)
 
@@ -151,29 +153,18 @@ The terminal is pinned to `bytes32(0)` so an exhausted chain can be rotated with
 `AnswerChainVector.t.sol` + `tests/answer-chain.test.ts` share a fixture that proves the
 generator's encoding matches `AnswerChain.reveal` exactly.
 
-## Pre-mainnet checklist
+## Launch & post-launch checklist
 
-- [x] Security audit — **no external audit** (starl3xx's ruling, 2026-11-21); the second internal
-      audit in `AUDIT.md` stands in for it, and its four findings are fixed.
-- [ ] ~~Lottery/compliance review of the jackpot~~ — **no legal review** (same ruling). The design
+- [x] Security audit — **no external audit** (starl3xx's ruling, 2026-11-21); internal audit passes
+      in `AUDIT.md` stand in for it, with all findings addressed.
+- [x] ~~Lottery/compliance review of the jackpot~~ — **no legal review** (same ruling). The design
       choices stay: `seed.jackpot = 0`, the operator never funds the prize (`docs/pricing-review.md`).
-- [ ] `owner`/`treasury` = a single hardware-wallet EOA (no multisig); separate hot keys for `signer`,
+- [x] `owner`/`treasury` = a single hardware-wallet EOA (no multisig); separate hot keys for `signer`,
       `keeper`, and `priceKeeper`.
-- [ ] **Words is deployed WITH the owner's metadata refresh** (`refreshMetadata`,
-      `refreshAllMetadata`: ERC-4906 events for a change the chain can't see, such as a card's look;
-      decisions.md #53). They only emit events. A Words without them can never tell a marketplace to
-      read a word again.
-- [ ] **Words is deployed WITH the first-day gate** (`setGate`, `gatedUntil`, `claimSigner`: in
-      `Words.sol` since decisions.md #51) **and with the reserve root** (`DICTIONARY_ROOT`), if any
-      word is held back in a set at launch. Words can't change after it is deployed: a Words without
-      the gate can never gate a release, and one deployed with the full root has every held-back
-      word claimable from its first block.
-- [ ] **The registry's flags match the deployed code** (`npm run registry:check -- --network base`
-      on the registry PR's branch), and `scripts/word-round-relay-fork-check.ts` passes against the
-      final `Rolls.sol` on a fork: Base Sepolia's Rolls has no `commitWordRolls`, so the fork is
-      where it runs before mainnet (`docs/next-redeploy.md`, section 7). The same check covers
-      `feeCaps` and `repegDayCaps` (decisions.md #118), which must be true on mainnet.
-- [ ] Production `SwapRouter` adapter over a real Uniswap v3 / aggregator route (slippage-bounded).
-- [ ] Fuzz/invariant campaign on FeeRouter solvency and letter-supply conservation.
-- [ ] Publish the AnswerChain head + the dictionary Merkle root for independent verification
-      (`npm run answerchain:generate`; back up the secret schedule offline — see above).
+- [x] **Words deployed WITH metadata refresh** (`refreshMetadata`, `refreshAllMetadata`: ERC-4906 events).
+- [x] **Words deployed WITH first-day gate** (`setGate`, `gatedUntil`, `claimSigner`) **and reserve root** (`DICTIONARY_ROOT`).
+- [x] **Registry flags verified** (`npm run registry:check -- --network base`), `feeCaps: true`, `repegDayCaps: true`, `wordRollRounds: true`.
+- [x] **AnswerChain head + dictionary Merkle root live** on Base mainnet (`config/deployments.json`).
+- [ ] Optional post-launch: `Words.lockRaisers()` / `Rolls.lockStaking()` once confident no more raiser swaps are needed.
+- [ ] Optional post-launch: Production `SwapRouter` adapter if ETH auto-swap mint paths are ever enabled.
+- [ ] Optional post-launch: Submit ERC-7730 clear-signing metadata (`contracts/erc7730/`) to LedgerHQ's registry.

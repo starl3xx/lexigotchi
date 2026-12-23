@@ -1,9 +1,11 @@
-# Launch runbook: from the Sepolia rehearsal to mainnet
+# Launch runbook: from the Sepolia rehearsal to mainnet (completed 2026-12-22)
 
-How Lexigotchi goes from today's state to real play on Base. Steps marked **(owner)** need starl3xx:
-keys, money, a deploy, or a production database. Everything else is code and lands by PR.
+> **Completed 2026-12-22:** Lexigotchi is now live on Base mainnet (`config/deployments.json`, chain ID `8453`). This document is preserved as the historical launch runbook.
 
-## Where things stand (2026-11-21)
+How Lexigotchi went from rehearsal to real play on Base. Steps marked **(owner)** needed starl3xx:
+keys, money, a deploy, or a production database. Everything else landed by PR.
+
+## Historical snapshot (2026-11-21)
 
 - **The game already runs on real contracts** on Base Sepolia (play-money $WORD). Production runs the
   practice game, and flips by itself when the mainnet addresses are committed (`gameMode.ts`).

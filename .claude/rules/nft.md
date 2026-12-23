@@ -94,7 +94,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   bytes at an old address. After a new look goes live, marketplaces read it again only when told:
   the owner's `setContractURI` (the collection's art) or `Letters.refreshMetadata` / `setURI` (the
   letters). A change to the letters' rig, the stock crosshatch, the card's look, or the three
-  words' rarities can fail that test. (Look 2 since decisions.md #81: the Words banner's three cards wear the one-piece ribbon. Look 1's four files are still in the folder and nothing names them; deleting them waits for the owner's word.)
+  words' rarities can fail that test. (Look 8 is current in `src/lib/cardArt/collectionArt.ts`; earlier look files stay in `public/brand/collection/` until the owner approves cleanup.)
 - **Token metadata** is `GET /api/word/{tokenId}` (`lib/wordMetadata.ts`; decisions.md #53):
   `Words.tokenURI` = base URI + decimal id. It follows the chain's live state (case, ascension)
   and says of a set only what any visitor may see: "Set" once released, "Collab" from the reveal,

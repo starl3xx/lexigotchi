@@ -5,7 +5,7 @@
       "deployments": [
         {
           "chainId": 8453,
-          "address": "0xMAINNET_ROLLS_TBD"
+          "address": "0xD22b618122Ec072373097f2Fd40A94eb03039e2B"
         }
       ],
       "abiPath": "../out/Rolls.sol/Rolls.json"

@@ -552,7 +552,7 @@ export function FinancesTab() {
               {summary.breakEvenShopSalesAt5Usd !== null ? `${summary.breakEvenShopSalesAt5Usd} sales/mo` : "–"}
             </div>
             <div className="mt-0.5 text-[11px] text-ink/55">
-              assuming $5 item at {(shop.revenueBps ?? 5000) / 100}% studio share ({fmtMoney(5 * ((shop.revenueBps ?? 5000) / 10_000))} net each)
+              assuming $5 item at {(shop.revenueBps ?? 8000) / 100}% studio share ({fmtMoney(5 * ((shop.revenueBps ?? 8000) / 10_000))} net each)
             </div>
           </div>
         </div>

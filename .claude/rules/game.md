@@ -91,7 +91,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   never from `@neynar/react` (that one throws on the web). The Farcaster wallet connector has no
   provider outside a host (`farcasterWhereHosted`), or wagmi's reconnect waits on it forever.
   **A wallet on a network the screen can't use** gets `WalletNetworkNotice` above every screen
-  (`lib/onchain/walletNetwork.ts`: the game's network, Base Sepolia now and Base at launch; on the
+  (`lib/onchain/walletNetwork.ts`: the game's network, Base mainnet in production and Base Sepolia on test builds; on the
   $WORD page, whose swap is on Base mainnet, Base or the game's; the Market is the game's). Its Switch runs sendCalls' `ensureChain` (wagmi's `switchChain`
   never returns from a wallet that stays put); its Disconnect is wagmi's. RainbowKit's account
   modal, which held the only Disconnect, isn't offered on a network RainbowKit doesn't know, so

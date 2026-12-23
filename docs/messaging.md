@@ -71,7 +71,7 @@ The claim fee follows the word's rarity (owner, 2026-11-27, decisions.md #60): C
 Page title and share description: "Lexigotchi: a word-pet game on Base. Collect letters, raise them, and spell words only you can own."
 
 ## Docs and in-game
-- Docs welcome: "Lexigotchi is a word-pet game on Base. Collect living letters, raise them, and spell words nobody else can own." Then the four steps. Keep the testnet note.
+- Docs welcome: "Lexigotchi is a word-pet game on Base. Collect living letters, raise them, and spell words nobody else can own." Then the four steps.
 - Reminders: the pet voice, naming the letter or word: "your q is asleep", "GOOFY is sleepy", "your free letter is here".
 - A pack comes **by mail** (decisions.md #49; the owner: "We should use 'Mail' instead of Post"): an envelope, a stamp, a postmark with its number, torn open by the player. Say mail, envelope, tear, "is waiting"; never post, parcel, delivery, or shipping. The envelope says "For @handle" (else "For you"), "from the Lexigotchi Mint", and "Contents: 5 letters". Its status line says only what is true at that moment ("Paid. It's in the mail.", "No. 4,512 is yours. Minting your letters…", "They're here. Tear along the top."). Letters from the Market never come by mail.
 - Empty states: an empty bag says "No letters yet. Your free pack is waiting." An empty word list says "No words yet. Five letters make one."
@@ -80,7 +80,7 @@ Page title and share description: "Lexigotchi: a word-pet game on Base. Collect 
 - A player's closest word to the day's (owner, 2026-12-05, decisions.md #126) is word play, never a near win: "Your CRANK shares 4 letters with it, each in the same place." Say which letters are shared; never "so close", "almost", "nearly", or "one letter away", and nothing about the pot in the same line. It is the player's alone: never in a post, the bot, or anywhere public. On a day whose word is held back in a set, say nothing about it at all.
 - The owner's care line, when they hold the day's word and it is asleep: "Yours is asleep now, and an asleep word sits out the jackpot. Wake your words every day to keep them in the running." It says what is true now, never why the word sat out at the reveal (its sleep clock runs while it's unstaked and goes with it when it's sold). Asleep, never hungry. "Your words", not "it": a revealed word is never drawn again. Only the owner reads it, and the advice only where this wallet can wake the word (its owner or its caretaker). An unstaked word gets no "why": the player may have spelled or bought it after the reveal.
 - When $WORD moves (owner, 2026-11-29, decisions.md #85, his choice A), the bot's post gives the move as a percent over the time it took ("$WORD is up 12% in the last 3 days") and what it did to a pack's cost in the game, in (test) $WORD. Never a dollar figure for $WORD there, and never the word "price". A big buy says what was bought and what was paid ("Someone just bought 115.01M $WORD for 0.018 ETH"), names nobody, and gives no dollar figure either.
-- A Market sale (owner, 2026-12-17, decisions.md #137) says what sold and what was paid, in (test) $WORD, with a word's rarity: "Someone just bought CRANE, a Common word, for 10.00M test $WORD." "Someone just bought 4 × Q for 8.00M test $WORD." It names nobody and gives no dollar figure; the dollars are only the console's floor for which sales are posted.
+- A Market sale (owner, 2026-12-17, decisions.md #137) says what sold and what was paid, in $WORD (or test $WORD on testnet), with a word's rarity: "Someone just bought CRANE, a Common word, for 10.00M $WORD." "Someone just bought 4 × Q for 8.00M $WORD." It names nobody and gives no dollar figure; the dollars are only the console's floor for which sales are posted.
 
 ## Social (reference; the daily word and a Mythic word are built: decisions.md #127)
 The X account posts two of these by itself (owner, 2026-12-05): the daily word and a Mythic word, in `lib/xPosts`'s words, which name nobody ("A player held it", "OXBOW has an owner"), and on a test network say "test $WORD" and that it's the beta. The daily word's picture is its card beside a tag ("Today’s word", the day, "Rolled over to" or "A player won", and the amount; `lib/revealPicture`, decisions.md #130). When it can, the daily word carries the share video instead (the card turning over, its back naming no player; decisions.md #132), and the picture when it can’t. Both keep their native picture or video on Tweet 1 and attach a self-reply (`shareCardReply`) with the word’s clickable share card link (or `/play` on a held-back day). The rest still wait for the owner's go-ahead.
@@ -92,15 +92,14 @@ The pet: "somewhere, a lowercase y is nodding off. wake your words."
 Glow-up: "lowercase → UPPERCASE → Gilded → Holographic. First Holographic word in the game: PUFFY, raised by @name."
 Weekly bounty: "This week's bounty: words that end in Y. Hold one, staked and awake, and you share the pool. Rarer words take a bigger share."
 Launch: "Lexigotchi is live on Base. Collect little letter characters, raise them, and spell words nobody else can own. There's only one of each. Your first 15 letters are free."
-Jake's builder posts stay in Jake's own voice.
+starl3xx's builder posts stay in starl3xx's own voice.
 
 ---
 
 _Notes kept outside the guide (the guide above is verbatim, decisions.md #24):_
 
 - **The Collection rename has landed** (Parts 5 & 6): player-facing UI, landing/collab pages, docs (`docs-site/`), emails, and NFT metadata call the player's inventory **Collection** (`your collection`, `Collection`) rather than Bag. Internal code identifiers (`view: "bag"`, `BagScreen`, `unionBag`) stay unchanged for stability.
-- **The tier rename has landed** (decisions.md #23, PR #203): the 46 rarest words are Mythic, as the
-  guide says, and the old Epic tier is now Legendary. The app and the landing page render the top
+- **The tier rename has landed** (decisions.md #23, PR #203; fixed counts in #105): the 50 rarest words are Mythic (44 open at launch), and the old Epic tier is now Legendary (200 total). The app and the landing page render the top
   tier's name from the code (`TIERS` in `src/lib/economy.ts`), so a future rename follows on its own;
   the docs site types the names.
 - **Every number in app copy is derived, never typed** (`src/lib/howItWorks.ts`): the word count,

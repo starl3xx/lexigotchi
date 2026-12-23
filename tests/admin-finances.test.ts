@@ -286,8 +286,8 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     expect(sActive.netPnlUsd).toBe(2492.9);
     // $32.10/mo / 30 days / 0.004 base creator rate = $267.50/day
     expect(sActive.breakEvenDailyWordVolumeUsd).toBe(267.5);
-    // $32.10/mo / ($5 * 50% studio split = $2.50) = 13 sales/mo
-    expect(sActive.breakEvenShopSalesAt5Usd).toBe(13);
+    // $32.10/mo / ($5 * 80% studio split = $4.00) = 9 sales/mo
+    expect(sActive.breakEvenShopSalesAt5Usd).toBe(9);
     // 24h vol $1,000 * 0.004 * 30 = $120/mo
     expect(sActive.estMonthlyClankerAt24hVolUsd).toBe(120);
 

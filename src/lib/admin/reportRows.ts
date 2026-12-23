@@ -73,6 +73,6 @@ export function issueUrl(report: Pick<ReportRow, "id" | "text">, repo = "starl3x
   const title = Array.from(report.text.replace(/\s+/g, " ")).slice(0, 70).join("");
   const u = new URL(`https://github.com/${repo}/issues/new`);
   u.searchParams.set("title", title);
-  u.searchParams.set("body", `${report.text}\n\nBeta report #${report.id}`);
+  u.searchParams.set("body", `${report.text}\n\nPlayer report #${report.id}`);
   return u.toString();
 }

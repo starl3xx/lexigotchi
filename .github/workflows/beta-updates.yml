@@ -1,4 +1,4 @@
-# Posts a merged PR's "Tester note" to the beta testers' Telegram group, once production is live
+# Posts a merged PR's "Tester note" to the players' Telegram group, once production is live
 # with it. Vercel reports each production deploy to GitHub as a deployment status; this listens for
 # the successful ones, finds the PR behind the deployed commit, and posts its note as @lexigotchi_bot.
 #
@@ -30,7 +30,7 @@
 # Secrets: TELEGRAM_BOT_TOKEN (from @BotFather) and TELEGRAM_CHAT_ID (the group).
 # Run it by hand (Actions → Beta updates → Run workflow) to check the bot can reach the group and
 # the formatter loads; that run never posts.
-name: Beta updates
+name: Player updates
 
 on:
   deployment_status:
@@ -135,7 +135,7 @@ jobs:
             // means it shouldn't), and its PRs are labelled as soon as it is sent. A refused post
             // would otherwise block every later one: nothing gets labelled, so each run collects it
             // again.
-            await github.rest.issues.createLabel({ owner, repo, name: "beta-posted", color: "2a9d8f", description: "Posted to the beta testers' Telegram group" }).catch(() => {});
+            await github.rest.issues.createLabel({ owner, repo, name: "beta-posted", color: "2a9d8f", description: "Posted to the players' Telegram group" }).catch(() => {});
             for (const post of betaPosts(live.map((c) => c.note))) {
               let sent;
               try {

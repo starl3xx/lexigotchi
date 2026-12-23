@@ -332,7 +332,7 @@ export default function TermsPage() {
             name a forge that turns five lowercase letters into one, once. It can never be the owner key itself, and it can be
             switched off but never replaced. A forge acts on any holder’s lowercase letters, the letters inside a word included,
             without the holder signing: a faulty one could burn your letters, and a word whose letters were burned could no longer be
-            taken apart. No forge has been named yet;
+            taken apart. The Letterpress contract is that forge on Base;
           </li>
           <li>
             set the Letterpress’s schedule, press limits, fee multiple, and pause state, and open or extend a press window;
@@ -402,7 +402,7 @@ export default function TermsPage() {
           <li>cheat, or use a bug to take what the game does not mean you to have. Tell us about a bug instead;</li>
           <li>make more profiles, accounts, or wallets to get more free things, or to get around a limit;</li>
           <li>attack, overload, or probe the game, its contracts, or its servers, or get around a rate limit;</li>
-          <li>harass, threaten, or impersonate anyone, in the game, in the testers’ group, or with the bot;</li>
+          <li>harass, threaten, or impersonate anyone, in the game, in the players’ Telegram group, or with the bot;</li>
           <li>use the game to break any law, including sanctions and anti-money-laundering law.</li>
         </List>
         <p>

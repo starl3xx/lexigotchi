@@ -52,7 +52,7 @@ export function ReportsTab() {
       ) : data && !data.ready ? (
         <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
           <span className="text-xs">
-            Reports aren&apos;t set up on this deployment yet: migration <code>0019_tester_reports</code> hasn&apos;t run. Until it does, the bot tells a tester it
+            Reports aren&apos;t set up on this deployment yet: migration <code>0019_tester_reports</code> hasn&apos;t run. Until it does, the bot tells a player it
             couldn&apos;t save their report.
           </span>
         </Banner>

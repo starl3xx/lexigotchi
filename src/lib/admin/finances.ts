@@ -705,7 +705,7 @@ export interface FinancesSummary {
   estMonthlyClankerAt24hVolUsd: number | null;
   /** How many months of current burn uncollected Clanker fees cover. */
   uncollectedRunwayMonths: number | null;
-  /** How many $5 Shop items (at 50% studio split = $2.50 net) cover monthly burn. */
+  /** How many $5 Shop items (at 80% studio split = $4.00 net) cover monthly burn. */
   breakEvenShopSalesAt5Usd: number | null;
 }
 
@@ -780,7 +780,7 @@ export function summarizeFinances(
       ? Math.round((runwaySourceUsd / monthlyBurnUsd) * 10) / 10
       : null;
 
-  const studioBps = shop.revenueBps ?? 5000;
+  const studioBps = shop.revenueBps ?? 8000;
   const netPerFiveDollarSale = 5 * (studioBps / 10_000);
   const breakEvenShopSalesAt5Usd =
     netPerFiveDollarSale > 0 ? Math.ceil(monthlyBurnUsd / netPerFiveDollarSale) : null;

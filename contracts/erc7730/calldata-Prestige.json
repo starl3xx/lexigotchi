@@ -5,7 +5,7 @@
       "deployments": [
         {
           "chainId": 8453,
-          "address": "0xMAINNET_PRESTIGE_TBD"
+          "address": "0x1b66168f2e891e46fCeEe1F590436724C5E850Be"
         }
       ],
       "abiPath": "../out/Prestige.sol/Prestige.json"

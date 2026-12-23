@@ -30,9 +30,7 @@ npm run dev          # http://localhost:3000 (landing page) · /play (the game)
 ```
 
 Players in a Farcaster client are auto-connected; on the open web they connect any wallet (the wallet
-is the account) and can link Farcaster or X, or verify with Coinbase, to unlock the free letters (a pack of 5 plus 10 daily letters). Where the network's
-contracts are deployed (Base Sepolia today), every button is a real onchain action; anywhere else the game runs in
-practice mode on a mock store, so the full loop is explorable end to end. See the player docs at **[lexigotchi.fun/docs](https://lexigotchi.fun/docs)** (source: `docs-site/`) for how the game works, and **[GAME_DOCUMENTATION.md](./GAME_DOCUMENTATION.md)**
+is the account) and can link Farcaster or X, or verify with Coinbase, to unlock the free letters (a pack of 5 plus 10 daily letters). On Base mainnet, every button is a real onchain action; when running locally without a chain connection, the game can fall back to practice mode on a mock store. See the player docs at **[lexigotchi.fun/docs](https://lexigotchi.fun/docs)** (source: `docs-site/`) for how the game works, and **[GAME_DOCUMENTATION.md](./GAME_DOCUMENTATION.md)**
 for the complete mechanics, odds, and economy reference.
 
 ### Environment
@@ -53,7 +51,7 @@ served at `/.well-known/farcaster.json`.
 
 | Area | Path | What |
 |---|---|---|
-| **Playable app** | `src/app/play`, `src/components/game/` | The portrait mini-app UI on a faithful mock store, wired to real Farcaster identity, wallet, buy, and cast flows. |
+| **Playable app** | `src/app/play`, `src/components/game/` | The portrait web & Farcaster Mini App UI running on live Base mainnet contracts, wired to Farcaster, X, wallet, Market, Shop, and Letterpress flows. |
 | **Operator console** | `src/app/admin`, `src/components/admin/` | The owner/operator dashboard at `/admin` — sim-backed metrics, economy health, a contract-launch walkthrough, reward-pool funding, parameter/keeper transaction builders, and ownership handoff. |
 | **Smart contracts** | `contracts/` | The full Solidity suite (Foundry) — letters, words, rolls, staking, jackpot, bounty, prestige — code-complete and unit-tested. |
 | **Economy core** | `src/lib/economy.ts`, `params.ts`, `dictionary.ts` | The 4,382-word set, demand-mirrored letter odds, rarity tiers, and every tunable parameter — derived in code, asserted against the spec. |
@@ -101,10 +99,10 @@ npm run contracts:build
 npm run contracts:test
 ```
 
-> **Live on Base Sepolia (the testnet rehearsal); Base mainnet at launch.** Internally audited
+> **Live on Base mainnet (chain ID 8453).** Internally audited
 > ([`contracts/AUDIT.md`](./contracts/AUDIT.md)). See
-> [`contracts/README.md`](./contracts/README.md) for the architecture, the documented trust model, the
-> deploy script, and the pre-mainnet checklist.
+> [`contracts/README.md`](./contracts/README.md) for the architecture, the documented trust model, and
+> the deploy script.
 
 ---
 
@@ -133,10 +131,10 @@ loops are what keep the late game alive. Full findings in [`docs/decisions.md`](
 The owner/operator dashboard, modeled on the Griddle admin UI in Lexigotchi's own design language.
 Sectioned tabs:
 
-- **Analytics** — _Pulse_ (bucket levels, collection, demand, solvency), _Economy_ (health
+- **Analytics** — _Pulse_ (live onchain bucket levels, collection, demand, solvency), _Economy_ (health
   scorecard, fee splits, price table, per-archetype ROI, sink durability), _Supply_ (per-letter caps
-  vs demand, rarity tiers). Metrics are served by the deterministic economy sim (Phase 0); the
-  shapes match the on-chain reads that will fill them once the suite is live.
+  vs demand, rarity tiers). Live mainnet reads fill the headline metrics; deterministic economy sim
+  projections sit below for long-horizon modeling.
 - **Operations** — _Launch_ (assembles the `forge script Deploy` command + walks the deploy order
   and post-launch checklist), _Treasury & Pools_ (**add $WORD to the Rewards Pool / Bounty bucket**),
   _Parameters_ (every owner setter, as a transaction builder), _Keeper_ (resolve the daily jackpot,
@@ -159,11 +157,8 @@ security boundary for any action is the owner's wallet signature, not the route 
 
 ## Status
 
-Phase 0 prototype → Phase 1 Mint &amp; Claim → Phase 2 Roll &amp; Shine (+ Showcase) → Phase 3 Stake
-&amp; Wake (+ jackpot) → Phase 4 Deepen. The app and the contract suite run on Base Sepolia,
-with the hosted keeper and signer; Base mainnet is next. Prices in `params.ts`
-are USD-pegged placeholders the tokenomics sim exists to set.
+Live on **Base mainnet** (`config/deployments.json`, launched December 22, 2026) with the full contract suite, hosted keeper and signer, Shop, Collector’s case, and weekend Letterpress.
 
 ## License
 
-Prototype — not yet licensed for reuse. © the Lexigotchi authors.
+MIT for code, with Lexigotchi art, brand, fonts, and sound effects reserved. See [`LICENSE`](./LICENSE).

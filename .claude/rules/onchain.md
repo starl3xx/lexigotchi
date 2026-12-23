@@ -157,9 +157,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   admin's localStorage overrides are namespaced per chain. Deliberate exception: `BalanceSheet.tsx`
   stays pinned to mainnet — it's the buy funnel for the real $WORD token.
 - **Which game runs** (`src/lib/onchain/gameMode.ts`): the chain store wherever this
-  network's registry has the whole suite, the practice (mock) store otherwise. Mainnet's registry is
-  empty until the deploy, so production flips to the real game in the same deploy that commits the
-  mainnet addresses; `NEXT_PUBLIC_CHAIN_GAME=0` is the emergency brake back to practice. In the
+  network's registry has the whole suite, the practice (mock) store otherwise. Mainnet's registry
+  (`config/deployments.json`) is populated and live on Base mainnet; `NEXT_PUBLIC_CHAIN_GAME=0` is
+  the emergency brake back to practice. In the
   chain game the prototype buttons are gone (no skip-a-day; the faucet only on testnet), and
   ascension hides while `Prestige.maxLevel` is 0. **`docs/web3-runtime-plan.md`** is the launch runbook.
 - **Test ETH for gas from the game** (decisions.md #134; the owner, 2026-12-11, "yes!"). The

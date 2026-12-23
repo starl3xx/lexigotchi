@@ -5,7 +5,7 @@
       "deployments": [
         {
           "chainId": 8453,
-          "address": "0xMAINNET_YIELDDISTRIBUTOR_TBD"
+          "address": "0x4f72c30E3C0B2eb9077FA923993A208B543d5166"
         }
       ],
       "abiPath": "../out/YieldDistributor.sol/YieldDistributor.json"

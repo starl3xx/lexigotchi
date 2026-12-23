@@ -134,7 +134,7 @@ describe("what is kept of a report", () => {
   it("a first name for someone with no username, and no name for an anonymous admin", async () => {
     const { reportOf } = await import("@/lib/telegramReports");
     expect(reportOf(bug("/bug x", { from: { id: 6, first_name: "Bo" } }), "x")!.reporterName).toBe("Bo");
-    expect(reportOf(bug("/bug x", { from: { id: 6 } }), "x")!.reporterName).toBe("a tester");
+    expect(reportOf(bug("/bug x", { from: { id: 6 } }), "x")!.reporterName).toBe("a player");
     const anon = reportOf(bug("/bug x", { from: { id: 1087968824, is_bot: true, first_name: "Group", username: "GroupAnonymousBot" }, sender_chat: { id: GROUP } }), "x")!;
     expect(anon.reporterName).toBe("an admin");
   });
@@ -296,7 +296,7 @@ describe("a report in the console", () => {
     const url = new URL(issueUrl(reportRow(report())));
     expect(`${url.origin}${url.pathname}`).toBe("https://github.com/starl3xx/lexigotchi/issues/new");
     expect(url.searchParams.get("title")).toBe("the Roll button stays grey after a miss");
-    expect(url.searchParams.get("body")).toBe("the Roll button stays grey\nafter a miss\n\nBeta report #4");
+    expect(url.searchParams.get("body")).toBe("the Roll button stays grey\nafter a miss\n\nPlayer report #4");
     expect(url.toString()).not.toMatch(/ann_plays/);
   });
 });
