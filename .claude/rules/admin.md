@@ -110,7 +110,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   custom card back details, PNG downloads (X, Farcaster, Square, Bare Front, Card Back), and
   6-second 3D MP4 videos via `makeLoop`. Its collab presets read `/api/admin/sets?view=looks` (each
   collab set's colors and stamp, nothing else), and Randomize never picks a face nobody can get yet
-  (`STUDIO_RANDOM_SKIP`, held equal to `tests/faces-not-out-yet.test.ts`'s list). **Finances** (`tabs/FinancesTab.tsx`,
+  (`STUDIO_RANDOM_SKIP`, held equal to `tests/faces-not-out-yet.test.ts`'s list). **Gift a card face** (`GiftFacesCard`
+  in the Shop tab, pure `lib/admin/giftFaces.ts`; the owner, 2026-12-22): any face that is a token (a bonus one,
+  1001 and up, or any Shop face, on sale or not) to a pasted list of wallets, by `Cosmetics.mintGift` from the
+  owner's wallet. `mintGift` checks nothing, so the card does, on the chain, before it offers a send: a wallet
+  that has the face is left out, and so is a contract that can't take it (one reverts the whole batch); a read
+  that fails sends nothing, and one transaction (100 wallets) goes at a time, so none lands in part. The mailbox's gift (Broadcast) is the other path: a database row, to every active
+  player, with a note, and never a face the Shop lists. **Finances** (`tabs/FinancesTab.tsx`,
   `/api/admin/finances`, pure `lib/admin/finances.ts`, server loader `lib/admin/financesServer.ts`): operator P&L
   panel tracking administrative upkeep/costs (recurring monthly/yearly subscriptions and one-time expenses,
   pre-seeded with X Premium `@lexigotchi` at $32.10/mo ($30 + $2.10 tax) and stored in `app_values` under `admin.finances.ledger` with

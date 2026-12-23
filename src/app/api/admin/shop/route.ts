@@ -44,7 +44,7 @@ export async function GET() {
         { address: shop, abi: shopAbi, functionName: "owner" },
       ],
     }),
-    itemMetadata(NETWORK.id, shop).catch(() => new Map()),
+    itemMetadata(NETWORK.id, shop).catch(() => null),
   ]);
   const floor1 = await client
     .readContract({ address: shop, abi: shopAbi, functionName: "floorFor", args: [1_000_000n] })
@@ -104,12 +104,15 @@ export async function GET() {
         deferredEverUsdc: s(totals.deferredEverUsdc),
         sweptUsdc: s(totals.sweptUsdc),
       },
+      // false: the database couldn't say what the items are, so a null name is "not known".
+      metaKnown: meta !== null,
       items: state?.items.map((it) => {
         const t = totals.perItem.get(it.id);
         return {
           id: it.id,
-          name: meta.get(it.id)?.name ?? null,
-          kind: meta.get(it.id)?.kind ?? null,
+          name: meta?.get(it.id)?.name ?? null,
+          kind: meta?.get(it.id)?.kind ?? null,
+          art: meta?.get(it.id)?.art ?? null,
           priceUsdc: s(it.priceUsdc),
           start: it.start,
           end: it.end,

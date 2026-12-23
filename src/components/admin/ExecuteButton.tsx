@@ -57,8 +57,8 @@ export function ExecuteButton({
   /** Typed to confirm before the wallet opens (a seed, a role change). */
   confirmPhrase?: string;
   label?: string;
-  /** Called once a send's fate is known (landed, failed, or unsure). */
-  onSettled?: () => void;
+  /** Called once a send's fate is known (landed, failed, or unsure), with it. */
+  onSettled?: (step: ExecRecord["step"]) => void;
 }) {
   const d = useDeployments();
   const x = useAdminExecute(intents);
@@ -68,7 +68,7 @@ export function ExecuteButton({
     const settled = record?.step === "done" || record?.step === "failed" || record?.step === "unsure" || (record?.step === "error" && record.partial);
     if (record && settled && record !== settledRef.current) {
       settledRef.current = record;
-      onSettled?.();
+      onSettled?.(record.step);
     }
   }, [record, onSettled]);
 

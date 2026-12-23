@@ -66,6 +66,11 @@ export function busyKey(): string | null {
   return null;
 }
 
+/** Whether any send of this console is in progress or may still land. */
+export function useConsoleBusy(): boolean {
+  return useSyncExternalStore(subscribe, () => busyKey() !== null, () => false);
+}
+
 /** For tests: forget every record. */
 export function resetExecuteStore() {
   records.clear();

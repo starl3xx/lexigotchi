@@ -1199,13 +1199,13 @@ export const CONTRACTS: ContractDef[] = [
         fn: "mintGift",
         signature: "mintGift(address[],uint256)",
         title: "Gift a face",
-        desc: "Mint one of item `id` to each wallet listed, free. For gift-only drops; a mailbox gift (Broadcast tab) is the game's own path and needs no mint.",
+        desc: "Mint one of item `id` to each wallet listed, free. Use the Shop tab's “Gift a card face” instead: it leaves out a wallet that has the face (this mints a second) and one that can't take it (this reverts for everyone).",
         kind: "owner",
         group: "Gifts",
         danger: true,
         args: [
           { name: "recipients", type: "address[]", help: "[0x…,0x…]" },
-          { name: "id", type: "uint256", help: "the Shop item id" },
+          { name: "id", type: "uint256", help: "the Shop item id, or 1001 for Holidays 2026" },
         ],
       },
       {
