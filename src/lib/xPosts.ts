@@ -96,7 +96,7 @@ export function mythicXPost(word: string, tier: Tier, offered: number | null, le
 }
 
 /**
- * Self-reply posted immediately beneath the main tweet so the main post keeps its native image or
+ * Self-reply that goes out with the main tweet, beneath it (scheduled together: lib/typefully), so the main post keeps its native image or
  * video (full X feed reach, no first-unfurl blank risk) while readers still get a clickable share
  * card straight to the word's page (or `/play` on a held-back reveal day, naming no word).
  */

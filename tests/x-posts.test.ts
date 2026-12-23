@@ -42,17 +42,19 @@ vi.mock("@/lib/telegramAlerts", async (orig) => ({
 }));
 vi.mock("@/lib/raritySoon", async (orig) => ({ ...(await orig<typeof import("@/lib/raritySoon")>()), collabSoon: async () => ({ has: () => false, get: () => undefined }) }));
 
-const tf = vi.hoisted(() => ({ published: [] as { text: string; media: readonly string[]; reply?: string | null }[], uploads: [] as string[], waits: [] as (number | undefined)[], fail: null as Error | null, failOnce: null as Error | null }));
+const tf = vi.hoisted(() => ({ failed: [] as { id: number; kind: string; mark: string; text: string; mediaIds: string[] }[], published: [] as { text: string; media: readonly string[]; reply?: string | null }[], uploads: [] as string[], names: [] as string[], waits: [] as (number | undefined)[], fail: null as Error | null, failOnce: null as Error | null }));
 vi.mock("@/lib/typefully", async (orig) => {
   const real = await orig<typeof import("@/lib/typefully")>();
   return {
     ...real,
+    listFailedAutoPosts: async () => tf.failed,
     uploadMedia: async (_b: ArrayBuffer, name: string, _alt: string, _f?: unknown, waitMs?: number) => {
       tf.uploads.push(name);
       tf.waits.push(waitMs);
       return `media-${name}`;
     },
-    publishPost: async (text: string, media: readonly string[] = [], _f?: unknown, _waitMs?: number, reply?: string | null) => {
+    publishPost: async (text: string, media: readonly string[] = [], _f?: unknown, _waitMs?: number, link?: { text: string; kind: string; mark: string } | null) => {
+      const reply = link?.text;
       if (tf.fail) throw tf.fail;
       if (tf.failOnce) {
         const once = tf.failOnce;
@@ -60,6 +62,7 @@ vi.mock("@/lib/typefully", async (orig) => {
         throw once;
       }
       tf.published.push({ text, media, ...(reply !== undefined ? { reply } : {}) });
+      if (link) tf.names.push(`${link.kind} ${link.mark}`);
       return { id: 1, url: "https://x.com/lexigotchi/status/1" };
     },
   };
@@ -248,23 +251,46 @@ describe("the Typefully client", () => {
     expect(calls[1].url).toBe("https://api.typefully.com/v2/social-sets/372033/drafts/7");
   }, 15_000);
 
-  it("attaches a second post as an immediate self-reply when given", async () => {
+  const LINK = { text: "See OXBOW on Lexigotchi:\nhttps://lexigotchi.fun/s/Oxbow?scene=stock", kind: "mythic", mark: "claim" };
+
+  it("schedules a post and its link together, a little ahead: X's rules refuse a link sent now", async () => {
+    const { publishPost, LINK_LEAD_MS } = await real();
+    const { f, calls } = fake([{ status: 201, json: { id: 8, status: "scheduled", publish_state: null } }]);
+    const before = Date.now();
+    const sent = await publishPost("OXBOW has an owner.", ["m1"], f, 10_000, LINK);
+    expect(calls).toHaveLength(1); // nobody waits for it
+    const body = JSON.parse(String(calls[0].body));
+    expect(sent).toEqual({ id: 8, url: null, scheduledFor: body.publish_at });
+    const ahead = Date.parse(body.publish_at) - before;
+    expect(ahead).toBeGreaterThanOrEqual(LINK_LEAD_MS);
+    expect(ahead).toBeLessThan(LINK_LEAD_MS + 5_000);
+    expect(body.draft_title).toBe("auto mythic claim");
+    expect(body.platforms.x.posts).toEqual([{ text: "OXBOW has an owner.", media_ids: ["m1"] }, { text: LINK.text }]);
+  });
+
+  it("sends the post now without its link when the link is refused, and never after a post that may be scheduled", async () => {
     const { publishPost } = await real();
-    const { f, calls } = fake([{ status: 201, json: { id: 8, status: "published", publish_state: "finished", x_published_url: "https://x.com/lexigotchi/status/10" } }]);
-    expect(await publishPost("OXBOW has an owner.", ["m1"], f, 10_000, "See OXBOW on Lexigotchi:\nhttps://lexigotchi.fun/s/Oxbow?scene=stock")).toEqual({ id: 8, url: "https://x.com/lexigotchi/status/10" });
-    expect(JSON.parse(String(calls[0].body))).toEqual({
-      platforms: {
-        x: {
-          enabled: true,
-          posts: [
-            { text: "OXBOW has an owner.", media_ids: ["m1"] },
-            { text: "See OXBOW on Lexigotchi:\nhttps://lexigotchi.fun/s/Oxbow?scene=stock" },
-          ],
-        },
-      },
-      publish_at: "now",
-    });
-  }, 15_000);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { f, calls } = fake([{ status: 403, json: { error: { code: "FORBIDDEN", message: "not allowed by X policy" } } }, { status: 201, json: { id: 9, status: "published", publish_state: "finished", x_published_url: "https://x.com/lexigotchi/status/10" } }]);
+    expect(await publishPost("OXBOW has an owner.", ["m1"], f, 10_000, LINK)).toEqual({ id: 9, url: "https://x.com/lexigotchi/status/10" });
+    expect(JSON.parse(String(calls[1].body))).toEqual({ platforms: { x: { enabled: true, posts: [{ text: "OXBOW has an owner.", media_ids: ["m1"] }] } }, publish_at: "now" });
+    const maybe = fake([{ status: 502, json: {} }]);
+    await expect(publishPost("x", [], maybe.f, 10_000, LINK)).rejects.toThrow("502");
+    expect(maybe.calls).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  it("finds its own scheduled posts that failed, and nobody else's", async () => {
+    const { listFailedAutoPosts } = await real();
+    const now = Date.parse("2026-12-24T00:20:00Z");
+    const row = { id: 5, status: "error", draft_title: "auto reveal 20811", scheduled_date: "2026-12-24T00:12:00Z", x_published_url: null };
+    const { f, calls } = fake([
+      { json: { results: [row, { ...row, id: 6, draft_title: "Launch post" }, { ...row, id: 7, scheduled_date: "2026-12-23T00:12:00Z" }, { ...row, id: 8, x_published_url: "https://x.com/lexigotchi/status/1" }] } },
+      { json: { id: 5, status: "error", platforms: { x: { enabled: true, posts: [{ text: "Today’s word: CRANE.", media_ids: ["m1"] }, { text: "See CRANE" }] } } } },
+    ]);
+    expect(await listFailedAutoPosts(f, now)).toEqual([{ id: 5, kind: "reveal", mark: "20811", text: "Today’s word: CRANE.", mediaIds: ["m1"] }]);
+    expect(calls).toHaveLength(2);
+  });
 
   it("tells a refusal, and a post X refused, from a post that may be out", async () => {
     const { publishPost, TypefullyRefused, TypefullyPostFailed } = await real();
@@ -327,6 +353,8 @@ describe("the route", () => {
     tf.failOnce = null;
     alerts.claims = [];
     face.next = null;
+    tf.failed = [];
+    tf.names = [];
     tf.published = [];
     tf.uploads = [];
     tf.fail = null;
@@ -343,6 +371,38 @@ describe("the route", () => {
     expect(cards).toEqual([]); // drawn here: no picture fetched
     expect(tf.published).toEqual([{ text: expect.stringContaining("Today’s word: CRANE."), media: ["media-crane.png"], reply: expect.stringMatching(/^See CRANE on Lexigotchi:\nhttps?:\/\/.+\/s\/crane\?scene=stock$/) }]);
     expect(tf.published[0].text).toContain("test $WORD");
+  });
+
+  describe("a scheduled post that X turned down", () => {
+    const failed = { id: 5, kind: "reveal", mark: "20792", text: "Today’s word: CRANE.", mediaIds: ["m1"] };
+    beforeEach(() => {
+      tf.failed = [failed];
+      marks.has = true; // today's posts are made
+    });
+
+    it("goes out again without its link, once", async () => {
+      expect((await run()).status).toBe(200);
+      expect(marks.log).toContain("claim x:lexigotchi resend 5");
+      expect(tf.published).toEqual([{ text: failed.text, media: ["m1"] }]);
+      marks.claim = "taken";
+      tf.published = [];
+      await run();
+      expect(tf.published).toEqual([]);
+    });
+
+    it("gives the day back to be posted with its picture when the reveal is refused again", async () => {
+      const { TypefullyRefused } = await vi.importActual<typeof import("@/lib/typefully")>("@/lib/typefully");
+      tf.failOnce = new TypefullyRefused(403, "FORBIDDEN", "no");
+      await run();
+      expect(marks.log).toContain("claim x:lexigotchi reveal-video 20792:picture");
+      expect(marks.log).toContain("release x:lexigotchi reveal 20792");
+    });
+
+    it("keeps the mark when the second try may be out", async () => {
+      tf.failOnce = new Error("Typefully 502");
+      await run();
+      expect(marks.log.some((l) => l.startsWith("release"))).toBe(false);
+    });
   });
 
   describe("the video (decisions.md #132)", () => {
@@ -539,6 +599,7 @@ describe("the route", () => {
     const post = tf.published.find((p) => p.text.startsWith("OXBOW"));
     expect(post?.text).toContain("one of the game’s 44 Mythic words, and 37 are left to claim.");
     expect(post?.text).not.toMatch(/0x/);
+    expect(tf.names).toEqual(["reveal 20792", "mythic claim"]); // no transaction: no player data goes to Typefully
     expect(post?.reply).toMatch(/^See OXBOW on Lexigotchi:\nhttps?:\/\/.+\/s\/Oxbow\?scene=space$/);
     expect(cards.some((c) => /\/s\/Oxbow\/card\?saved=1.*scene=space/.test(c))).toBe(true);
   });

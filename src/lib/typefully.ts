@@ -14,6 +14,12 @@
  *   the post was handed over. `publishPost` then asks after it until Typefully's job is
  *   "finished", and reads how it went from the post's `status` ("published", or "error" when X
  *   refused it), since "finished" alone means only that the job is done.
+ * - **A post with a link can't go out "now":** Typefully answers 403, "Direct publishing of X
+ *   drafts containing URLs is blocked" (X's rule, first seen 2026-12-23), a link in the second post
+ *   included. Scheduling one is allowed, so a post with a reply is scheduled `LINK_LEAD_MS` ahead
+ *   (the owner's way, 2026-12-23). Nobody waits for it: `listFailedAutoPosts` finds one that X
+ *   turned down after all, and the job sends it again without its link. A reply to a post already
+ *   on X (`reply_to_url`) is refused either way.
  * - **A refusal says so** (`TypefullyRefused` from the call that makes the post, or a post whose
  *   status is "error"): nothing was posted, and the caller may try again later. Anything else (a
  *   timeout, a 5xx, a failed ask after the post was made, a job still running when we stop asking)
@@ -30,6 +36,12 @@ const READY_MS = 30_000;
 /** A video gets longer to be ready, and to go up. */
 export const VIDEO_READY_MS = 90_000;
 const READY_EVERY_MS = 1_500;
+/** How far ahead a post with a link is scheduled. */
+export const LINK_LEAD_MS = 90_000;
+/** A scheduled post's title in Typefully starts with this. Never shown on X. */
+const AUTO_TITLE = "auto";
+/** A failed post older than this is old news, and is left alone. */
+const FAILED_FRESH_MS = 60 * 60_000;
 
 export function typefullyConfigured(): boolean {
   return Boolean(process.env.TYPEFULLY_API_KEY);
@@ -101,6 +113,8 @@ export interface DraftListItem {
   id: number;
   status: "draft" | "scheduled" | "published" | "publishing" | "error" | "planned";
   preview?: string | null;
+  draft_title?: string | null;
+  scheduled_date?: string | null;
   published_at?: string | null;
   x_post_published_at?: string | null;
   x_post_enabled?: boolean;
@@ -164,27 +178,81 @@ export async function getMediaStatus(mediaId: string, f: Fetch = fetch): Promise
   return call<TypefullyMedia>(`/social-sets/${set}/media/${mediaId}`, { method: "GET" }, f);
 }
 
+/** A scheduled automatic post that X turned down: what it was, and what it said. */
+export interface FailedAutoPost {
+  id: number;
+  /** The send-once mark's kind and name, as `publishPost` was given them. */
+  kind: string;
+  mark: string;
+  text: string;
+  mediaIds: string[];
+}
+
 /**
- * Publishes one X post at once (plus an optional immediate self-reply as `posts[1]`), with the
- * pictures named, and waits to hear how it went. Returns the post's address on X, or null when
- * Typefully's job was still running when we stopped asking (it may still publish: the caller keeps
- * its mark). Throws `TypefullyRefused` or `TypefullyPostFailed` when nothing was posted.
+ * The scheduled posts of the last hour that failed and aren't on X, without their links. Only posts
+ * this client scheduled (by their title), never one a person made in Typefully.
+ */
+export async function listFailedAutoPosts(f: Fetch = fetch, now = Date.now()): Promise<FailedAutoPost[]> {
+  const page = await call<PagedDraftList>(`/social-sets/${TYPEFULLY_SOCIAL_SET}/drafts?status=error&order_by=-updated_at&limit=10`, { method: "GET" }, f);
+  const out: FailedAutoPost[] = [];
+  for (const d of Array.isArray(page.results) ? page.results : []) {
+    const [auto, kind, mark] = (d.draft_title ?? "").split(" ");
+    const due = Date.parse(d.scheduled_date ?? "");
+    if (d.status !== "error" || auto !== AUTO_TITLE || !kind || !mark || d.x_published_url) continue;
+    if (!Number.isFinite(due) || now - due > FAILED_FRESH_MS) continue;
+    const first = (await getDraftDetail(d.id, f)).platforms?.x?.posts?.[0];
+    if (first?.text) out.push({ id: d.id, kind, mark, text: first.text, mediaIds: first.media_ids ?? [] });
+  }
+  return out;
+}
+
+/** A post's second post, with a link, and what the post is (`listFailedAutoPosts` reads it back). */
+export interface LinkReply {
+  text: string;
+  kind: string;
+  mark: string;
+}
+
+/**
+ * Publishes one X post with the pictures named.
+ *
+ * - **Without a reply** it goes out at once, and we wait to hear how it went. Returns its address on
+ *   X, or null when Typefully's job was still running when we stopped asking (it may still
+ *   publish: the caller keeps its mark).
+ * - **With a reply** (`posts[1]`, a link) the two are scheduled together `LINK_LEAD_MS` ahead, and
+ *   `scheduledFor` says when. If Typefully refuses that, the post goes out at once without it.
+ *
+ * Throws `TypefullyRefused` or `TypefullyPostFailed` when nothing was posted.
  */
 export async function publishPost(
   text: string,
   mediaIds: readonly string[] = [],
   f: Fetch = fetch,
   waitMs = READY_MS,
-  reply?: string | null,
-): Promise<{ id: number; url: string | null }> {
+  reply?: LinkReply | null,
+): Promise<{ id: number; url: string | null; scheduledFor?: string }> {
   const set = TYPEFULLY_SOCIAL_SET;
-  const trimmedReply = reply?.trim() || "";
-  const posts: TypefullyXPostItem[] = [
-    { text, ...(mediaIds.length ? { media_ids: [...mediaIds] } : {}) },
-    ...(trimmedReply ? [{ text: trimmedReply }] : []),
-  ];
+  const main: TypefullyXPostItem = { text, ...(mediaIds.length ? { media_ids: [...mediaIds] } : {}) };
+  if (reply) {
+    const scheduledFor = new Date(Date.now() + LINK_LEAD_MS).toISOString();
+    try {
+      const { id } = await call<DraftDetail>(
+        `/social-sets/${set}/drafts`,
+        {
+          method: "POST",
+          body: { draft_title: `${AUTO_TITLE} ${reply.kind} ${reply.mark}`, platforms: { x: { enabled: true, posts: [main, { text: reply.text }] } }, publish_at: scheduledFor },
+        },
+        f,
+      );
+      return { id, url: null, scheduledFor };
+    } catch (err) {
+      // A plain no made nothing, so the post itself still goes. After anything else it may be scheduled.
+      if (!(err instanceof TypefullyRefused)) throw err;
+      console.warn(`[typefully] a post with a link was refused, so it goes without it: ${err.message}`);
+    }
+  }
   // Only this call may say "refused": once it answers, the post exists and is set to go out now.
-  let d = await call<DraftDetail>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts } }, publish_at: "now" } }, f);
+  let d = await call<DraftDetail>(`/social-sets/${set}/drafts`, { method: "POST", body: { platforms: { x: { enabled: true, posts: [main] } }, publish_at: "now" } }, f);
   const until = Date.now() + waitMs;
   while (d.publish_state !== "finished") {
     if (Date.now() > until) return { id: d.id, url: null };
