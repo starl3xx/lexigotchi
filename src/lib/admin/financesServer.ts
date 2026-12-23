@@ -18,7 +18,7 @@ import { fetchWordPrice } from "@/lib/oracle/wordPrice";
 import { shopTotals } from "@/lib/admin/shopStats";
 import {
   WORD_CLANKER_FALLBACK_CONFIG,
-  type ClankerClaimedRecipient,
+  type ClankerEarnedRecipient,
   type ClankerRecentPayment,
   type ClankerRecipientShare,
   type ClankerUncollectedRecipient,
@@ -65,10 +65,11 @@ export function parseClankerFees(json: unknown): ClankerWordFees | null {
   if (!claimed || !uncollected) return null;
 
   const pairedDecimals = typeof token?.pairedTokenDecimals === "number" && token.pairedTokenDecimals > 0 ? token.pairedTokenDecimals : 18;
-  const totalClaimedWeth = weiToNumber(claimed.total, pairedDecimals);
+  // The API's `claimed` is lifetime credited fees, what still waits included (see ClankerWordFees.earned).
+  const totalEarnedWeth = weiToNumber(claimed.total, pairedDecimals);
   const totalUncollectedWeth = weiToNumber(uncollected.totalPaired, pairedDecimals);
   const totalUncollectedWord = weiToNumber(uncollected.totalClanker, 18);
-  if (totalClaimedWeth === null || totalUncollectedWeth === null || totalUncollectedWord === null) return null;
+  if (totalEarnedWeth === null || totalUncollectedWeth === null || totalUncollectedWord === null) return null;
 
   // Deduplicate active recipients (Clanker v4 often assigns multiple reward slots to one address).
   const recipMap = new Map<string, { address: string; bps: number; slots: number }>();
@@ -92,7 +93,7 @@ export function parseClankerFees(json: unknown): ClankerWordFees | null {
   const recipients: ClankerRecipientShare[] = [...recipMap.values()].sort((a, b) => b.bps - a.bps);
   const activeSet = new Set(recipients.map((r) => r.address.toLowerCase()));
 
-  const byRecipient: ClankerClaimedRecipient[] = [];
+  const byRecipient: ClankerEarnedRecipient[] = [];
   if (claimed.byRecipient && typeof claimed.byRecipient === "object") {
     for (const [addr, rawAmt] of Object.entries(claimed.byRecipient as Record<string, unknown>)) {
       const weth = weiToNumber(rawAmt, pairedDecimals);
@@ -104,7 +105,7 @@ export function parseClankerFees(json: unknown): ClankerWordFees | null {
   const activeRecipientsWeth =
     activeSet.size > 0
       ? byRecipient.filter((r) => r.isActive).reduce((a, r) => a + r.weth, 0)
-      : totalClaimedWeth;
+      : totalEarnedWeth;
 
   const perRecipient: ClankerUncollectedRecipient[] = [];
   if (uncollected.perRecipient && typeof uncollected.perRecipient === "object") {
@@ -118,16 +119,12 @@ export function parseClankerFees(json: unknown): ClankerWordFees | null {
     perRecipient.sort((a, b) => b.weth - a.weth);
   }
 
-  // Clanker reports fee rates in 1e6 pips (5000 = 0.50%, 1000 = 0.10% = 20% of 0.50% LP fee).
+  // Clanker reports fee rates in 1e6 pips (5000 = 0.50%, 1000 = 0.10% = 20% of the 0.50% LP fee, on top of it).
   const buyFeeRate = posNum(cfg?.buyFeeRate);
   const protocolFeeRate = posNum(cfg?.protocolFeeRate);
   const feeType = typeof cfg?.type === "string" ? cfg.type : WORD_CLANKER_FALLBACK_CONFIG.type;
   const baseFeePct = buyFeeRate !== null ? buyFeeRate / 10_000 : WORD_CLANKER_FALLBACK_CONFIG.baseFeePct;
-  const protocolFeeSharePct =
-    buyFeeRate !== null && buyFeeRate > 0 && protocolFeeRate !== null
-      ? Math.round((protocolFeeRate / buyFeeRate) * 1000) / 10
-      : WORD_CLANKER_FALLBACK_CONFIG.protocolFeeSharePct;
-  const creatorSharePct = Math.max(0, Math.round((100 - protocolFeeSharePct) * 10) / 10);
+  const protocolFeePct = protocolFeeRate !== null ? protocolFeeRate / 10_000 : WORD_CLANKER_FALLBACK_CONFIG.protocolFeePct;
 
   const sniper = (cfg?.sniperTax && typeof cfg.sniperTax === "object" ? cfg.sniperTax : null) as Record<string, unknown> | null;
   const sniperStartRaw = posNum(sniper?.startingFee);
@@ -158,17 +155,15 @@ export function parseClankerFees(json: unknown): ClankerWordFees | null {
       type: feeType,
       baseFeePct,
       maxFeePct: feeType === "dynamic" ? WORD_CLANKER_FALLBACK_CONFIG.maxFeePct : null,
-      protocolFeeSharePct,
-      creatorSharePct,
+      protocolFeePct,
       sniperStartPct: sniperStartRaw !== null ? Math.round((sniperStartRaw / 10_000) * 100) / 100 : null,
       sniperEndPct: sniperEndRaw !== null ? (sniperEndRaw <= 10 ? 0 : Math.round((sniperEndRaw / 10_000) * 100) / 100) : null,
       sniperDecaySeconds: sniperDecay,
       recipients,
     },
-    claimed: {
-      totalWeth: totalClaimedWeth,
+    earned: {
+      totalWeth: totalEarnedWeth,
       activeRecipientsWeth,
-      claimCount: typeof claimed.claimCount === "number" ? claimed.claimCount : byRecipient.length,
       byRecipient,
     },
     uncollected: {

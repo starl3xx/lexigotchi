@@ -60,8 +60,8 @@ export const REVENUE_SOURCE_LABEL: Record<RevenueSource, string> = {
  * - `since-baseline` (default): only NEW fees earned after `clankerBaseline` (excludes pre-Lexigotchi history)
  * - `manual-only`: only manual `clanker` entries (exact realized USD at claim/sell time)
  * - `uncollected-plus-manual`: live uncollected WETH + $WORD + manual `clanker` entries
- * - `active-live`: active recipient(s) lifetime claimed WETH + uncollected WETH + $WORD (includes prior)
- * - `all-live`: all historical claimed WETH across every recipient + uncollected WETH + $WORD (includes prior)
+ * - `active-live`: active recipient(s) lifetime WETH (claimed and uncollected) + uncollected $WORD (includes prior)
+ * - `all-live`: lifetime WETH across every recipient + uncollected $WORD (includes prior)
  */
 export const CLANKER_PNL_MODES = [
   "since-baseline",
@@ -84,7 +84,7 @@ export const CLANKER_PNL_MODE_LABEL: Record<ClankerPnlMode, string> = {
 export interface ClankerBaseline {
   /** Calendar date `YYYY-MM-DD` when the baseline was captured. */
   asOf: string;
-  /** Active-recipient lifetime WETH (claimed + uncollected) already accrued at baseline. */
+  /** Active-recipient lifetime WETH (`earned.activeRecipientsWeth`) already accrued at baseline. */
   weth: number;
 }
 
@@ -128,19 +128,30 @@ export const MAX_MANUAL_REVENUE = 1000;
 const MAX_AMOUNT_USD = 10_000_000;
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Pre-Lexigotchi `$WORD` Clanker WETH fees snapshotted on 2026-12-02 (active recipient claimed + uncollected). */
+/** Pre-Lexigotchi `$WORD` Clanker WETH fees as of 2026-12-02 (the active recipient's lifetime WETH). */
 export const DEFAULT_CLANKER_BASELINE: ClankerBaseline = {
   asOf: "2026-12-02",
-  weth: 1.3117785947122766,
+  weth: 1.3069346730227224,
 };
+
+/**
+ * The same snapshot as first saved: it counted the 0.004843921689554199 WETH then waiting in Clanker's
+ * fee locker twice (see `ClankerWordFees.earned`). A saved or imported ledger may still hold it, and
+ * reads as the corrected one.
+ */
+const DOUBLE_COUNTED_BASELINE_WETH = 1.3117785947122766;
+function baselineOf(asOf: string, weth: number): ClankerBaseline {
+  return asOf === DEFAULT_CLANKER_BASELINE.asOf && weth === DOUBLE_COUNTED_BASELINE_WETH
+    ? DEFAULT_CLANKER_BASELINE
+    : { asOf, weth };
+}
 
 /** Default Clanker v4 dynamic fee schedule for `$WORD` (used as reference when live API is unread). */
 export const WORD_CLANKER_FALLBACK_CONFIG = {
   type: "dynamic",
   baseFeePct: 0.5,
   maxFeePct: 5.0,
-  protocolFeeSharePct: 20,
-  creatorSharePct: 80,
+  protocolFeePct: 0.1,
   sniperStartPct: 60,
   sniperEndPct: 0,
   sniperDecaySeconds: 120,
@@ -197,7 +208,7 @@ export interface ClankerRecipientShare {
   slots: number;
 }
 
-export interface ClankerClaimedRecipient {
+export interface ClankerEarnedRecipient {
   address: string;
   weth: number;
   isActive: boolean;
@@ -229,18 +240,22 @@ export interface ClankerWordFees {
     type: string;
     baseFeePct: number;
     maxFeePct: number | null;
-    protocolFeeSharePct: number;
-    creatorSharePct: number;
+    /** Clanker's own fee at the base rate (20% of the LP fee), charged ON TOP of it: the creator keeps all of `baseFeePct`. */
+    protocolFeePct: number;
     sniperStartPct: number | null;
     sniperEndPct: number | null;
     sniperDecaySeconds: number | null;
     recipients: ClankerRecipientShare[];
   };
-  claimed: {
+  /**
+   * Lifetime WETH. Clanker's API calls this `claimed`, but it is every fee credited in its fee locker,
+   * INCLUDING what still waits there, which the API gives again as `uncollected`. Never add the two
+   * (checked against the locker and the wallet's transfers, 2026-12-22); claimed = earned - uncollected.
+   */
+  earned: {
     totalWeth: number;
     activeRecipientsWeth: number;
-    claimCount: number;
-    byRecipient: ClankerClaimedRecipient[];
+    byRecipient: ClankerEarnedRecipient[];
   };
   uncollected: {
     totalWeth: number;
@@ -317,7 +332,7 @@ export function checkFinancesLedger(
       if (!isValidYmd(asOf)) errors.push("Clanker baseline needs a valid date (YYYY-MM-DD).");
       if (!Number.isFinite(weth) || weth < 0) errors.push("Clanker baseline WETH must be non-negative.");
       if (isValidYmd(asOf) && Number.isFinite(weth) && weth >= 0) {
-        clankerBaseline = { asOf, weth };
+        clankerBaseline = baselineOf(asOf, weth);
       }
     }
   }
@@ -434,7 +449,7 @@ export function financesLedgerOf(raw: unknown): FinancesLedger {
     const b = obj.clankerBaseline as Record<string, unknown>;
     const weth = Number(b.weth);
     if (isValidYmd(b.asOf) && Number.isFinite(weth) && weth >= 0) {
-      clankerBaseline = { asOf: b.asOf, weth };
+      clankerBaseline = baselineOf(b.asOf, weth);
     }
   }
   const costs: CostItem[] = [];
@@ -577,15 +592,17 @@ export interface ClankerValuation {
   known: boolean;
   /** USD counted toward headline revenue under the ledger's `clankerMode`, or null if unreadable. */
   countedUsd: number | null;
-  /** New WETH earned by the active recipient since `clankerBaseline` (claimed + uncollected delta, claim-invariant). */
+  /** New WETH earned by the active recipient since `clankerBaseline`. A claim doesn't change it. */
   newWethSinceBaseline: number | null;
   /** Live USD value of new WETH fees earned since `clankerBaseline`. */
   sinceBaselineUsd: number | null;
   uncollectedUsd: number | null;
+  /** WETH the active recipient has already claimed: earned less uncollected. */
+  activeClaimedWeth: number | null;
   activeClaimedUsd: number | null;
-  allClaimedUsd: number | null;
+  allEarnedUsd: number | null;
   manualClankerUsd: number;
-  /** Effective creator fee fraction at base fee (e.g. 0.004 = 0.40% = 80% of 0.50% LP fee). */
+  /** Creator fee fraction at the base fee (0.005 = 0.50%). Clanker's own fee is on top, never out of it. */
   baseCreatorFeeRate: number;
 }
 
@@ -600,32 +617,35 @@ export function valueClankerFees(
     ledger.manualRevenue.filter((r) => r.source === "clanker").reduce((a, r) => a + r.amountUsd, 0),
   );
   const baseFeePct = clanker?.feeConfig.baseFeePct ?? WORD_CLANKER_FALLBACK_CONFIG.baseFeePct;
-  const creatorSharePct = clanker?.feeConfig.creatorSharePct ?? WORD_CLANKER_FALLBACK_CONFIG.creatorSharePct;
-  const baseCreatorFeeRate = (baseFeePct / 100) * (creatorSharePct / 100);
+  const baseCreatorFeeRate = baseFeePct / 100;
 
   let uncollectedUsd: number | null = null;
   let activeClaimedUsd: number | null = null;
-  let allClaimedUsd: number | null = null;
+  let allEarnedUsd: number | null = null;
+  let uncollectedWordUsd: number | null = null;
+  const activeClaimedWeth = clanker
+    ? Math.max(0, clanker.earned.activeRecipientsWeth - clanker.uncollected.totalWeth)
+    : null;
 
-  if (clanker && prices.ethUsd !== null) {
+  if (clanker && activeClaimedWeth !== null && prices.ethUsd !== null) {
     const wethPart = clanker.uncollected.totalWeth * prices.ethUsd;
-    const wordPart =
+    uncollectedWordUsd =
       clanker.uncollected.totalWord === 0
         ? 0
         : prices.wordUsd !== null
           ? clanker.uncollected.totalWord * prices.wordUsd
           : null;
-    if (wordPart !== null) uncollectedUsd = roundCents(wethPart + wordPart);
-    activeClaimedUsd = roundCents(clanker.claimed.activeRecipientsWeth * prices.ethUsd);
-    allClaimedUsd = roundCents(clanker.claimed.totalWeth * prices.ethUsd);
+    if (uncollectedWordUsd !== null) uncollectedUsd = roundCents(wethPart + uncollectedWordUsd);
+    activeClaimedUsd = roundCents(activeClaimedWeth * prices.ethUsd);
+    allEarnedUsd = roundCents(clanker.earned.totalWeth * prices.ethUsd);
   }
 
-  // Clanker's API tracks lifetime claimed fees for WETH (paired token) only, not $WORD.
-  // Using (active claimed WETH + uncollected WETH) - baseline.weth stays invariant across claims.
+  // Clanker's API tracks lifetime fees for WETH (paired token) only, not $WORD.
+  // `earned` already holds the uncollected WETH, so it isn't added here, and a claim changes nothing.
   let newWethSinceBaseline: number | null = null;
   let sinceBaselineUsd: number | null = null;
   if (clanker && ledger.clankerBaseline) {
-    const rawWeth = clanker.claimed.activeRecipientsWeth + clanker.uncollected.totalWeth - ledger.clankerBaseline.weth;
+    const rawWeth = clanker.earned.activeRecipientsWeth - ledger.clankerBaseline.weth;
     newWethSinceBaseline = rawWeth > ZERO_EPS ? rawWeth : 0;
     sinceBaselineUsd =
       newWethSinceBaseline === 0
@@ -639,8 +659,9 @@ export function valueClankerFees(
     newWethSinceBaseline,
     sinceBaselineUsd,
     uncollectedUsd,
+    activeClaimedWeth,
     activeClaimedUsd,
-    allClaimedUsd,
+    allEarnedUsd,
     manualClankerUsd,
     baseCreatorFeeRate,
   };
@@ -670,11 +691,11 @@ export function valueClankerFees(
   }
 
   if (ledger.clankerMode === "all-live") {
-    const known = uncollectedUsd !== null && allClaimedUsd !== null;
+    const known = uncollectedWordUsd !== null && allEarnedUsd !== null;
     return {
       ...base,
       known,
-      countedUsd: known ? roundCents(allClaimedUsd! + uncollectedUsd!) : null,
+      countedUsd: known ? roundCents(allEarnedUsd! + uncollectedWordUsd!) : null,
     };
   }
 

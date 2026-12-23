@@ -206,14 +206,13 @@ describe("billing cycles and cost accrual", () => {
 });
 
 describe("Clanker fees parser", () => {
-  it("parses Clanker v4 fee configuration, deduplicates recipient slots, and separates active vs all claimed WETH", () => {
+  it("parses Clanker v4 fee configuration, deduplicates recipient slots, and separates active vs all earned WETH", () => {
     const parsed = parseClankerFees(SAMPLE_CLANKER_API)!;
     expect(parsed).not.toBeNull();
     expect(parsed.feeConfig.type).toBe("dynamic");
     expect(parsed.feeConfig.baseFeePct).toBe(0.5);
     expect(parsed.feeConfig.maxFeePct).toBe(5);
-    expect(parsed.feeConfig.protocolFeeSharePct).toBe(20);
-    expect(parsed.feeConfig.creatorSharePct).toBe(80);
+    expect(parsed.feeConfig.protocolFeePct).toBe(0.1);
     expect(parsed.feeConfig.sniperStartPct).toBe(60);
     expect(parsed.feeConfig.sniperEndPct).toBe(0);
     expect(parsed.feeConfig.sniperDecaySeconds).toBe(120);
@@ -221,8 +220,8 @@ describe("Clanker fees parser", () => {
     expect(parsed.feeConfig.recipients).toHaveLength(1);
     expect(parsed.feeConfig.recipients[0]).toMatchObject({ bps: 10_000, slots: 4 });
 
-    expect(parsed.claimed.totalWeth).toBeCloseTo(2.0, 6);
-    expect(parsed.claimed.activeRecipientsWeth).toBeCloseTo(1.25, 6);
+    expect(parsed.earned.totalWeth).toBeCloseTo(2.0, 6);
+    expect(parsed.earned.activeRecipientsWeth).toBeCloseTo(1.25, 6);
     expect(parsed.uncollected.totalWeth).toBeCloseTo(0.01, 6);
     expect(parsed.uncollected.totalWord).toBeCloseTo(100_000, 2);
     expect(parsed.recentPayments).toHaveLength(1);
@@ -236,6 +235,27 @@ describe("Clanker fees parser", () => {
   });
 });
 
+describe("the launch-night double count (the owner, 2026-12-22)", () => {
+  // Clanker's real answer that night: `claimed` already held the whole uncollected amount.
+  const night = parseClankerFees({
+    ...SAMPLE_CLANKER_API,
+    claimed: { total: "2900877918028343671", byRecipient: { "0xaee1ee60f8534cbfbbe856feb9655d0c4ed35d38": "1790509041916922790" }, claimCount: 4 },
+    uncollected: { perRecipient: {}, totalPaired: "483548926457709967", totalClanker: "80479532810851400888527724" },
+  })!;
+  const oldLedger = { ...STARTER_FINANCES_LEDGER, clankerBaseline: { asOf: "2026-12-02", weth: 1.3117785947122766 } };
+
+  it("counts the uncollected WETH once, and reads the baseline saved with the double count as the corrected one", () => {
+    const { clanker } = summarizeFinances(financesLedgerOf(oldLedger), night, SHOP_PRELAUNCH, PRICES, "2026-12-22");
+    expect(clanker.newWethSinceBaseline).toBeCloseTo(0.4836, 4); // was 0.9623
+    expect(clanker.activeClaimedWeth).toBeCloseTo(1.306967, 4); // what the wallet's transfers add up to
+  });
+
+  it("leaves a baseline the owner set as it is", () => {
+    const own = { asOf: "2026-12-22", weth: 1.5 };
+    expect(financesLedgerOf({ ...oldLedger, clankerBaseline: own }).clankerBaseline).toEqual(own);
+  });
+});
+
 describe("P&L summary and unknown-is-not-no invariants", () => {
   const clanker: ClankerWordFees = parseClankerFees(SAMPLE_CLANKER_API)!;
 
@@ -243,7 +263,7 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     const ledger: FinancesLedger = {
       version: 1,
       clankerMode: "active-live",
-      clankerBaseline: { asOf: "2026-12-02", weth: 1.26 }, // exact pre-existing active claimed (1.25) + uncollected (0.01) WETH
+      clankerBaseline: { asOf: "2026-12-02", weth: 1.25 }, // the active recipient's lifetime WETH, its 0.01 uncollected included
       costs: STARTER_FINANCES_LEDGER.costs, // $32.10/mo starting 2026-12-02
       manualRevenue: [{ id: "m1", label: "Claim #1", source: "clanker", amountUsd: 50, date: "2026-12-01", notes: "" }],
     };
@@ -259,12 +279,13 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     // New fees after baseline (+0.05 WETH = $100) count in P&L and survive being claimed without changing total
     const clankerAfterSwaps: ClankerWordFees = {
       ...clanker,
-      uncollected: { ...clanker.uncollected, totalWeth: 0.06 }, // 1.25 claimed + 0.06 uncollected = 1.31 WETH (+0.05 over 1.26 baseline)
+      earned: { ...clanker.earned, activeRecipientsWeth: 1.3 }, // Clanker's API raises BOTH figures by the same 0.05
+      uncollected: { ...clanker.uncollected, totalWeth: 0.06 },
     };
     const clankerAfterClaim: ClankerWordFees = {
       ...clanker,
-      claimed: { ...clanker.claimed, activeRecipientsWeth: 1.31 },
-      uncollected: { ...clanker.uncollected, totalWeth: 0 }, // 1.31 claimed + 0 uncollected = 1.31 WETH (same +0.05 delta!)
+      earned: { ...clanker.earned, activeRecipientsWeth: 1.3 },
+      uncollected: { ...clanker.uncollected, totalWeth: 0 }, // claimed: only the uncollected figure falls
     };
     expect(summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clankerAfterSwaps, SHOP_PRELAUNCH, PRICES, "2026-12-02").clanker.countedUsd).toBe(100);
     expect(summarizeFinances({ ...ledger, clankerMode: "since-baseline" }, clankerAfterClaim, SHOP_PRELAUNCH, PRICES, "2026-12-02").clanker.countedUsd).toBe(100);
@@ -275,27 +296,27 @@ describe("P&L summary and unknown-is-not-no invariants", () => {
     expect(sNoBaseline.totalRevenueUsd).toBeNull();
 
     // uncollected = 0.01 * 2000 ($20) + 100k * 0.00005 ($5) = $25
-    // active claimed = 1.25 * 2000 = $2500
-    // all claimed = 2.0 * 2000 = $4000
+    // active earned = 1.25 * 2000 = $2500, of which $20 is the uncollected WETH (claimed: 1.24 WETH)
+    // all earned = 2.0 * 2000 = $4000
     const sActive = summarizeFinances(ledger, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
     expect(sActive.monthlyBurnUsd).toBe(32.1);
     expect(sActive.totalCostsToDateUsd).toBe(32.1);
     expect(sActive.clanker.uncollectedUsd).toBe(25);
-    expect(sActive.clanker.countedUsd).toBe(2525);
-    expect(sActive.totalRevenueUsd).toBe(2525);
-    expect(sActive.netPnlUsd).toBe(2492.9);
-    // $32.10/mo / 30 days / 0.004 base creator rate = $267.50/day
-    expect(sActive.breakEvenDailyWordVolumeUsd).toBe(267.5);
+    expect(sActive.clanker.countedUsd).toBe(2505);
+    expect(sActive.totalRevenueUsd).toBe(2505);
+    expect(sActive.netPnlUsd).toBe(2472.9);
+    // $32.10/mo / 30 days / 0.005 base creator rate = $214/day
+    expect(sActive.breakEvenDailyWordVolumeUsd).toBe(214);
     // $32.10/mo / ($5 * 80% studio split = $4.00) = 9 sales/mo
     expect(sActive.breakEvenShopSalesAt5Usd).toBe(9);
-    // 24h vol $1,000 * 0.004 * 30 = $120/mo
-    expect(sActive.estMonthlyClankerAt24hVolUsd).toBe(120);
+    // 24h vol $1,000 * 0.005 * 30 = $150/mo
+    expect(sActive.estMonthlyClankerAt24hVolUsd).toBe(150);
 
     const sUncol = summarizeFinances({ ...ledger, clankerMode: "uncollected-plus-manual" }, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
     expect(sUncol.clanker.countedUsd).toBe(75); // $25 uncollected + $50 manual
 
     const sAll = summarizeFinances({ ...ledger, clankerMode: "all-live" }, clanker, SHOP_PRELAUNCH, PRICES, "2026-12-02");
-    expect(sAll.clanker.countedUsd).toBe(4025);
+    expect(sAll.clanker.countedUsd).toBe(4005);
 
     const sManual = summarizeFinances({ ...ledger, clankerMode: "manual-only" }, null, SHOP_PRELAUNCH, PRICES, "2026-12-02");
     expect(sManual.clanker.countedUsd).toBe(50);

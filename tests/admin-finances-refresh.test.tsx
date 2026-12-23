@@ -20,8 +20,8 @@ const CLANKER: ClankerWordFees = {
   poolAddress: null,
   deployedAt: null,
   pairedSymbol: "WETH",
-  feeConfig: { type: "dynamic", baseFeePct: 0.5, maxFeePct: null, protocolFeeSharePct: 20, creatorSharePct: 80, sniperStartPct: null, sniperEndPct: null, sniperDecaySeconds: null, recipients: [] },
-  claimed: { totalWeth: 2, activeRecipientsWeth: 2, claimCount: 1, byRecipient: [] },
+  feeConfig: { type: "dynamic", baseFeePct: 0.5, maxFeePct: null, protocolFeePct: 0.1, sniperStartPct: null, sniperEndPct: null, sniperDecaySeconds: null, recipients: [] },
+  earned: { totalWeth: 2, activeRecipientsWeth: 2, byRecipient: [] },
   uncollected: { totalWeth: 0.1, totalWord: 0, perRecipient: [] },
   recentPayments: [],
 };
