@@ -320,11 +320,12 @@ export function CopyButton({ text, label = "Copy", small }: { text: string; labe
   );
 }
 
-export function RefreshButton({ onClick, loading }: { onClick: () => void; loading?: boolean }) {
+/** `loading` spins it (and disables it); `disabled` alone holds it still, while something else is at work. */
+export function RefreshButton({ onClick, loading, disabled }: { onClick: () => void; loading?: boolean; disabled?: boolean }) {
   return (
     <button
       onClick={onClick}
-      disabled={loading}
+      disabled={loading || disabled}
       aria-label="Refresh"
       className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-ink bg-paper active:translate-y-[1px] disabled:opacity-50"
     >

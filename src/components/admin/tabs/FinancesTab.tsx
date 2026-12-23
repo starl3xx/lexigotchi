@@ -419,7 +419,7 @@ export function FinancesTab() {
           </div>
           {/* `data` is whichever answer is newer, so a save just made stays on screen if this fails. It waits
               for a save in flight, whose answer would clear this refresh's failure. */}
-          <RefreshButton onClick={() => api.reload(true)} loading={api.loading || saving} />
+          <RefreshButton onClick={() => api.reload(true)} loading={api.loading} disabled={saving} />
         </div>
       </div>
 

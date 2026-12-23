@@ -96,6 +96,7 @@ describe("the Finances refresh", () => {
     expect(refresh.disabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Save starter ledger" }));
     expect(refresh.disabled).toBe(true);
+    expect(refresh.innerHTML).not.toContain("animate-spin"); // it is waiting, not refreshing
   });
 
   it("says when Clanker's fees are old ones, and nothing when they are a minute's cache", async () => {
