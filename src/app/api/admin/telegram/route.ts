@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkAdmin, refusalBody } from "@/lib/admin/serverAuth";
-import { MESSAGE_MAX, chatMemberCount, pollError, sendMessage, sendPoll, telegramConfigured } from "@/lib/telegram";
+import { MESSAGE_MAX, chatMemberCount, marked, pollError, sendMessage, sendPoll, telegramConfigured } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,7 +40,8 @@ const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").
  * boundary. A wallet session for an allowlisted wallet, or an allowlisted Farcaster FID;
  * `NEXT_PUBLIC_ADMIN_OPEN` does NOT open it in production (lib/admin/serverAuth.ts).
  *
- * The words go out as typed, with no parse mode and no link preview. Anything Telegram would
+ * The words go out as typed, with no parse mode and no link preview; in a message, `**bold**` and
+ * `` `code` `` are the two marks that become formatting (`marked`, lib/telegram). Anything Telegram would
  * refuse is refused here first, with the reason. A send that fails answers 502 with Telegram's own
  * words; nothing is retried, because after a timeout the post may already be in the group.
  */
@@ -54,10 +55,10 @@ export async function POST(req: Request) {
   const chatId = process.env.TELEGRAM_CHAT_ID!;
   try {
     if (body?.kind === "message") {
-      const text = clean(body.text);
+      const { text, bold, code } = marked(clean(body.text));
       if (!text) return refuse("There is nothing to send.");
       if (text.length > MESSAGE_MAX) return refuse(`The message is ${text.length} characters (Telegram takes ${MESSAGE_MAX}).`);
-      await sendMessage(chatId, text);
+      await sendMessage(chatId, text, { bold, code });
     } else if (body?.kind === "poll") {
       const poll = {
         question: clean(body.question),
