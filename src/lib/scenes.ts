@@ -39,8 +39,7 @@
  *   Tuesday we'll redeploy with all 6 in the shop ($5, unlimited)." Since the reset of 2026-12-02, Base
  *   Sepolia's Shop lists five (no supply limit), and the Gondola is switched off (the owner, that
  *   day: "let's not release gondola in the shop yet"). On 2026-12-23 the owner approved the
- *   Gondola and Harbor Sunset, $5 each. Until Base mainnet's Shop lists the two, nobody can get
- *   them and nothing a player reads names them (tests/faces-not-out-yet.test.ts). A bought face is the PROFILE's, for every word it holds,
+ *   Gondola and Harbor Sunset, $5 each. Base mainnet's Shop lists all seven. A bought face is the PROFILE's, for every word it holds,
  *   and never the word's: a word that is sold reaches its buyer on the stock card.
  * - **Given by mail, never sold** (GIFT_SCENES): Holidays 2026 and New Year 2027. A profile has one
  *   only when the owner's console GAVE it (decisions.md #77, part 4: lib/inbox/gifts, table

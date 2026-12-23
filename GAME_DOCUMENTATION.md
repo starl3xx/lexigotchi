@@ -373,14 +373,13 @@ A staked word's care state is a function of days since last fed:
   count is the words the player spelled themselves, across their profile's wallets, each word once:
   a bought word never counts, and a spelled word still counts after it is dissolved or sold.
   Picture Day, Summer, Fall, and Winter are retired (the retired id `winter` is not Winter Hill's
-  `winterhill`). Six faces are the Shop's (decisions.md #41, #86): Outer Space, the Sea Floor, Night
-  Rooftop, the Zen Garden, Synthwave, and the Gondola. One is a player's only once their profile buys
+  `winterhill`). Seven faces are the Shop's (decisions.md #41, #86, #144): Outer Space, the Sea Floor, Night
+  Rooftop, the Zen Garden, Synthwave, the Gondola, and Harbor Sunset. One is a player's only once their profile buys
   it, for every word they hold, and never the word's (a sold word reaches its buyer on the stock
-  face). Base mainnet's Shop lists five of them (5 USDC each, no supply limit); the Gondola is
-  switched off, so nobody can get it and nothing a player reads names it. A bought face is a
+  face). Base mainnet's Shop lists all seven (5 USDC each, no supply limit). A bought face is a
   Cosmetics token in the buyer's wallet (`tests/faces-not-out-yet.test.ts`). Holidays 2026
   is gift-only: minted as Cosmetics token ID 1001 to qualifying beta testers on December 22, 2026
-  (decisions.md #77) and never sold in the Shop. The sixteen faces that are
+  (decisions.md #77) and never sold in the Shop. The eighteen faces that are
   places are locked drawings, each held to the picture the owner approved
   (`tests/face-pins.test.ts`). Three of them have ground that curves UP to both sides (the Zen
   Garden's bridge, the Gondola's deck, the Telephone Wire's cable), so the outer letters stand
