@@ -15,6 +15,8 @@ paths:
   - "src/app/manifest.ts"
   - "src/components/game/useWebPush.ts"
   - "src/components/game/ReminderToggle.tsx"
+  - "src/components/game/AddAppHost.tsx"
+  - "src/components/game/WebRemindersHost.tsx"
   - "src/components/game/ReminderChoices.tsx"
   - "tests/notify*"
   - "tests/web-push*"
@@ -157,3 +159,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `EMAIL_FROM`. Switched on in production 2026-11-24 with profiles and X; the landing page reads
   `xEnabled()`/`emailEnabled()` on the server, so its X door and "email optional" copy follow the
   switches, while `docs-site/` describes them as on.
+- **The add-the-app nudge in Farcaster** (`components/game/AddAppHost.tsx`; `WebRemindersHost` is the
+  open web's): after the first mint, and once more on a later visit when a word is staked or woken
+  (starl3xx, 2026-12-23). Twice at most, ever, never twice in a visit, and never to a player who has
+  added it (`tests/add-app-host.test.tsx`).

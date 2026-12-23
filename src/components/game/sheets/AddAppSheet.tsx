@@ -1,8 +1,7 @@
 "use client";
 /**
- * AddAppSheet — the one-time "add Lexigotchi to your apps" nudge, shown the first time a player
- * mints (a free daily letter or a pack) from inside a Farcaster client. Opened by AddAppHost, which
- * also persists the "prompted" flag so it never nags twice. Adding lets Farcaster nudge the player
+ * AddAppSheet — the "add Lexigotchi to your apps" nudge inside a Farcaster client. Opened by
+ * AddAppHost, which says when (twice at most, ever) and remembers it. Adding lets Farcaster nudge the player
  * before they miss a daily or let a word go hungry.
  */
 import { useState } from "react";
