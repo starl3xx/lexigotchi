@@ -26,7 +26,7 @@ vi.mock("@/lib/db/telegramLinks", () => {
       fail();
       const code = `code_${db.codes.size + 1}-abcdefghijklmnop`;
       db.codes.set(code, { account: account.toLowerCase(), used: false });
-      return { code, expiresAt: new Date("2026-11-27T10:15:00Z") };
+      return { code, madeAt: new Date("2026-11-27T10:00:00Z"), expiresAt: new Date("2026-11-27T10:15:00Z") };
     },
     consumeTelegramCode: async (code: string) => {
       fail();
@@ -53,7 +53,7 @@ vi.mock("@/lib/db/telegramLinks", () => {
       if (db.missing) return null;
       fail();
       const l = db.links.get(account.toLowerCase());
-      return l ? { account: account.toLowerCase(), telegramId: l.telegramId, name: l.name, linkedAt: new Date() } : null;
+      return l ? { account: account.toLowerCase(), telegramId: l.telegramId, name: l.name, linkedAt: new Date(LINKED_AT) } : null;
     },
     telegramChats: async (accounts: readonly string[]) => {
       if (db.missing) return new Map();
@@ -89,6 +89,7 @@ vi.mock("@/lib/profile/session", async (orig) => ({ ...(await orig<typeof import
 const limits = vi.hoisted(() => ({ refuse: new Set<string>() }));
 vi.mock("@/lib/ratelimit", () => ({ allow: async (kind: string) => !limits.refuse.has(kind) }));
 
+const LINKED_AT = "2026-11-27T10:05:00.000Z";
 const ACCOUNT = "0xabc0000000000000000000000000000000000001";
 const env = { TELEGRAM_BOT_TOKEN: "123:test", TELEGRAM_CHAT_ID: "-1005000000001", TELEGRAM_WEBHOOK_SECRET: "hook-secret" };
 
@@ -253,7 +254,7 @@ describe("the profile's Telegram route", () => {
     const res = await POST(call("POST"));
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.json();
-    expect(body).toMatchObject({ ok: true, expiresAt: "2026-11-27T10:15:00.000Z" });
+    expect(body).toMatchObject({ ok: true, madeAt: "2026-11-27T10:00:00.000Z", expiresAt: "2026-11-27T10:15:00.000Z" });
     const url = new URL(body.url);
     expect(`${url.origin}${url.pathname}`).toBe("https://t.me/lexigotchi_bot");
     const code = url.searchParams.get("start")!;
@@ -268,7 +269,7 @@ describe("the profile's Telegram route", () => {
     db.links.set(ACCOUNT, { telegramId: 555, name: "ann_plays" });
     db.codes.set("code-0123456789abcdef", { account: ACCOUNT, used: false });
     const got = await (await GET(call("GET"))).json();
-    expect(got).toEqual({ ok: true, linked: { name: "ann_plays", tagged: true } });
+    expect(got).toEqual({ ok: true, linked: { name: "ann_plays", tagged: true, linkedAt: LINKED_AT } });
     expect(JSON.stringify(got)).not.toMatch(/555|code-/);
     expect(await (await DELETE(call("DELETE"))).json()).toEqual({ ok: true, linked: null });
     expect(db.links.size).toBe(0);
@@ -278,15 +279,15 @@ describe("the profile's Telegram route", () => {
     const { GET, PUT } = await import("@/app/api/profile/telegram/route");
     db.links.set(ACCOUNT, { telegramId: 555, name: "ann_plays" });
     const put = (body: unknown) => PUT(new Request("http://localhost/api/profile/telegram", { method: "PUT", body: JSON.stringify(body) }));
-    expect(await (await put({ tagged: false })).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: false } });
+    expect(await (await put({ tagged: false })).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: false, linkedAt: LINKED_AT } });
     expect(tags.off.has(ACCOUNT)).toBe(true);
-    expect(await (await GET(call("GET"))).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: false } });
-    expect(await (await put({ tagged: true })).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: true } });
+    expect(await (await GET(call("GET"))).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: false, linkedAt: LINKED_AT } });
+    expect(await (await put({ tagged: true })).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: true, linkedAt: LINKED_AT } });
     // Only true or false.
     for (const body of [{}, { tagged: "no" }, null]) expect((await put(body)).status).toBe(400);
     // A choice that can't be read is unknown (the card hides the switch), never "on".
     tags.broken = true;
-    expect(await (await GET(call("GET"))).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: null } });
+    expect(await (await GET(call("GET"))).json()).toEqual({ ok: true, linked: { name: "ann_plays", tagged: null, linkedAt: LINKED_AT } });
     tags.broken = false;
     // Without a session, nothing changes.
     session.account = null;

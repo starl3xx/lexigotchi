@@ -22,7 +22,7 @@
  * The row is rendered only where linking works (useProfile `telegramEnabled`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { countStep } from "@/lib/analytics";
 import { TELEGRAM_GROUP_URL } from "@/lib/site";
 import { Button } from "./primitives";
@@ -55,6 +55,8 @@ interface Linked {
   name: string;
   /** May the bot tag them on leaderboards; null (or absent, from an older server) when unknown. */
   tagged?: boolean | null;
+  /** When it was linked, by the server (absent from an older one). */
+  linkedAt?: string;
 }
 
 export function TelegramRow({ p }: { p: TelegramRowProfile }) {
@@ -63,7 +65,7 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** The link to open, once the server has made one, and when it stops working: the player is on their way to Telegram. */
-  const [link, setLink] = useState<{ url: string; expiresAt: number } | null>(null);
+  const [link, setLink] = useState<{ url: string; madeAt?: string; expiresAt: number } | null>(null);
   // A link works for a quarter of an hour. Past that, the card stops asking and offers a fresh one.
   useEffect(() => {
     if (!link) return;
@@ -90,39 +92,27 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
   });
   const linked = q.data ?? null;
   // Linked: the link did its job. Forget it, or its expiry would fire later and say "expired"
-  // under "Linked to …" (Bugbot on #269).
+  // under "Linked to …" (Bugbot on #269). Counted only when the server says the account was linked
+  // after this link was made: an older link that is read late was not just turned on (Bugbot on #665).
   useEffect(() => {
-    if (linked) setLink(null);
-  }, [linked]);
-  // A link was just made: ask afresh, before the player can reach Telegram, so a kept "not linked" from
-  // an earlier look isn't the last word before the link lands (Bugbot on #665).
-  const { refetch } = q;
-  useEffect(() => {
-    if (link && p.sessionToken) void refetch({ cancelRefetch: false });
-  }, [link, p.sessionToken, refetch]);
-  // Counted only for a link made here, after the server had said "not linked" for this wallet while the
-  // row was up: an older link that is read late, or a kept answer, was not just turned on (Bugbot on #665).
-  const unlinked = useRef<string | null>(null);
-  useEffect(() => {
-    if (q.data === null && q.isFetchedAfterMount) unlinked.current = p.address;
-    if (!linked || !link || unlinked.current !== p.address) return;
-    unlinked.current = null;
-    countStep("remindersOn", { by: "telegram" });
-  }, [q.data, q.isFetchedAfterMount, linked, link, p.address]);
+    if (!linked || !link) return;
+    setLink(null);
+    if (link.madeAt && linked.linkedAt && Date.parse(linked.linkedAt) >= Date.parse(link.madeAt)) countStep("remindersOn", { by: "telegram" });
+  }, [linked, link]);
 
   /** One call to the profile's Telegram route, with the session (asking for the sign-in if there is none). */
   const call = async (
     method: "POST" | "PUT" | "DELETE",
     body?: unknown,
-  ): Promise<{ url?: string; expiresAt?: string; linked?: Linked | null; error?: string; token?: string }> => {
+  ): Promise<{ url?: string; madeAt?: string; expiresAt?: string; linked?: Linked | null; error?: string; token?: string }> => {
     const token = await p.ensureToken();
     if (!token) return { error: "no_session" };
     try {
       const headers: Record<string, string> = { [SESSION_HEADER]: token };
       if (body !== undefined) headers["content-type"] = "application/json";
       const r = await fetch("/api/profile/telegram", { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-      const d = (await r.json().catch(() => null)) as { ok?: boolean; error?: string; url?: string; expiresAt?: string; linked?: Linked | null } | null;
-      return d?.ok ? { url: d.url, expiresAt: d.expiresAt, linked: d.linked, token } : { error: d?.error ?? "failed" };
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; error?: string; url?: string; madeAt?: string; expiresAt?: string; linked?: Linked | null } | null;
+      return d?.ok ? { url: d.url, madeAt: d.madeAt, expiresAt: d.expiresAt, linked: d.linked, token } : { error: d?.error ?? "failed" };
     } catch {
       return { error: "failed" };
     }
@@ -134,7 +124,7 @@ export function TelegramRow({ p }: { p: TelegramRowProfile }) {
     const r = await call("POST");
     setBusy(false);
     const until = r.expiresAt ? Date.parse(r.expiresAt) : NaN;
-    if (r.url) setLink({ url: r.url, expiresAt: Number.isFinite(until) ? until : Date.now() + LINK_LIFE_MS });
+    if (r.url) setLink({ url: r.url, madeAt: r.madeAt, expiresAt: Number.isFinite(until) ? until : Date.now() + LINK_LIFE_MS });
     else setNote(ERRORS[r.error ?? ""] ?? FAILED);
   };
   const unlink = async () => {
