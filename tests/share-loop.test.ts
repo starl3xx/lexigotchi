@@ -5,9 +5,12 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { LOOP_SECONDS, loopPose } from "@/components/cards/loop/loopRenderer";
 import { showcaseBackPath, CARD_LOOK } from "@/lib/showcase";
+
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
 
 describe("the card's turn", () => {
   it("shows the scene, turns over, shows the back, and comes home", () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   addressOf,
   maybeAddressOf,
@@ -9,8 +9,11 @@ import {
 } from "@/lib/onchain/addresses";
 import { NETWORK } from "@/lib/onchain/network";
 
-// Under test NEXT_PUBLIC_CHAIN_ID is unset, so the active network is Base MAINNET, whose registry
-// is still all-null. That makes this the mainnet-safety test: nothing may resolve to an address.
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
+
+// Under test NEXT_PUBLIC_CHAIN_ID is unset, so the active network is Base MAINNET, here with a registry
+// that is all-null. That makes this the mainnet-safety test: nothing may resolve to an address.
 describe("address resolution on the default (mainnet) build", () => {
   it("is resolving against mainnet", () => {
     expect(NETWORK.id).toBe(8453);

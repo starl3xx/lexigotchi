@@ -15,6 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sepoliaFile from "../config/deployments.base-sepolia.json";
 import mainnetFile from "../config/deployments.json";
 
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
+
 type Registry = typeof import("@/lib/admin/deployments");
 
 async function registry(chainId: "8453" | "84532"): Promise<Registry> {

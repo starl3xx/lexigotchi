@@ -32,6 +32,9 @@ import { wordTier } from "@/lib/economy";
 import { THEMES, themeForPeriod } from "@/lib/themes";
 import { tokenIdOf } from "@/lib/onchain/tokenId";
 
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
+
 HELD.block = wordsByTier(wordTier("CRANE")).filter((w) => w !== "CRANE").slice(0, 5);
 const OFFERED: ReadonlySet<string> = new Set(WORDS.filter((w) => !HELD.block.includes(w)));
 /** CRANE's tier, counted among the words on offer. */

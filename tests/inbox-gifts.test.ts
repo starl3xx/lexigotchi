@@ -13,6 +13,9 @@ import { newCount, noteKey, openedKey, pruneSeen, seenNow, todosOf } from "@/com
 import { sceneSale, shopSceneOffer } from "@/lib/shop/scenes";
 import { shopScenesFrom } from "@/components/game/useShop";
 
+// These tests are about a network with no contracts (tests/helpers/practiceRegistry).
+vi.mock("../config/deployments.json", async (orig) => (await import("./helpers/practiceRegistry")).practiceRegistry(orig));
+
 const listed = new Set(["space"]);
 
 describe("what can be sent", () => {
