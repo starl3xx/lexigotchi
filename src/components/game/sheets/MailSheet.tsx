@@ -667,7 +667,7 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
                       title={`See rarity and Market listings for ${nearMiss.word}`}
                       className="inline-flex flex-wrap items-center justify-center gap-2 rounded-xl px-2.5 py-1 hover:bg-ink/5"
                     >
-                      <span className="font-display text-lg font-extrabold tracking-wider text-ink">{nearMiss.word}</span>
+                      <span className="font-display text-lg font-extrabold tracking-wide text-ink">{nearMiss.word}</span>
                       <TierBadge tier={nearMiss.tier} />
                     </button>
                     <p className="text-xs text-ink/70">

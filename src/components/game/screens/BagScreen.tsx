@@ -387,7 +387,7 @@ function BagLetter(props: { char: string; upper?: boolean; count: number; lookin
         <LetterTile {...tileProps} size={68} />
       </div>
       {label && (
-        <span className="mt-1 whitespace-nowrap text-center text-[10px] font-bold leading-none text-teal-ink">
+        <span className="mt-1 whitespace-nowrap text-center text-[10px] font-medium leading-none text-teal-ink">
           {label}
         </span>
       )}

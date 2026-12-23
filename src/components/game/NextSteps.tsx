@@ -121,7 +121,7 @@ export function NextSteps() {
       )}
       {faceNudge && (
         <div className={`${visible.length > 0 ? "mt-2.5 border-t-2 border-ink/10 pt-2.5" : "pt-1"} flex items-center justify-between gap-3 text-xs`}>
-          <p className="min-w-0 leading-snug text-ink/80">
+          <p className="min-w-0 leading-snug text-ink/70">
             <strong className="font-display text-ink">{faceNudge.current} of {faceNudge.target} words spelled.</strong>{" "}
             Spell 1 more to unlock {faceNudge.faceList}.
           </p>
@@ -132,7 +132,7 @@ export function NextSteps() {
       )}
       {holoNudge && (
         <div className={`${visible.length > 0 ? "mt-2.5 border-t-2 border-ink/10 pt-2.5" : "pt-1"} flex items-center justify-between gap-3 text-xs`}>
-          <p className="min-w-0 leading-snug text-ink/80">
+          <p className="min-w-0 leading-snug text-ink/70">
             <strong className="font-display text-ink">{holoNudge.word}</strong> is at Gilded 4: one step from Holographic.
           </p>
           <Button size="sm" variant="ghost" onClick={() => openWord(holoNudge.word)}>

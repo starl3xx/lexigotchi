@@ -162,13 +162,13 @@ export function WelcomeBackBanner() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss welcome back card"
-          className="grid size-8 shrink-0 place-items-center rounded-full text-ink/60 hover:bg-ink/10 hover:text-ink"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-ink/70 hover:bg-ink/10 hover:text-ink"
         >
           <X size={16} weight="bold" />
         </button>
       </div>
 
-      <ul className="mt-2.5 space-y-1 border-y border-ink/15 py-2 text-xs text-ink/80">
+      <ul className="mt-2.5 space-y-1 border-y border-ink/15 py-2 text-xs text-ink/70">
         {state.potsKnown && (
           <li className="flex items-baseline justify-between gap-3">
             <span className="text-ink/70">Daily jackpot</span>

@@ -146,6 +146,8 @@ describe("who draws a word's tiles", () => {
       // Each tag up to its own end: a prop like `linkLeft={i > 0}` holds a `>`, so the tag is read to its `/>`.
       for (const m of src.matchAll(/<(TileCharacter|OgTile)\b/g)) {
         const tag = src.slice(m.index, src.indexOf("/>", m.index) + 2);
+        // the milestone picture's loose letters spell no word of the game: their rarities are typed there, as decoration
+        if (f === "src/app/_og/milestonePicture.tsx" && /\btier=\{i === 3 \? "Rare" : "Common"\}/.test(tag)) continue;
         const tier = /\btier=\{([^}]*)\}/.exec(tag);
         if (!tier) continue; // no rarity: a loose letter, an example
         seen++;

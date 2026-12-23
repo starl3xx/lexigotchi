@@ -184,7 +184,7 @@ export function TablePollCard() {
                       <span className="truncate">{opt.label}</span>
                       {won && <Pill tone="gold">Winner</Pill>}
                     </span>
-                    <span className="relative shrink-0 text-xs font-bold tabular-nums text-ink/80">
+                    <span className="relative shrink-0 text-xs font-medium tabular-nums text-ink/70">
                       {isBusy ? "Saving…" : showBars ? `${opt.pct}%` : null}
                     </span>
                   </button>

@@ -26,6 +26,8 @@ vi.mock("@/lib/sound", () => ({
   play: (cue: string, o: { rate?: number } = {}) => void played.push({ cue, rate: o.rate }),
 }));
 vi.mock("@/components/game/useMyName", () => ({ useMyName: () => null }));
+// who may take the free letters is the wallet's and the profile's to say (tests/starter-and-reminders.test.tsx)
+vi.mock("@/components/game/DailyUnlock", () => ({ useDailyEligibility: () => ({ eligible: false, checking: false }), DailyUnlock: () => null }));
 vi.mock("@/components/game/useWorld", () => ({ useWorld: () => ({ data: undefined, isPending: false }), useMyWallets: () => new Set<string>(), shortAddress: (a: string) => a }));
 vi.mock("@/components/game/useLetterSupply", () => ({ useLetterSupply: () => ({ data: undefined }) }));
 // The words the game offers (GET /api/dictionary/words, decisions.md #111): every word, here.

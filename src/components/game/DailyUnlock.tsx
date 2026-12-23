@@ -74,7 +74,7 @@ export function DailyUnlock() {
         </div>
       </div>
       {xNotEligible && linkedX && (
-        <p className="rounded-lg border border-ink/15 bg-paper px-2.5 py-1.5 text-xs leading-snug text-ink/75">
+        <p className="rounded-lg border border-ink/15 bg-paper px-2.5 py-1.5 text-xs leading-snug text-ink/70">
           {xUnlockDate ? (
             <>
               Your linked X account (@{linkedX.username}) unlocks free letters on{" "}
