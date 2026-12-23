@@ -14,7 +14,7 @@
  */
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
-import { gameNotes, giftFaces, walletLinks, walletSightings } from "./schema";
+import { gameNotes, giftFaces, profiles, walletLinks, walletSightings } from "./schema";
 import { isMissingTable } from "./profiles";
 import { loadLinkMapStrict } from "./walletLinks";
 import { itemMetadata } from "./shop";
@@ -36,6 +36,21 @@ export async function activeAccounts(days = ACTIVE_DAYS): Promise<string[]> {
   if (rows.length === 0) return [];
   const links = await loadLinkMapStrict();
   return [...new Set(rows.map((r) => links.accountOf(r.address.toLowerCase())))].sort();
+}
+
+/**
+ * Every profile that has ever connected: one with a wallet the game saw, or a profile row (sightings
+ * began after profiles did, so a row can stand with no sighting). Their accounts, lowercase, sorted,
+ * one a profile. Throws on a database error: never "nobody".
+ */
+export async function everyAccount(): Promise<string[]> {
+  const [seen, made] = await Promise.all([
+    getDb().select({ address: walletSightings.address }).from(walletSightings),
+    getDb().select({ address: profiles.address }).from(profiles),
+  ]);
+  if (seen.length + made.length === 0) return [];
+  const links = await loadLinkMapStrict();
+  return [...new Set([...seen, ...made].map((r) => links.accountOf(r.address.toLowerCase())))].sort();
 }
 
 /** The faces the Shop lists now (a `shop_items` row of kind "scene"): never giftable. Throws on a database error. */
@@ -103,7 +118,7 @@ export class MailboxNotReady extends Error {
 
 const CHUNK = 500;
 
-/** Send it: a note to everyone, or a note and its face to every active profile, in one transaction. */
+/** Send it: a note to everyone, or a note and its face to every active profile (or, with `everyone`, every one that ever connected), in one transaction. */
 export async function sendToMailboxes(m: Mailing): Promise<SendResult> {
   const build = currentBuild();
   const noteId = noteIdOf(m.sendId);
@@ -117,7 +132,7 @@ export async function sendToMailboxes(m: Mailing): Promise<SendResult> {
       return { to: "all", notes: kept.length, faces: 0 };
     }
     const face = m.face;
-    const accounts = await activeAccounts();
+    const accounts = m.everyone ? await everyAccount() : await activeAccounts();
     let notes = 0;
     let faces = 0;
     await getDb().transaction(async (tx) => {

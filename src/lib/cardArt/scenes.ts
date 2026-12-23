@@ -34,6 +34,7 @@ import { bedtime } from "./faces/bedtime";
 import { bookshelf } from "./faces/bookshelf";
 import { gondola } from "./faces/gondola";
 import { holidays2026 } from "./faces/holidays2026";
+import { newyear2027 } from "./faces/newyear2027";
 import { marquee } from "./faces/marquee";
 import { rooftop } from "./faces/rooftop";
 import { seafloor } from "./faces/seafloor";
@@ -158,7 +159,7 @@ export function darkStock(L: CardLook): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The places: sixteen faces, each a drawing of its own in ./faces. The owner locked each as a
+// The places: seventeen faces, each a drawing of its own in ./faces. The owner locked each as a
 // final design, and tests/face-pins.test.ts holds each to the picture he approved, character for
 // character. So a drawing there changes only with his word, and then its pin changes in the same
 // commit.
@@ -170,7 +171,7 @@ export function darkStock(L: CardLook): string {
 //
 // Seven more, each locked on its own a day later (2026-11-29; the pins quote him face by face):
 // the Writer's Desk, Bedtime, Winter Hill, the Telephone Wire, the Zen Garden, Synthwave, and the
-// Gondola. lib/scenes says who has which.
+// Gondola. And New Year 2027 (2026-12-23), to be given. lib/scenes says who has which.
 // ---------------------------------------------------------------------------------------------
 
 // Standing on a curve (./faceParts says how). Each face draws its ground as the very circle the
@@ -243,7 +244,7 @@ export function frame(L: CardLook, tier: Tier): string {
  *  light (its own file says where the light is): Bedtime (a night-blue wall and a window with the
  *  moon in it), Winter Hill (a navy sky under the northern lights), and Synthwave (an aubergine
  *  dusk over a dark plane). */
-export const DARK_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["darkstock", "space", "rooftop", "marquee", "bedtime", "winterhill", "synthwave"]);
+export const DARK_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["darkstock", "space", "rooftop", "marquee", "bedtime", "winterhill", "synthwave", "newyear2027"]);
 
 /** Faces that are pale all over (the light stock card: grey engraving on paper). The card's light
  *  is drawn in light lines (./light), which show on such a face only by breaking the engraving
@@ -328,6 +329,7 @@ const ART: Record<SceneId, (L: CardLook) => string> = {
   synthwave: () => synthwave(),
   gondola: () => gondola(),
   holidays2026: () => holidays2026(),
+  newyear2027: () => newyear2027(),
 };
 
 /**

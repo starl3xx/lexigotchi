@@ -107,7 +107,7 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   from testnet `word_sets` and Merkle roots, never logs words, and `themed` buckets have
   `blockOnPitch` structurally forced `false`. **Card Studio** (`tabs/CardStudioTab.tsx`,
   `/api/admin/card-studio/render`, pure `lib/admin/cardStudio.ts`): marketing/promo card builder
-  supporting any 1–10 letter word (dictionary or custom), per-letter casing, all 18 card faces,
+  supporting any 1–10 letter word (dictionary or custom), per-letter casing, all 19 card faces,
   any rarity or plain house card, ascension 0–5, moods/poses, custom collab colors + seal stamp,
   custom card back details, PNG downloads (X, Farcaster, Square, Bare Front, Card Back), and
   6-second 3D MP4 videos via `makeLoop`. Its collab presets read `/api/admin/sets?view=looks` (each

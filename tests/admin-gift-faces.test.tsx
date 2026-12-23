@@ -48,6 +48,7 @@ describe("the rules", () => {
   it("offer the bonus faces and every Shop face, and nothing that isn't a face", () => {
     expect(giftChoices(ITEMS).map((c) => [c.id, c.name, c.from, c.maxSupply])).toEqual([
       [1001, "Holidays 2026", "bonus", 0],
+      [1002, "New Year 2027", "bonus", 0],
       [1, "Outer Space", "shop", 0],
       [2, "Sea Floor", "shop", 25],
     ]);

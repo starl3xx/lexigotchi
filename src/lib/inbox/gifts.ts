@@ -7,6 +7,9 @@
  * - **A note with a card face** goes to the ACTIVE players (A-A: a profile that connected to the
  *   game in the last 30 days), taken when it is sent, one a profile. The face is theirs from that
  *   moment (G-A), whether or not they ever open the mail; opening is the ceremony.
+ * - **Or to EVERYONE who has ever connected** (`everyone`; the owner, 2026-12-23, of the New Year
+ *   face: "we'll send it to any wallet that's connected to the game"): every profile with a wallet
+ *   the game ever saw, however long ago it last played, as they are when it is sent.
  * - **Which faces can be given** (GIVABLE_FACES): a gift-only face, always (lib/scenes
  *   GIFT_SCENES: Holidays 2026 is never sold, so nothing can stand beside it); and a face the game
  *   sells (SHOP_SCENES) that the Shop doesn't list now. A listed face is refused: a gift must never
@@ -35,6 +38,8 @@ export interface Mailing {
   body: string;
   /** A card face to give, or null for a note only. */
   face: SceneId | null;
+  /** With a face: give it to every profile that has ever connected, in place of the active ones. */
+  everyone?: true;
 }
 
 /** A face as the console offers it: whether it can be given, and if not, why. */
@@ -90,7 +95,7 @@ export interface SentMailing {
 }
 
 /** What is wrong with a send, in the console's words, or null when it can go. */
-export function mailingProblem(m: { sendId?: unknown; title?: unknown; body?: unknown; face?: unknown }, listed: ReadonlySet<string>): string | null {
+export function mailingProblem(m: { sendId?: unknown; title?: unknown; body?: unknown; face?: unknown; everyone?: unknown }, listed: ReadonlySet<string>): string | null {
   if (!isSendId(m.sendId)) return "This send has no id. Reload the tab and try again.";
   const title = typeof m.title === "string" ? m.title.trim() : "";
   const body = typeof m.body === "string" ? m.body.trim() : "";
@@ -98,6 +103,9 @@ export function mailingProblem(m: { sendId?: unknown; title?: unknown; body?: un
   if (title.length > TITLE_MAX) return `The title is ${title.length} characters (${TITLE_MAX} at most).`;
   if (!body) return "Say something under the title.";
   if (body.length > BODY_MAX) return `The note is ${body.length} characters (${BODY_MAX} at most).`;
+  // Refused rather than dropped without a word: a send that lost it would go to other people.
+  if (m.everyone != null && m.everyone !== true) return "Who gets it isn't clear. Reload the tab and try again.";
+  if (m.everyone && m.face == null) return "A note with no face goes to everyone already: choose who gets it only for a face.";
   if (m.face == null) return null;
   const face = giftableFaces(listed).find((f) => f.id === m.face);
   if (!face) return "That isn't a card face the game can give.";
@@ -106,6 +114,12 @@ export function mailingProblem(m: { sendId?: unknown; title?: unknown; body?: un
 }
 
 /** A send the route has checked: trimmed, with its face or none. */
-export function mailingOf(m: { sendId: string; title: string; body: string; face?: unknown }): Mailing {
-  return { sendId: m.sendId, title: m.title.trim(), body: m.body.trim(), face: (GIVABLE_FACES as readonly string[]).includes(m.face as string) ? (m.face as SceneId) : null };
+export function mailingOf(m: { sendId: string; title: string; body: string; face?: unknown; everyone?: unknown }): Mailing {
+  return {
+    sendId: m.sendId,
+    title: m.title.trim(),
+    body: m.body.trim(),
+    face: (GIVABLE_FACES as readonly string[]).includes(m.face as string) ? (m.face as SceneId) : null,
+    ...(m.everyone === true ? { everyone: true as const } : {}),
+  };
 }

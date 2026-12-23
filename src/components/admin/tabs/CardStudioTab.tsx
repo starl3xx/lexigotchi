@@ -3,7 +3,7 @@
  * /admin Card Studio — marketing & promo card workbench.
  *
  * Lets the operator create cards with ANY 1–10 letter word (dictionary or custom), individual
- * letter casing, ALL 18 card faces (including unreleased/gift faces), any rarity tier or plain
+ * letter casing, ALL 19 card faces (including unreleased/gift faces), any rarity tier or plain
  * house card, any ascension stage (0–5), letter mood & pose (Awake, Sleepy, Asleep, Arms up),
  * custom collab colors + seal stamp, custom card number & back ledger, and download:
  *   - High-res PNGs (X 1200×630, Farcaster 1200×800, Square 2048×2048, Bare Front, Card Back)
@@ -1060,7 +1060,7 @@ export function CardStudioTab() {
             </div>
           </AdminCard>
 
-          {/* 2. CARD FACE (ALL 18 SCENES) */}
+          {/* 2. CARD FACE (ALL 19 SCENES) */}
           <AdminCard title={`2. Card face (${SCENE_IDS.length} total)`}>
             <div className="space-y-3">
               {SCENE_GROUPS.map((group) => (

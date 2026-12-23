@@ -2,7 +2,8 @@
 /**
  * Send to every mailbox, from the Broadcast tab (decisions.md #77, part 4; `/api/admin/inbox`, gated
  * on the server like Players). A note to everyone, or a note and a card face to every ACTIVE player
- * (a profile that connected in the last 30 days), one a profile, the face theirs from that moment.
+ * (a profile that connected in the last 30 days), or to everyone who has EVER connected (the New
+ * Year face), one a profile, the face theirs from that moment.
  *
  * Every send asks for a typed word first: it reaches every mailbox at once. Each send has its own
  * id, so a second press (or a retry) adds nothing. A send can be DELETED from the list under it (a
@@ -22,6 +23,8 @@ import { when } from "../time";
 const newSendId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function MailboxBroadcast() {
+  // Who a face goes to: the active players, or everyone who has ever connected.
+  const [everyone, setEveryone] = useState(false);
   const api = useAdminApi<MailboxBroadcastState>("/api/admin/inbox");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -50,10 +53,13 @@ export function MailboxBroadcast() {
   const b = body.trim();
   const ready = !!t && !!b && t.length <= TITLE_MAX && b.length <= BODY_MAX && (!face || chosen?.giftable === true);
   const active = api.data?.active;
+  const ever = api.data?.everyone;
+  const profilesOf = (n: number) => `${n.toLocaleString("en-US")} profile(s)`;
+  const facesTo = everyone ? (ever == null ? "every profile that ever connected" : `all ${profilesOf(ever)} that ever connected`) : active == null ? "every active profile" : `${active.toLocaleString("en-US")} active profile(s)`;
   const send = async () => {
     setBusy(true);
     setSaid(null);
-    const res = await api.send<{ ok: true; to: "all" | number; notes: number; faces: number }>("/api/admin/inbox", { sendId, title: t, body: b, face, confirm: "SEND" });
+    const res = await api.send<{ ok: true; to: "all" | number; notes: number; faces: number }>("/api/admin/inbox", { sendId, title: t, body: b, face, ...(face && everyone ? { everyone: true } : {}), confirm: "SEND" });
     setBusy(false);
     if (!res.ok) return setSaid({ tone: "error", text: `Not sent: ${res.error}` });
     const r = res;
@@ -62,13 +68,14 @@ export function MailboxBroadcast() {
       text:
         r.to === "all"
           ? r.notes ? "Sent: every mailbox shows it for 30 days." : "Already sent (this send was kept before)."
-          : `Sent to ${r.to.toLocaleString("en-US")} active profile(s): ${r.notes} note(s) and ${r.faces} face(s) new.`,
+          : `Sent to ${r.to.toLocaleString("en-US")} profile(s): ${r.notes} note(s) and ${r.faces} face(s) new.`,
     });
     // the next send is a new one
     setSendId(newSendId());
     setTitle("");
     setBody("");
     setFace(null);
+    setEveryone(false);
     api.reload();
   };
   const remove = async (m: SentMailing, takeBack: boolean) => {
@@ -90,7 +97,7 @@ export function MailboxBroadcast() {
         <span className="text-xs">
           A note only goes to everyone: every player sees it in their mail for 30 days. With a card face it goes to the{" "}
           {active == null ? "active players" : `${active.toLocaleString("en-US")} active profile(s)`} (connected in the last 30 days, counted from the
-          unsigned wallet sightings), one a profile, and the face is theirs at once. Anything sent can be deleted below: it leaves every mailbox
+          unsigned wallet sightings), or to everyone who has ever connected, one a profile, and the face is theirs at once. Anything sent can be deleted below: it leaves every mailbox
           within five minutes, and a given face can be taken back too.
         </span>
       </Banner>
@@ -130,6 +137,21 @@ export function MailboxBroadcast() {
           </div>
         </div>
 
+        {face && (
+          <div>
+            <SectionLabel>who gets it</SectionLabel>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="mail-who" checked={!everyone} onChange={() => setEveryone(false)} /> Active players{active == null ? "" : `: ${profilesOf(active)}`} (connected in the last 30 days)
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="mail-who" checked={everyone} onChange={() => setEveryone(true)} /> Everyone who has ever connected{ever == null ? "" : `: ${profilesOf(ever)}`}
+              </label>
+              {api.data && (everyone ? ever : active) == null && <span className="text-xs text-ink/60">The count couldn’t be read.</span>}
+            </div>
+          </div>
+        )}
+
         {(t || b) && (
           <div className="rounded-xl border-2 border-dashed border-ink/25 bg-paper px-3 py-2 text-sm">
             <div className="text-[10px] font-bold text-ink/50">How it shows in the mail{face ? ", sealed until they open it" : ""}</div>
@@ -140,7 +162,7 @@ export function MailboxBroadcast() {
 
         <div className="flex flex-wrap items-center gap-3">
           <ConfirmButton phrase="send" disabled={busy || !ready} onConfirm={() => void send()}>
-            {face ? `Send it and the face to ${active == null ? "every active profile" : `${active.toLocaleString("en-US")} active profile(s)`}` : "Send the note to everyone"}
+            {face ? `Send it and the face to ${facesTo}` : "Send the note to everyone"}
           </ConfirmButton>
         </div>
         {said && (

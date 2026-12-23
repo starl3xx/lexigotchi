@@ -50,7 +50,7 @@ describe("lib/admin/cardStudio helpers", () => {
     expect(studioFileName("HEYOO", "space", "video", "dark")).toBe("lexigotchi-heyoo-space-dark.mp4");
   });
 
-  it("validates custom non-dictionary words, all 18 scenes, collab colors, and base64 stamps", () => {
+  it("validates custom non-dictionary words, all 19 scenes, collab colors, and base64 stamps", () => {
     for (const scene of SCENE_IDS) {
       const res = parseCardStudioRenderPayload({
         word: "HEYOO",

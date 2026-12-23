@@ -233,7 +233,8 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   console's Broadcast tab, `/api/admin/inbox`, gated like Players; `lib/inbox/gifts.ts`,
   `lib/db/gifts.ts`, table `gift_faces`, migration 0025): a note to everyone ("news"), or a note and
   a card face to every ACTIVE profile (a wallet seen in the last 30 days, grouped by profile with
-  the strict link read), in one transaction, once per send id. It can give the faces of `GIVABLE_FACES` (`lib/inbox/gifts`): a gift-only face (`GIFT_SCENES`: Holidays 2026) always, and a Shop face only while the Shop doesn't list it. `giftableFaces`, `mailingProblem`, and `mailingOf` all read that one list (`mailingOf` once read `SHOP_SCENES` alone, which would have sent a gift-only face out as a plain note to everyone). The
+  the strict link read), or to EVERY profile that ever connected (`everyone`, `everyAccount`: a
+  wallet sighting or a profile row; decisions.md #143), in one transaction, once per send id. It can give the faces of `GIVABLE_FACES` (`lib/inbox/gifts`): a gift-only face (`GIFT_SCENES`: Holidays 2026, New Year 2027) always, and a Shop face only while the Shop doesn't list it. `giftableFaces`, `mailingProblem`, and `mailingOf` all read that one list (`mailingOf` once read `SHOP_SCENES` alone, which would have sent a gift-only face out as a plain note to everyone). The
   face is the profile's from the send (G-A); opening it in the mailbox is ceremony in the browser
   (an "opened" mark beside the seen record). The tab lists what was sent and deletes one
   (typed-to-confirm; a gift's faces stay given unless taken back; never a reminder's note).
