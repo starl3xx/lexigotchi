@@ -167,10 +167,10 @@ describe("filing a report", () => {
     for (const status of ["creator", "administrator"]) await withTelegram(async () => expect(await fileReport(dm, "it broke")).toMatch(/^Logged/), { member: status });
     store.rows = [];
     for (const status of ["left", "kicked"]) {
-      await withTelegram(async () => expect(await fileReport(dm, "it broke")).toBe("Reports are for the beta testers. Ask in the group if you should be one."), { member: status });
+      await withTelegram(async () => expect(await fileReport(dm, "it broke")).toBe("Reports are for people in the Lexigotchi Telegram group."), { member: status });
     }
     // Telegram has never heard of them
-    await withTelegram(async () => expect(await fileReport(dm, "it broke")).toMatch(/^Reports are for the beta testers/));
+    await withTelegram(async () => expect(await fileReport(dm, "it broke")).toMatch(/^Reports are for people in the Lexigotchi Telegram group/));
     // Telegram didn't say: no guess either way
     await withTelegram(async () => expect(await fileReport(dm, "it broke")).toBe("I couldn’t save that just now. Please tell the team in the chat."), { member: "down" });
     expect(store.rows).toEqual([]);

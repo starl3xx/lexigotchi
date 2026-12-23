@@ -169,7 +169,7 @@ export function welcomeFor(update: TgUpdate, chatId: string): { caption: string;
   if (names.length === 0) caption += "there";
   caption += isPrelaunch()
     ? `! 👋 Welcome to Lexigotchi. The beta is closed, and the game opens on Base ${OPENS_LABEL}. We’ll say so right here.`
-    : "! 👋 Welcome to the Lexigotchi beta. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.";
+    : "! 👋 Welcome to Lexigotchi. The pinned message has everything you need to get set up, then jump in at lexigotchi.fun/play.";
   return { caption, mentions };
 }
 
