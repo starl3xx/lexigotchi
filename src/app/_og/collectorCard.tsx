@@ -22,6 +22,24 @@ export const SOEHNE_BOLD = "SoehneBold";
 export const SOEHNE_BOOK_NAME = "SoehneBook";
 export const SERIF_BOLD = "SourceSerif4";
 
+export interface CollectorCardFonts {
+  bold: string;
+  book: string;
+  serif: string;
+}
+
+export const SATORI_CARD_FONTS: CollectorCardFonts = {
+  bold: SOEHNE_BOLD,
+  book: SOEHNE_BOOK_NAME,
+  serif: SERIF_BOLD,
+};
+
+export const BROWSER_CARD_FONTS: CollectorCardFonts = {
+  bold: 'var(--font-display), "Soehne", system-ui, sans-serif',
+  book: 'var(--font-body), "Soehne", system-ui, sans-serif',
+  serif: 'var(--font-card), "Source Serif 4", Georgia, serif',
+};
+
 export function ratioDimensions(ratio: ShareCardRatio): { width: number; height: number } {
   if (ratio === "3:2") return { width: 1200, height: 800 };
   if (ratio === "1:1") return { width: 1080, height: 1080 };
@@ -536,11 +554,13 @@ function OgMiniWordCard({
   width,
   height,
   hero = false,
+  fonts = SATORI_CARD_FONTS,
 }: {
   card: TopWordCard;
   width: number;
   height: number;
   hero?: boolean;
+  fonts?: CollectorCardFonts;
 }) {
   const badge =
     card.prestigeLevel >= 5
@@ -612,7 +632,7 @@ function OgMiniWordCard({
             border: "1.5px solid rgba(27,23,20,0.36)",
             background: "rgba(255,253,247,0.92)",
             color: "#1b1714",
-            fontFamily: SOEHNE_BOLD,
+            fontFamily: fonts.bold, fontWeight: 800,
             fontSize: hero ? 13 : 10,
             letterSpacing: "0.04em",
           }}
@@ -628,7 +648,7 @@ function OgMiniWordCard({
             top: hero ? 14 : 10,
             right: hero ? 16 : 12,
             color: "rgba(27,23,20,0.58)",
-            fontFamily: SOEHNE_BOLD,
+            fontFamily: fonts.bold, fontWeight: 800,
             fontSize: hero ? 14 : 11,
           }}
         >
@@ -658,7 +678,7 @@ function OgMiniWordCard({
                 color: "#1b1714",
                 alignItems: "center",
                 justifyContent: "center",
-                fontFamily: SOEHNE_BOLD,
+                fontFamily: fonts.bold, fontWeight: 800,
                 fontSize: tileFont,
                 boxShadow: `0 ${hero ? 4 : 2.5}px 0 #1b1714`,
               }}
@@ -681,7 +701,7 @@ function OgMiniWordCard({
           color: "#1b1714",
           alignItems: "center",
           gap: 6,
-          fontFamily: SERIF_BOLD,
+          fontFamily: fonts.serif, fontWeight: 700,
           fontSize: ribbonFont,
           letterSpacing: "0.05em",
         }}
@@ -697,10 +717,12 @@ export function renderCollectorCardElement({
   data,
   config: rawConfig,
   footerUrl,
+  fonts = SATORI_CARD_FONTS,
 }: {
   data: PlayerCollectorResponse;
   config?: ShareCardConfig;
   footerUrl: string;
+  fonts?: CollectorCardFonts;
 }): ReactElement {
   const cfg = rawConfig ?? data.shareCard ?? DEFAULT_SHARE_CARD_CONFIG;
   const { width, height } = ratioDimensions(cfg.ratio);
@@ -781,7 +803,7 @@ export function renderCollectorCardElement({
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
               <span
                 style={{
-                  fontFamily: SERIF_BOLD,
+                  fontFamily: fonts.serif, fontWeight: 700,
                   fontSize: isSquare ? 42 : 36,
                   lineHeight: 1,
                   color: theme.ink,
@@ -791,7 +813,7 @@ export function renderCollectorCardElement({
               </span>
               <span
                 style={{
-                  fontFamily: SOEHNE_BOOK_NAME,
+                  fontFamily: fonts.book, fontWeight: 400,
                   fontSize: 18,
                   color: theme.muted,
                 }}
@@ -809,20 +831,20 @@ export function renderCollectorCardElement({
                 border: `1.5px solid ${theme.rule}`,
                 borderRadius: 10,
                 padding: "6px 12px",
-                fontFamily: SOEHNE_BOOK_NAME,
+                fontFamily: fonts.book, fontWeight: 400,
                 fontSize: 14,
                 color: theme.muted,
               }}
             >
               <span style={{ display: "flex", gap: 4 }}>
-                <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+                <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
                   {fmtPct(data.stats.dictionaryPct)}
                 </span>
                 <span>Dictionary</span>
               </span>
               <RoundDot color={theme.muted} size={4} />
               <span style={{ display: "flex", gap: 4 }}>
-                <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+                <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
                   {fmtPct(data.stats.claimedSharePct)}
                 </span>
                 <span>claimed</span>
@@ -831,7 +853,7 @@ export function renderCollectorCardElement({
                 <>
                   <RoundDot color={theme.muted} size={4} />
                   <span style={{ display: "flex", gap: 3 }}>
-                    <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+                    <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
                       #{data.stats.rank}
                     </span>
                     {data.stats.totalPlayers > 0 && <span>/ {data.stats.totalPlayers}</span>}
@@ -887,7 +909,7 @@ export function renderCollectorCardElement({
                 alignItems: "center",
                 justifyContent: "space-between",
                 fontSize: 13,
-                fontFamily: SOEHNE_BOOK_NAME,
+                fontFamily: fonts.book, fontWeight: 400,
                 color: theme.muted,
               }}
             >
@@ -896,11 +918,11 @@ export function renderCollectorCardElement({
                   <div key={tier} style={{ display: "flex", alignItems: "center", gap: 5 }}>
                     <OgTierMark tier={tier} size={14} />
                     {!compactLegend && <span>{tier}</span>}
-                    <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>{rarityMix[tier]}</span>
+                    <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>{rarityMix[tier]}</span>
                   </div>
                 ))}
               </div>
-              <span style={{ fontFamily: SOEHNE_BOLD, color: theme.accent }}>
+              <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.accent }}>
                 {raritiesOwned} / 5{raritiesOwned === 5 ? " Full Spectrum" : " rarities"}
               </span>
             </div>
@@ -941,8 +963,8 @@ export function renderCollectorCardElement({
                   gap: 2,
                 }}
               >
-                <span style={{ fontFamily: SOEHNE_BOLD, fontSize: 18, color: theme.ink }}>{v.val}</span>
-                <span style={{ fontFamily: SOEHNE_BOOK_NAME, fontSize: 12, color: theme.muted }}>{v.lbl}</span>
+                <span style={{ fontFamily: fonts.bold, fontWeight: 800, fontSize: 18, color: theme.ink }}>{v.val}</span>
+                <span style={{ fontFamily: fonts.book, fontWeight: 400, fontSize: 12, color: theme.muted }}>{v.lbl}</span>
               </div>
             ))}
           </div>
@@ -972,12 +994,12 @@ export function renderCollectorCardElement({
             alignItems: "center",
             justifyContent: "space-between",
             fontSize: 13,
-            fontFamily: SOEHNE_BOOK_NAME,
+            fontFamily: fonts.book, fontWeight: 400,
             color: theme.muted,
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>Alphabet</span>
+            <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>Alphabet</span>
             <RoundDot color={theme.muted} size={4} />
             <span>{alphaHeld} / 26 held</span>
           </div>
@@ -1011,7 +1033,7 @@ export function renderCollectorCardElement({
                       opacity: isHeld ? 1 : 0.48,
                       alignItems: "center",
                       justifyContent: "center",
-                      fontFamily: SOEHNE_BOLD,
+                      fontFamily: fonts.bold, fontWeight: 800,
                       fontSize: singleRow ? 13 : 16,
                     }}
                   >
@@ -1076,7 +1098,7 @@ export function renderCollectorCardElement({
           width: "100%",
         }}
       >
-        <OgMiniWordCard card={leadCard} width={heroW} height={heroH} hero />
+        <OgMiniWordCard card={leadCard} width={heroW} height={heroH} hero fonts={fonts} />
         <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 12, width: "100%" }}>
           {ledgerNode}
           {cfg.showAz && renderAzMatrix(true)}
@@ -1121,7 +1143,7 @@ export function renderCollectorCardElement({
                     <OgMedallion wm={wm} px={medPx} theme={theme} />
                     <span
                       style={{
-                        fontFamily: SOEHNE_BOLD,
+                        fontFamily: fonts.bold, fontWeight: 800,
                         fontSize: isSquare ? 15 : 13,
                         color: theme.ink,
                       }}
@@ -1142,7 +1164,7 @@ export function renderCollectorCardElement({
               border: `2px dashed ${theme.ruleStrong}`,
               color: theme.muted,
               justifyContent: "center",
-              fontFamily: SOEHNE_BOOK_NAME,
+              fontFamily: fonts.book, fontWeight: 400,
               fontSize: 16,
             }}
           >
@@ -1172,6 +1194,7 @@ export function renderCollectorCardElement({
                 width={showcaseCardW}
                 height={showcaseCardH}
                 hero={cards.length === 1}
+                fonts={fonts}
               />
             ))}
           </div>
@@ -1184,7 +1207,7 @@ export function renderCollectorCardElement({
               border: `2px dashed ${theme.ruleStrong}`,
               color: theme.muted,
               justifyContent: "center",
-              fontFamily: SOEHNE_BOOK_NAME,
+              fontFamily: fonts.book, fontWeight: 400,
               fontSize: 16,
             }}
           >
@@ -1260,6 +1283,7 @@ export function renderCollectorCardElement({
                 alt=""
                 width={54}
                 height={54}
+                referrerPolicy="no-referrer"
                 style={{
                   width: 54,
                   height: 54,
@@ -1280,7 +1304,7 @@ export function renderCollectorCardElement({
                   color: "#1b1714",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontFamily: SOEHNE_BOLD,
+                  fontFamily: fonts.bold, fontWeight: 800,
                   fontSize: 20,
                 }}
               >
@@ -1291,7 +1315,7 @@ export function renderCollectorCardElement({
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <span
                   style={{
-                    fontFamily: SOEHNE_BOLD,
+                    fontFamily: fonts.bold, fontWeight: 800,
                     fontSize: 26,
                     color: theme.ink,
                     lineHeight: 1.1,
@@ -1309,7 +1333,7 @@ export function renderCollectorCardElement({
                       borderRadius: 999,
                       border: `2px solid ${theme.ruleStrong}`,
                       background: theme.card,
-                      fontFamily: SOEHNE_BOLD,
+                      fontFamily: fonts.bold, fontWeight: 800,
                       fontSize: 15,
                       color: theme.ink,
                     }}
@@ -1324,7 +1348,7 @@ export function renderCollectorCardElement({
                   display: "flex",
                   alignItems: "center",
                   gap: 8,
-                  fontFamily: SOEHNE_BOOK_NAME,
+                  fontFamily: fonts.book, fontWeight: 400,
                   fontSize: 15,
                   color: theme.muted,
                 }}
@@ -1353,7 +1377,7 @@ export function renderCollectorCardElement({
                 color: "#1b1714",
                 alignItems: "center",
                 justifyContent: "center",
-                fontFamily: SOEHNE_BOLD,
+                fontFamily: fonts.bold, fontWeight: 800,
                 fontSize: 18,
                 boxShadow: "0 2.5px 0 #1b1714",
               }}
@@ -1362,7 +1386,7 @@ export function renderCollectorCardElement({
             </div>
             <span
               style={{
-                fontFamily: SOEHNE_BOLD,
+                fontFamily: fonts.bold, fontWeight: 800,
                 fontSize: 20,
                 color: theme.ink,
               }}
@@ -1405,7 +1429,7 @@ export function renderCollectorCardElement({
                   display: "flex",
                   alignItems: "center",
                   gap: 8,
-                  fontFamily: SOEHNE_BOLD,
+                  fontFamily: fonts.bold, fontWeight: 800,
                   fontSize: 15,
                   color: theme.muted,
                 }}
@@ -1421,7 +1445,7 @@ export function renderCollectorCardElement({
                 ))}
                 <span
                   style={{
-                    fontFamily: SOEHNE_BOLD,
+                    fontFamily: fonts.bold, fontWeight: 800,
                     fontSize: 15,
                     color: theme.muted,
                     marginLeft: 4,
@@ -1437,7 +1461,7 @@ export function renderCollectorCardElement({
             {cfg.showUrl && (
               <span
                 style={{
-                  fontFamily: SOEHNE_BOLD,
+                  fontFamily: fonts.bold, fontWeight: 800,
                   fontSize: 16,
                   color: theme.muted,
                 }}

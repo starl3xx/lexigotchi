@@ -3,19 +3,18 @@
  * Dedicated Phase 2 Share Card Studio (`ShareCardSheet`), opened from the quiet "Share card"
  * button inside Profile → Collector.
  *
- * Pre-populates from the player’s live Profile (curated 3-Word Showcase, pinned Wordmark,
- * Collector Ledger, Alphabet A–Z coverage, and earned Wordmarks), renders a live WYSIWYG PNG
- * straight from `/c/[slug]/card`, saves layout/finish preferences to Postgres so the player’s
- * public `/c/[slug]` OG card matches, and provides 1-tap Save Image / Post on X / Cast / Copy Link.
+ * Renders an instant 0ms client-side preview using the exact same `renderCollectorCardElement`
+ * JSX tree that `/c/[address]/card` rasterizes with Satori, so switching layouts, finishes,
+ * ratios, featured Wordmarks, or module toggles is instantaneous with zero network lag — while
+ * Save Image and public `/c/[slug]` OG cards export the exact same design as crisp PNGs.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { Button, Sheet } from "../primitives";
-import { WordmarkMedallion, wordmarkLabel } from "../WordmarkMedallion";
+import { WordmarkMedallion } from "../WordmarkMedallion";
 import {
   CaretLeft,
   Check,
-  CircleNotch,
   DownloadSimple,
   FarcasterArch,
   LinkSimple,
@@ -26,8 +25,15 @@ import { usePlayerCollector, useWordmarkPrefs } from "../useWordmarks";
 import { usePostToX, useSaveImage, useShare } from "../useShare";
 import { SITE_URL } from "@/lib/site";
 import {
+  BROWSER_CARD_FONTS,
+  ratioDimensions,
+  renderCollectorCardElement,
+} from "@/app/_og/collectorCard";
+import {
   DEFAULT_SHARE_CARD_CONFIG,
   MAX_FEATURED_WORDMARKS,
+  wordmarkLabel,
+  type PlayerCollectorResponse,
   type ShareCardConfig,
   type ShareCardFinish,
   type ShareCardLayout,
@@ -69,13 +75,12 @@ function configKey(c: ShareCardConfig): string {
   ]);
 }
 
-function buildCardUrl(slug: string, cfg: ShareCardConfig, opts?: { download?: boolean }): string {
+function buildDownloadUrl(canonical: string, cfg: ShareCardConfig): string {
   const sp = new URLSearchParams();
   sp.set("layout", cfg.layout);
   sp.set("finish", cfg.finish);
   const ratioQ = RATIO_OPTIONS.find((r) => r.value === cfg.ratio)?.query ?? "1.91x1";
   sp.set("ratio", ratioQ);
-  // Always send `wm` explicitly (even when empty = auto) so Reset to auto overrides any saved picks.
   sp.set("wm", cfg.featuredWordmarks.join(","));
   sp.set("ledger", cfg.showLedger ? "1" : "0");
   sp.set("rarity", cfg.showRarity ? "1" : "0");
@@ -83,8 +88,79 @@ function buildCardUrl(slug: string, cfg: ShareCardConfig, opts?: { download?: bo
   sp.set("pin", cfg.showPin ? "1" : "0");
   sp.set("wms", cfg.showWm ? "1" : "0");
   sp.set("url", cfg.showUrl ? "1" : "0");
-  if (opts?.download) sp.set("download", "1");
-  return `/c/${encodeURIComponent(slug)}/card?${sp.toString()}`;
+  sp.set("download", "1");
+  return `/c/${encodeURIComponent(canonical)}/card?${sp.toString()}`;
+}
+
+/**
+ * Pixel-exact, zero-latency scaled viewport over `renderCollectorCardElement`.
+ * Scales the intrinsic 1200×630 / 1200×800 / 1080×1080 Satori layout cleanly to fit any
+ * mobile or desktop sheet width with 0ms updates on every control tap.
+ */
+function ScaledCollectorPreview({
+  data,
+  config,
+  footerUrl,
+}: {
+  data: PlayerCollectorResponse;
+  config: ShareCardConfig;
+  footerUrl: string;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const { width, height } = ratioDimensions(config.ratio);
+  const [boxWidth, setBoxWidth] = useState<number>(560);
+
+  useLayoutEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setBoxWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [config.ratio]);
+
+  const scale = boxWidth / width;
+  const scaledHeight = Math.max(120, Math.round(height * scale));
+  const maxWidthClass =
+    config.ratio === "3:2"
+      ? "max-w-[540px]"
+      : config.ratio === "1:1"
+        ? "max-w-[440px]"
+        : "max-w-[640px]";
+
+  const cardTree = useMemo(
+    () => renderCollectorCardElement({ data, config, footerUrl, fonts: BROWSER_CARD_FONTS }),
+    [data, config, footerUrl],
+  );
+
+  return (
+    <div
+      ref={hostRef}
+      className={`relative w-full overflow-hidden rounded-2xl border-2 border-ink/15 ${maxWidthClass}`}
+      style={{ height: scaledHeight }}
+      aria-label="Live Collector share card preview"
+    >
+      <div
+        className="pointer-events-none select-none"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width,
+          height,
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+        }}
+      >
+        {cardTree}
+      </div>
+    </div>
+  );
 }
 
 export function ShareCardSheet() {
@@ -102,6 +178,7 @@ export function ShareCardSheet() {
   );
 
   const [draft, setDraft] = useState<ShareCardConfig>(savedConfig);
+  const [copied, setCopied] = useState(false);
   const syncedAccountRef = useRef<string | null>(null);
   const syncedSavedKeyRef = useRef<string>("");
 
@@ -124,45 +201,25 @@ export function ShareCardSheet() {
   const isDirty = configKey(draft) !== configKey(savedConfig);
 
   // Public share slug uses opt-in handle when public, else canonical wallet address
-  const publicSlug = data
-    ? (data.socials.x ?? data.socials.farcaster ?? data.account)
-    : (address?.toLowerCase() ?? "");
+  const publicHandle = data ? (data.socials.x ?? data.socials.farcaster ?? null) : null;
+  const publicSlug = data ? (publicHandle ?? data.account) : (address?.toLowerCase() ?? "");
   const publicUrl = publicSlug ? `${SITE_URL}/c/${encodeURIComponent(publicSlug)}` : `${SITE_URL}/play`;
+  const footerUrl = publicHandle ? `lexigotchi.fun/c/${publicHandle}` : "lexigotchi.fun";
 
-  const liveCardPath =
-    g.state.chainBacked && publicSlug ? buildCardUrl(publicSlug, draft) : null;
+  // Pass canonical wallet address to /card download so the server skips handle DB/Neynar lookup
   const downloadCardPath =
-    g.state.chainBacked && publicSlug ? buildCardUrl(publicSlug, draft, { download: true }) : null;
-
-  // Debounce live PNG preview fetches so rapid clicks feel calm and don't thrash Satori
-  const [previewSrc, setPreviewSrc] = useState<string | null>(liveCardPath);
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!liveCardPath) {
-      setPreviewSrc(null);
-      return;
-    }
-    const id = window.setTimeout(() => setPreviewSrc(liveCardPath), 200);
-    return () => window.clearTimeout(id);
-  }, [liveCardPath]);
+    g.state.chainBacked && data?.account ? buildDownloadUrl(data.account, draft) : null;
 
   const filename = `lexigotchi-${(data?.face?.username ?? publicSlug.slice(0, 8) ?? "collector").replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
   const saveImg = useSaveImage(downloadCardPath, filename);
 
-  const persistIfDirty = async (): Promise<boolean> => {
-    if (!isDirty) return true;
+  const handleSaveConfig = async () => {
+    if (!isDirty) return;
     const ok = await wmPrefs.saveShareCard(draft, { allowWalletPrompt: true });
     if (ok) {
       await collector.refetch();
       g.toast("Share card saved", "good");
     }
-    return ok;
-  };
-
-  const handleSaveConfig = async () => {
-    await persistIfDirty();
   };
 
   const shareCopy = useMemo(() => {
@@ -206,19 +263,10 @@ export function ShareCardSheet() {
     });
   };
 
-  const aspectClass =
-    draft.ratio === "3:2"
-      ? "aspect-[3/2] max-w-[520px]"
-      : draft.ratio === "1:1"
-        ? "aspect-square max-w-[440px]"
-        : "aspect-[1200/630] max-w-[620px]";
-
-  const isPreviewLoading = Boolean(previewSrc && loadedSrc !== previewSrc);
-
   return (
     <Sheet open onClose={g.closeSheet} title="Share your Collector card" wide>
       <div className="space-y-5">
-        {/* Back to Profile link */}
+        {/* Back to Profile link + Ratio selector */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -246,37 +294,13 @@ export function ShareCardSheet() {
           </div>
         </div>
 
-        {/* Live WYSIWYG Preview Stage */}
+        {/* Instant 0ms Live Preview Stage */}
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink/20 bg-paper-dark/40 p-3 sm:p-5">
-          {!g.state.chainBacked ? (
-            <div className="py-8 text-center">
-              <p className="text-sm font-medium text-ink">
-                Connect your wallet to generate and share your live Collector card PNG.
-              </p>
-              <p className="mt-1 text-xs text-ink/70">
-                Your layout and finish choices preview here once you’re on Base.
-              </p>
-            </div>
+          {data ? (
+            <ScaledCollectorPreview data={data} config={draft} footerUrl={footerUrl} />
           ) : (
-            <div
-              className={`relative w-full overflow-hidden rounded-2xl border-2 border-ink/15 bg-card ${aspectClass}`}
-            >
-              {previewSrc && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={previewSrc}
-                  src={previewSrc}
-                  alt="Live Collector share card preview"
-                  onLoad={() => setLoadedSrc(previewSrc)}
-                  className="h-full w-full object-contain"
-                />
-              )}
-              {isPreviewLoading && (
-                <div className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-card px-2.5 py-1 text-xs font-medium text-ink/70">
-                  <CircleNotch size={13} weight="bold" className="animate-spin" aria-hidden />
-                  Updating…
-                </div>
-              )}
+            <div className="py-10 text-center text-xs text-ink/70">
+              Loading your Collector card…
             </div>
           )}
 
@@ -329,6 +353,11 @@ export function ShareCardSheet() {
           {g.state.chainBacked && isDirty && (
             <p className="mt-2 text-center text-xs text-ink/70">
               Save your changes below to update your public link before posting or copying.
+            </p>
+          )}
+          {!g.state.chainBacked && (
+            <p className="mt-2 text-center text-xs text-ink/70">
+              Connect your wallet on Base to save PNGs and share your live `/c/` link.
             </p>
           )}
         </div>

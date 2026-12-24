@@ -5,12 +5,12 @@ import { notFound } from "next/navigation";
 import { Lockup } from "@/components/brand/Lockup";
 import { ParlorLampButton } from "@/components/game/ParlorLampButton";
 import { GameIcon } from "@/components/game/GameIcon";
-import { WordmarkMedallion, wordmarkLabel } from "@/components/game/WordmarkMedallion";
+import { WordmarkMedallion } from "@/components/game/WordmarkMedallion";
 import { FarcasterArch, TelegramLogo, XLogo } from "@/components/game/ui/icons";
 import { PublicCollectorClient } from "@/components/collector/PublicCollectorClient";
 import { BASE_APP_ID, PRELAUNCH, SITE_URL, embedsWithImage } from "@/lib/site";
 import { loadPlayerCollector, resolveCollectorSlug } from "@/lib/wordmarksServer";
-import { DEFAULT_SHARE_CARD_CONFIG, type PlayerCollectorResponse } from "@/lib/wordmarks";
+import { DEFAULT_SHARE_CARD_CONFIG, wordmarkLabel, type PlayerCollectorResponse } from "@/lib/wordmarks";
 
 export const dynamic = "force-dynamic";
 
