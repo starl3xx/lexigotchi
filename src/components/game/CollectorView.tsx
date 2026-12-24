@@ -13,7 +13,7 @@
  * 4. Curated 3-Word Showcase — player-picked 3-slot trophy shelf with blank `+ Pick a word`
  *    slots and an inline searchable picker/swapper (falls back to Top 3 on public peeks).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CardTurn } from "../cards/CardTurn";
 import { CardBack } from "../cards/CardBack";
 import { SceneFrame, toneOf } from "../scenes/SceneFrame";
@@ -184,10 +184,21 @@ export function CollectorView({
   const [pickerQuery, setPickerQuery] = useState("");
   // Keep latest confirmed Showcase slot names locally until the parent query catches up so
   // rapid sequential picks across Slots 1 → 2 → 3 can never overwrite an earlier save.
-  const [savedSlotNames, setSavedSlotNames] = useState<ShowcaseSlots | null>(null);
+  // Scoped to the account that started the save so an account switch can never inherit stale slots.
+  const [savedSlotNames, setSavedSlotNames] = useState<{
+    account: string;
+    slots: ShowcaseSlots;
+  } | null>(null);
+  const accountRef = useRef<string | undefined>(data?.account);
+  accountRef.current = data?.account;
+  const serverSlotsKey = (data?.showcaseSlots ?? []).map((s) => s?.word ?? "").join("|");
+  const serverSlotsKeyRef = useRef(serverSlotsKey);
+  serverSlotsKeyRef.current = serverSlotsKey;
+  const saveSeqRef = useRef(0);
 
   // Reset transient editor state when switching between accounts
   useEffect(() => {
+    saveSeqRef.current += 1;
     setSelectedId(null);
     setEditingSlot(null);
     setPickerQuery("");
@@ -195,7 +206,6 @@ export function CollectorView({
   }, [data?.account]);
 
   // Clear local override once fresh server/practice `showcaseSlots` arrive from the parent query
-  const serverSlotsKey = (data?.showcaseSlots ?? []).map((s) => s?.word ?? "").join("|");
   useEffect(() => {
     setSavedSlotNames(null);
   }, [serverSlotsKey]);
@@ -260,7 +270,9 @@ export function CollectorView({
     { length: SHOWCASE_SLOT_COUNT },
     (_, i) => data.showcaseSlots?.[i] ?? null,
   );
-  const currentSlotNames: ShowcaseSlots = savedSlotNames ?? [
+  const activeSavedSlots =
+    savedSlotNames && savedSlotNames.account === data.account ? savedSlotNames.slots : null;
+  const currentSlotNames: ShowcaseSlots = activeSavedSlots ?? [
     rawSlots[0]?.word ?? null,
     rawSlots[1]?.word ?? null,
     rawSlots[2]?.word ?? null,
@@ -291,7 +303,17 @@ export function CollectorView({
 
   const commitShowcase = async (next: ShowcaseSlots): Promise<boolean> => {
     if (!onSaveShowcase || pinBusy) return false;
-    return Boolean(await onSaveShowcase(next, { allowWalletPrompt: true }));
+    const saveAccount = data.account;
+    const seq = ++saveSeqRef.current;
+    const ok = Boolean(await onSaveShowcase(next, { allowWalletPrompt: true }));
+    if (!ok) return false;
+    // Ignore stale completions if the user switched accounts while the save was in flight.
+    if (accountRef.current !== saveAccount || saveSeqRef.current !== seq) return false;
+    const nextKey = next.map((s) => s ?? "").join("|");
+    setSavedSlotNames(
+      serverSlotsKeyRef.current === nextKey ? null : { account: saveAccount, slots: next },
+    );
+    return true;
   };
 
   const assignSlotWord = async (slotIdx: number, word: string) => {
@@ -303,7 +325,6 @@ export function CollectorView({
     next[slotIdx] = word;
     const ok = await commitShowcase(next);
     if (!ok) return;
-    setSavedSlotNames(next);
     const nextBlank = next.indexOf(null);
     setEditingSlot(nextBlank !== -1 ? nextBlank : null);
     setPickerQuery("");
@@ -314,7 +335,6 @@ export function CollectorView({
     next[slotIdx] = null;
     const ok = await commitShowcase(next);
     if (!ok) return;
-    setSavedSlotNames(next);
     setEditingSlot(null);
     setPickerQuery("");
   };
@@ -324,7 +344,6 @@ export function CollectorView({
     const next: ShowcaseSlots = [topNames[0] ?? null, topNames[1] ?? null, topNames[2] ?? null];
     const ok = await commitShowcase(next);
     if (!ok) return;
-    setSavedSlotNames(next);
     setEditingSlot(null);
     setPickerQuery("");
   };
@@ -332,7 +351,6 @@ export function CollectorView({
   const clearShowcase = async () => {
     const ok = await commitShowcase([null, null, null]);
     if (!ok) return;
-    setSavedSlotNames([null, null, null]);
     setEditingSlot(null);
     setPickerQuery("");
   };
