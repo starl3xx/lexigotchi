@@ -1,6 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import { tierMarkPaths, TIER_MARK_COLOR } from "@/lib/tierMark";
 import type { Tier } from "@/lib/economy";
+import type { TableInk } from "@/lib/cardArt/table";
+import { GROUND_INK } from "@/lib/cardArt/videoGround";
 import {
   DEFAULT_SHARE_CARD_CONFIG,
   GRAIL_LETTER_INDICES,
@@ -233,6 +235,23 @@ function resolveTheme(finish: ShareCardFinish, leadTier?: Tier): FinishTheme {
     shadow: "#1b1714",
     medBorder: "#1b1714",
     medShadow: "#1b1714",
+  };
+}
+
+/**
+ * Engraved Cross-Twill tabletop ink for the Collector Share Card — matches `GROUND_INK` (Daylight
+ * Linen & Night Table) pixel for pixel, and prints a rarity-tinted twill for the Rarity Tint finish.
+ */
+export function collectorTableInk(finish: ShareCardFinish, leadTier?: Tier): TableInk {
+  if (finish === "night") return GROUND_INK.dark;
+  if (finish === "daylight") return GROUND_INK.light;
+  const theme = resolveTheme("rarity", leadTier);
+  return {
+    ground: theme.tableBg,
+    line: theme.border,
+    ridge: "#fffcf4",
+    strength: 0.62,
+    ridgeOpacity: 0.24,
   };
 }
 
@@ -479,6 +498,7 @@ function OgMedallion({
   const borderW = Math.max(1.5, Number(((basePx <= 28 ? 2 : 2.5) * scale).toFixed(1)));
   const pipsOn = showPips && basePx >= 36 && Boolean(def.tiers) && wm.tier > 0;
 
+  const shadowOff = Math.round((basePx <= 28 ? 1.5 : 3) * scale);
   return (
     <div
       style={{
@@ -491,6 +511,19 @@ function OgMedallion({
         flexShrink: 0,
       }}
     >
+      {/* Solid cel offset backdrop (replaces CSS boxShadow so Satori/resvg skips slow feDropShadow filters) */}
+      <div
+        style={{
+          display: "flex",
+          position: "absolute",
+          top: shadowOff,
+          left: 0,
+          width: px,
+          height: px,
+          borderRadius: 999,
+          background: theme.medShadow,
+        }}
+      />
       <div
         style={{
           display: "flex",
@@ -500,7 +533,6 @@ function OgMedallion({
           borderRadius: 999,
           border: `${borderW}px solid ${theme.medBorder}`,
           background: bg,
-          boxShadow: `0 ${Math.round((basePx <= 28 ? 1.5 : 3) * scale)}px 0 ${theme.medShadow}`,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -586,23 +618,38 @@ function FallbackWordCard({
   const ribbonFont = Math.max(10, Math.round(width * 0.036));
   const serial = card.number ? `#${String(card.number).padStart(4, "0")}` : null;
 
+  const cardRadius = Math.round(width * 0.04);
+  const cardShadow = Math.max(3, Math.round(width * 0.012));
+
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        position: "relative",
-        width,
-        height,
-        borderRadius: Math.round(width * 0.04),
-        border: `${Math.max(2, Math.round(width * 0.008))}px solid #1b1714`,
-        background: cardBgForTier(card.tier),
-        boxShadow: `0 ${Math.max(3, Math.round(width * 0.012))}px 0 #1b1714`,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-      }}
-    >
+    <div style={{ display: "flex", position: "relative", width, height }}>
+      <div
+        style={{
+          display: "flex",
+          position: "absolute",
+          top: cardShadow,
+          left: 0,
+          width,
+          height,
+          borderRadius: cardRadius,
+          background: "#1b1714",
+        }}
+      />
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          position: "relative",
+          width,
+          height,
+          borderRadius: cardRadius,
+          border: `${Math.max(2, Math.round(width * 0.008))}px solid #1b1714`,
+          background: cardBgForTier(card.tier),
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+        }}
+      >
       {serial && (
         <div
           style={{
@@ -628,26 +675,41 @@ function FallbackWordCard({
       >
         {card.word.split("").map((ch, idx) => {
           const isUpper = Boolean(card.upper[idx]);
+          const tileR = Math.max(5, Math.round(tileW * 0.16));
+          const tileShadow = Math.max(2, Math.round(tileW * 0.06));
           return (
-            <div
-              key={idx}
-              style={{
-                display: "flex",
-                width: tileW,
-                height: tileH,
-                borderRadius: Math.max(5, Math.round(tileW * 0.16)),
-                border: `${Math.max(2, Math.round(tileW * 0.05))}px solid #1b1714`,
-                background: tileBgForCard(card, isUpper),
-                color: "#1b1714",
-                alignItems: "center",
-                justifyContent: "center",
-                fontFamily: fonts.bold,
-                fontWeight: 800,
-                fontSize: tileFont,
-                boxShadow: `0 ${Math.max(2, Math.round(tileW * 0.06))}px 0 #1b1714`,
-              }}
-            >
-              {isUpper ? ch.toUpperCase() : ch.toLowerCase()}
+            <div key={idx} style={{ display: "flex", position: "relative", width: tileW, height: tileH }}>
+              <div
+                style={{
+                  display: "flex",
+                  position: "absolute",
+                  top: tileShadow,
+                  left: 0,
+                  width: tileW,
+                  height: tileH,
+                  borderRadius: tileR,
+                  background: "#1b1714",
+                }}
+              />
+              <div
+                style={{
+                  display: "flex",
+                  position: "relative",
+                  width: tileW,
+                  height: tileH,
+                  borderRadius: tileR,
+                  border: `${Math.max(2, Math.round(tileW * 0.05))}px solid #1b1714`,
+                  background: tileBgForCard(card, isUpper),
+                  color: "#1b1714",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontFamily: fonts.bold,
+                  fontWeight: 800,
+                  fontSize: tileFont,
+                }}
+              >
+                {isUpper ? ch.toUpperCase() : ch.toLowerCase()}
+              </div>
             </div>
           );
         })}
@@ -673,6 +735,7 @@ function FallbackWordCard({
         <OgTierMark tier={card.tier} size={hero ? Math.round(ribbonFont * 1.1) : Math.round(ribbonFont * 1.05)} />
         <span>{card.tier.toUpperCase()}</span>
       </div>
+      </div>
     </div>
   );
 }
@@ -685,6 +748,7 @@ export function renderCollectorCardElement({
   scale = 1,
   renderWordCard,
   brandLockup,
+  tableBackground,
 }: {
   data: PlayerCollectorResponse;
   config?: ShareCardConfig;
@@ -696,6 +760,8 @@ export function renderCollectorCardElement({
   renderWordCard?: WordCardRenderer;
   /** Authentic Lexigotchi lockup (`lockupDoc` SVG on server, `<Lockup />` in browser). */
   brandLockup?: ReactNode;
+  /** Engraved Cross-Twill tabletop backdrop (`tableImage` on server, inline SVG background in browser). */
+  tableBackground?: ReactNode;
 }): ReactElement {
   const s = (n: number) => Math.round(n * scale);
   const sf = (n: number) => Number((n * scale).toFixed(2));
@@ -721,7 +787,9 @@ export function renderCollectorCardElement({
   const displayName = data.face?.username ? `@${data.face.username}` : shortAddr(data.account);
   const initials = (data.face?.username ?? data.account.slice(2)).slice(0, 2).toUpperCase();
   const safePfp =
-    data.face?.pfpUrl && /^https:\/\//i.test(data.face.pfpUrl) ? data.face.pfpUrl : null;
+    data.face?.pfpUrl && /^(https:\/\/|data:image\/(png|jpeg|jpg|gif|svg\+xml);base64,)/i.test(data.face.pfpUrl)
+      ? data.face.pfpUrl
+      : null;
 
   const unlockedWms = data.wordmarks.filter((w) => w.unlocked && w.tier > 0);
   const wmById = new Map(unlockedWms.map((w) => [w.id, w]));
@@ -835,17 +903,15 @@ export function renderCollectorCardElement({
                 </span>
                 <span>claimed</span>
               </div>
-              {data.stats.rank && (
-                <>
-                  <RoundDot color={theme.muted} size={s(4)} />
-                  <div style={{ display: "flex", alignItems: "center", gap: s(3) }}>
-                    <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
-                      #{data.stats.rank}
-                    </span>
-                    {data.stats.totalPlayers > 0 && <span>/ {data.stats.totalPlayers}</span>}
-                  </div>
-                </>
-              )}
+              {data.stats.rank ? <RoundDot color={theme.muted} size={s(4)} /> : null}
+              {data.stats.rank ? (
+                <div style={{ display: "flex", alignItems: "center", gap: s(3) }}>
+                  <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
+                    #{data.stats.rank}
+                  </span>
+                  {data.stats.totalPlayers > 0 && <span>/ {data.stats.totalPlayers}</span>}
+                </div>
+              ) : null}
             </div>
           </div>
         )}
@@ -1222,14 +1288,30 @@ export function renderCollectorCardElement({
     <div
       style={{
         display: "flex",
+        position: "relative",
         width,
         height,
         background: theme.tableBg,
         padding: `${padY}px ${padX}px`,
         alignItems: "center",
         justifyContent: "center",
+        overflow: "hidden",
       }}
     >
+      {tableBackground}
+      {/* Solid cel offset backdrop (pixel-identical to 0 8px 0 shadow without Satori feDropShadow cost) */}
+      <div
+        style={{
+          display: "flex",
+          position: "absolute",
+          top: padY + s(8),
+          right: padX,
+          bottom: Math.max(0, padY - s(8)),
+          left: padX,
+          borderRadius: s(26),
+          background: theme.shadow,
+        }}
+      />
       <div
         style={{
           display: "flex",
@@ -1240,7 +1322,6 @@ export function renderCollectorCardElement({
           borderRadius: s(26),
           border: `${s(4)}px solid ${theme.border}`,
           background: theme.bg,
-          boxShadow: `0 ${s(8)}px 0 ${theme.shadow}`,
           padding: `${s(isSquare ? 24 : 18)}px ${innerPadX}px ${s(isSquare ? 20 : 16)}px`,
           justifyContent: "space-between",
           overflow: "hidden",
@@ -1353,12 +1434,8 @@ export function renderCollectorCardElement({
                 }}
               >
                 <span>{shortAddr(data.account)}</span>
-                {data.memberSince && (
-                  <>
-                    <RoundDot color={theme.muted} size={s(4)} />
-                    <span>{data.memberSince}</span>
-                  </>
-                )}
+                {data.memberSince ? <RoundDot color={theme.muted} size={s(4)} /> : null}
+                {data.memberSince ? <span>{data.memberSince}</span> : null}
               </div>
             </div>
           </div>
@@ -1367,24 +1444,38 @@ export function renderCollectorCardElement({
           <div style={{ display: "flex", alignItems: "center" }}>
             {brandLockup ?? (
               <div style={{ display: "flex", alignItems: "center", gap: s(9) }}>
-                <div
-                  style={{
-                    display: "flex",
-                    width: s(32),
-                    height: s(32),
-                    borderRadius: s(8),
-                    border: `${sf(2.5)}px solid #1b1714`,
-                    background: "#fcf8ee",
-                    color: "#1b1714",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontFamily: fonts.bold,
-                    fontWeight: 800,
-                    fontSize: s(17),
-                    boxShadow: `0 ${s(2.5)}px 0 #1b1714`,
-                  }}
-                >
-                  L
+                <div style={{ display: "flex", position: "relative", width: s(32), height: s(32) }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      position: "absolute",
+                      top: s(2.5),
+                      left: 0,
+                      width: s(32),
+                      height: s(32),
+                      borderRadius: s(8),
+                      background: "#1b1714",
+                    }}
+                  />
+                  <div
+                    style={{
+                      display: "flex",
+                      position: "relative",
+                      width: s(32),
+                      height: s(32),
+                      borderRadius: s(8),
+                      border: `${sf(2.5)}px solid #1b1714`,
+                      background: "#fcf8ee",
+                      color: "#1b1714",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontFamily: fonts.bold,
+                      fontWeight: 800,
+                      fontSize: s(17),
+                    }}
+                  >
+                    L
+                  </div>
                 </div>
                 <span
                   style={{

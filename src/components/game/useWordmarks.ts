@@ -14,6 +14,8 @@ import { useViewer } from "./useViewer";
 import { maybeAuthedFetch } from "./campaignClient";
 import { useWordSceneLookup } from "../scenes/useWordScene";
 import { practiceNumbers } from "@/lib/cardFacts";
+import { bustPlayerCollector, fetchPlayerCollector } from "./collectorQuery";
+export { bustPlayerCollector, fetchPlayerCollector };
 import {
   DEFAULT_SHARE_CARD_CONFIG,
   evaluateWordmarks,
@@ -39,16 +41,20 @@ const PRACTICE_PIN_KEY = "lexigotchi:practice:pinnedWordmark";
 const PRACTICE_SHOWCASE_KEY = "lexigotchi:practice:showcaseWords";
 const PRACTICE_SHARE_CARD_KEY = "lexigotchi:practice:shareCard";
 
-/**
- * `/api/player/[address]` is edge-cached for public peeks; bumping this appends `?t=<ts>` so
- * post-pin, post-social-toggle, and post-wake reads always bypass the edge cache cleanly.
- */
-let collectorBust = 0;
-export function bustPlayerCollector(): void {
-  collectorBust = Date.now();
+/** Warm React Query’s Collector cache on hover/focus so Leaderboard player peeks open instantly. */
+export function prefetchPlayerCollector(
+  qc: ReturnType<typeof useQueryClient>,
+  address: string | null | undefined,
+): void {
+  const addr = address?.toLowerCase();
+  if (!addr) return;
+  void qc.prefetchQuery({
+    queryKey: ["player-collector", addr],
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    queryFn: () => fetchPlayerCollector(addr),
+  });
 }
-const collectorUrl = (addr: string) =>
-  `/api/player/${encodeURIComponent(addr)}${collectorBust ? `?t=${collectorBust}` : ""}`;
 
 function readPracticePin(): WordmarkId | null {
   try {
@@ -115,12 +121,9 @@ export function usePlayerCollector(address: string | null | undefined): {
   const q = useQuery({
     queryKey: ["player-collector", addr],
     enabled: state.chainBacked && Boolean(addr),
-    staleTime: 30_000,
-    queryFn: async (): Promise<PlayerCollectorResponse> => {
-      const res = await fetch(collectorUrl(addr!));
-      if (!res.ok) throw new Error(`player ${res.status}`);
-      return (await res.json()) as PlayerCollectorResponse;
-    },
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    queryFn: () => fetchPlayerCollector(addr!),
   });
 
   // In Practice mode, derive an honest live Collector snapshot from the practice store so
@@ -484,26 +487,39 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
                   : "Couldn’t save that. Try again.",
           );
         }
-        bustPlayerCollector();
+        const canonicalAcct = p.profile?.account?.toLowerCase();
+        const linkedWallets = p.profile?.wallets ?? [];
+        const myWallets = [
+          ...new Set(
+            [addr, ...(canonicalAcct ? [canonicalAcct] : []), ...linkedWallets].map((w) =>
+              w.toLowerCase(),
+            ),
+          ),
+        ];
+        for (const w of myWallets) bustPlayerCollector(w);
         const nextAuthKey = token ?? (canUseQuickAuth ? `fid:${viewer.fid ?? 0}` : "none");
         qc.setQueryData(["wordmark-prefs", addr, nextAuthKey], d.prefs);
         void qc.invalidateQueries({ queryKey: ["wordmark-prefs", addr] });
-        // Optimistically update this player's cached collector card immediately (never other players' cached peek cards).
+        // Optimistically update this player's cached collector card immediately across all linked wallets.
         if ("pinnedWordmark" in body) {
-          qc.setQueryData<PlayerCollectorResponse>(["player-collector", addr], (old) => {
-            if (!old) return old;
-            const targetId = d.prefs!.pinnedWordmark;
-            const wm = targetId ? old.wordmarks.find((w) => w.id === targetId && w.unlocked && w.tier > 0) : null;
-            return {
-              ...old,
-              pinnedWordmark: wm ? { id: wm.id, tier: wm.tier as 1 | 2 | 3 } : null,
-            };
-          });
+          for (const w of myWallets) {
+            qc.setQueryData<PlayerCollectorResponse>(["player-collector", w], (old) => {
+              if (!old) return old;
+              const targetId = d.prefs!.pinnedWordmark;
+              const wm = targetId ? old.wordmarks.find((x) => x.id === targetId && x.unlocked && x.tier > 0) : null;
+              return {
+                ...old,
+                pinnedWordmark: wm ? { id: wm.id, tier: wm.tier as 1 | 2 | 3 } : null,
+              };
+            });
+          }
         }
         if ("showcaseWords" in body || "shareCard" in body) {
           await qc.refetchQueries({ queryKey: ["player-collector", addr] });
         }
-        void qc.invalidateQueries({ queryKey: ["player-collector"] });
+        for (const w of myWallets) {
+          void qc.invalidateQueries({ queryKey: ["player-collector", w] });
+        }
         void qc.invalidateQueries({ queryKey: ["leaderboard"] });
         void qc.invalidateQueries({ queryKey: ["world"] });
         return true;

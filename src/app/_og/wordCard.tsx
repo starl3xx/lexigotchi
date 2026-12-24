@@ -44,6 +44,28 @@ export const CARD_EDGE: Record<Ground, string> = { light: "#1b1714", dark: "#3d5
 export const CARD_SHADOW: Record<Ground, string> = { light: "rgba(0, 0, 0, 0.42)", dark: "#091016" };
 /** A picture as an address Satori's `<img>` takes. */
 const image = (markup: string) => `data:image/svg+xml;base64,${Buffer.from(svgDoc(markup)).toString("base64")}`;
+/** Scope SVG ids/url(#...) so merged layers (`art + frame + weave`) can never collide. */
+const scopeSvgIds = (markup: string, prefix: string) =>
+  markup
+    .replace(/\bid="([\w-]+)"/g, `id="${prefix}$1"`)
+    .replace(/url\(#([\w-]+)\)/g, `url(#${prefix}$1)`)
+    .replace(/href="#([\w-]+)"/g, `href="#${prefix}$1"`);
+
+/** Bounded memo cache for combined static card plates (art + frame + weave) and individual layers. */
+const plateUriCache = new Map<string, string>();
+function cachedPlateUri(key: string, build: () => string): string {
+  const hit = plateUriCache.get(key);
+  if (hit) return hit;
+  if (plateUriCache.size > 160) plateUriCache.clear();
+  const uri = image(build());
+  plateUriCache.set(key, uri);
+  return uri;
+}
+const frontWeaveMarkup = () => scopeSvgIds(weaveSheet("front"), "wv_");
+const frontWeaveUri = (() => {
+  let uri: string | null = null;
+  return () => (uri ??= image(weaveSheet("front")));
+})();
 /** A card with no word's rarity to wear (a house card) is printed as Common, with no ribbon. */
 const PLAIN: Tier = "Common";
 
@@ -312,16 +334,47 @@ export function wordCard({
             }),
       }}
     >
-      {artSaturation < 1 ? (
-        <img src={image(desaturateSvgColors(cardArt(scene, tier ?? PLAIN, collabLook), artSaturation))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+      {artOpacity === 1 && artSaturation === 1 ? (
+        <img
+          src={cachedPlateUri(
+            `combo:${scene}:${tier ?? PLAIN}:${collabLook ? `${collabLook.ink}:${collabLook.ground}:${collabLook.tint}:${collabLook.tint2 ?? ""}:${collabLook.accent ?? ""}` : ""}`,
+            () =>
+              `${cardArt(scene, tier ?? PLAIN, collabLook)}${scopeSvgIds(cardFrame(tier ?? PLAIN, collabLook), "cf_")}${frontWeaveMarkup()}`,
+          )}
+          width={cardW}
+          height={cardH}
+          style={{ position: "absolute", left: 0, top: 0 }}
+        />
       ) : (
-        <img src={image(cardArt(scene, tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+        <>
+          {artSaturation < 1 ? (
+            <img src={image(desaturateSvgColors(cardArt(scene, tier ?? PLAIN, collabLook), artSaturation))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }} />
+          ) : (
+            <img
+              src={cachedPlateUri(
+                `art:${scene}:${tier ?? PLAIN}:${collabLook ? `${collabLook.ink}:${collabLook.tint}:${collabLook.tint2 ?? ""}` : ""}`,
+                () => cardArt(scene, tier ?? PLAIN, collabLook),
+              )}
+              width={cardW}
+              height={cardH}
+              style={{ position: "absolute", left: 0, top: 0, opacity: artOpacity }}
+            />
+          )}
+          <img
+            src={cachedPlateUri(
+              `frame:${tier ?? PLAIN}:${collabLook ? `${collabLook.ink}:${collabLook.ground}` : ""}`,
+              () => cardFrame(tier ?? PLAIN, collabLook),
+            )}
+            width={cardW}
+            height={cardH}
+            style={{ position: "absolute", left: 0, top: 0 }}
+          />
+          {/* The card's stock (lib/cardArt/stock): the crosshatch the game presses into every card, over
+              the art and the frame and UNDER the letters, as in the game. The frame is drawn before the
+              letters for it, which is the game's own order (no picture changed when it moved). */}
+          <img src={frontWeaveUri()} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
+        </>
       )}
-      <img src={image(cardFrame(tier ?? PLAIN, collabLook))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
-      {/* The card's stock (lib/cardArt/stock): the crosshatch the game presses into every card, over
-          the art and the frame and UNDER the letters, as in the game. The frame is drawn before the
-          letters for it, which is the game's own order (no picture changed when it moved). */}
-      <img src={image(weaveSheet("front"))} width={cardW} height={cardH} style={{ position: "absolute", left: 0, top: 0 }} />
       <div style={{ position: "absolute", left: L.rowLeft, top: L.rowTop, display: "flex", alignItems: "flex-end" }}>
         {(letters ? tiles : []).map((t, i) => {
           const f = footings[i];

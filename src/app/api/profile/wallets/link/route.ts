@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isHex } from "viem";
+import { invalidateCollectorCache } from "@/lib/wordmarksServer";
 import { quickAuthDomain } from "@/lib/auth/quickAuth";
 import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
@@ -64,6 +66,12 @@ export async function POST(req: Request) {
       return null;
     });
     if (linked) return linked;
+    invalidateCollectorCache();
+    try {
+      revalidatePath("/c/[address]", "page");
+    } catch {
+      /* ignore outside request context */
+    }
     return NextResponse.json(
       { ok: true, account: live.account, wallets: await walletsOfAccount(live.account) },
       { headers: { "Cache-Control": "no-store" } },

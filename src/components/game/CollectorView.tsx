@@ -13,7 +13,7 @@
  * 4. Curated 3-Word Showcase — player-picked 3-slot trophy shelf with blank `+ Pick a word`
  *    slots and an inline searchable picker/swapper (falls back to Top 3 on public peeks).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CardTurn } from "../cards/CardTurn";
 import { CardBack } from "../cards/CardBack";
 import { SceneFrame, toneOf } from "../scenes/SceneFrame";
@@ -63,18 +63,20 @@ function toOwnedWord(card: TopWordCard, isOwner: boolean): OwnedWord {
   };
 }
 
-function ShowcaseWordCard({
+const ShowcaseWordCard = memo(function ShowcaseWordCard({
   card,
+  slotIdx,
   isOwner,
   editing = false,
   onOpen,
-  onSwap,
+  onSwapSlot,
 }: {
   card: TopWordCard;
+  slotIdx?: number;
   isOwner: boolean;
   editing?: boolean;
   onOpen?: (word: string) => void;
-  onSwap?: () => void;
+  onSwapSlot?: (slotIdx: number) => void;
 }) {
   const owned = toOwnedWord(card, isOwner);
   const face = careState(owned);
@@ -125,10 +127,10 @@ function ShowcaseWordCard({
           )}
           <PrestigeStars level={card.prestigeLevel} />
         </div>
-        {isOwner && onSwap && (
+        {isOwner && onSwapSlot && slotIdx !== undefined && (
           <button
             type="button"
-            onClick={onSwap}
+            onClick={() => onSwapSlot(slotIdx)}
             className="shrink-0 text-xs font-medium text-teal-ink underline hover:opacity-80"
           >
             {editing ? "Done" : "Swap"}
@@ -137,7 +139,7 @@ function ShowcaseWordCard({
       </div>
     </div>
   );
-}
+});
 
 function VitalCell({ label, value }: { label: string; value: string }) {
   return (
@@ -232,6 +234,24 @@ export function CollectorView({
     return visibleWordmarks.find((w) => w.unlocked) ?? visibleWordmarks[0] ?? null;
   }, [visibleWordmarks, selectedId, data?.pinnedWordmark?.id]);
 
+  const ownedCatalog = useMemo(() => data?.ownedCatalog ?? [], [data?.ownedCatalog]);
+  const normalizedQuery = pickerQuery.trim().toUpperCase();
+  const filteredCatalog = useMemo(
+    () =>
+      ownedCatalog.filter(
+        (w) =>
+          !normalizedQuery ||
+          w.word.includes(normalizedQuery) ||
+          w.tier.toUpperCase().includes(normalizedQuery),
+      ),
+    [ownedCatalog, normalizedQuery],
+  );
+
+  const toggleEditSlot = useCallback((idx: number) => {
+    setEditingSlot((prev) => (prev === idx ? null : idx));
+    setPickerQuery("");
+  }, []);
+
   if (loading && !data) {
     return (
       <div className="space-y-4 py-4">
@@ -279,7 +299,6 @@ export function CollectorView({
     rawSlots[2]?.word ?? null,
   ];
   const chosenCount = currentSlotNames.filter(Boolean).length;
-  const ownedCatalog = data.ownedCatalog ?? [];
 
   // Public peeks show curated picks if the player chose any, else gracefully fall back to Top 3
   const publicCards: TopWordCard[] = data.hasCustomShowcase
@@ -355,14 +374,6 @@ export function CollectorView({
     setEditingSlot(null);
     setPickerQuery("");
   };
-
-  const normalizedQuery = pickerQuery.trim().toUpperCase();
-  const filteredCatalog = ownedCatalog.filter(
-    (w) =>
-      !normalizedQuery ||
-      w.word.includes(normalizedQuery) ||
-      w.tier.toUpperCase().includes(normalizedQuery),
-  );
 
   return (
     <div className="space-y-5">
@@ -670,7 +681,10 @@ export function CollectorView({
       </section>
 
       {/* 3. Alphabet A–Z Matrix */}
-      <section className="border-t-2 border-ink/15 pt-4">
+      <section
+        className="border-t-2 border-ink/15 pt-4"
+        style={{ contentVisibility: "auto", containIntrinsicSize: "auto 180px" }}
+      >
         <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <h3 className="font-display text-base font-extrabold">Alphabet</h3>
@@ -797,17 +811,11 @@ export function CollectorView({
                     <ShowcaseWordCard
                       key={`slot-${idx}-${card.word}`}
                       card={card}
+                      slotIdx={idx}
                       isOwner
                       editing={editingSlot === idx}
                       onOpen={onOpenWord}
-                      onSwap={
-                        onSaveShowcase
-                          ? () => {
-                              setEditingSlot((prev) => (prev === idx ? null : idx));
-                              setPickerQuery("");
-                            }
-                          : undefined
-                      }
+                      onSwapSlot={onSaveShowcase ? toggleEditSlot : undefined}
                     />
                   ) : (
                     <button

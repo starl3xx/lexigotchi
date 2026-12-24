@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { sessionAccountOf } from "@/lib/profile/account";
+import { invalidateCollectorCache } from "@/lib/wordmarksServer";
 import { getProfile, isMissingTable, toView, unlinkX, accountView } from "@/lib/db/profiles";
 import { xKeyUsedToday } from "@/lib/onchain/dailyIdentity";
 import { profilesEnabled } from "@/lib/profile/session";
@@ -21,6 +23,12 @@ export async function POST(req: Request) {
       if (usedToday) return NextResponse.json({ ok: false, error: "x_used_today" }, { status: 409 });
     }
     await unlinkX(address);
+    invalidateCollectorCache();
+    try {
+      revalidatePath("/c/[address]", "page");
+    } catch {
+      /* ignore outside request context */
+    }
     return NextResponse.json({ ok: true, profile: await accountView(address) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     if (isMissingTable(err)) return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });

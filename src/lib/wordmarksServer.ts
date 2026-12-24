@@ -22,7 +22,7 @@ import {
   wordPicks,
 } from "@/lib/db/schema";
 import { isMissingTable } from "@/lib/db/profiles";
-import { accountOf, walletsOfAccount } from "@/lib/db/walletLinks";
+import { accountOf, MAX_ACCOUNT_WALLETS } from "@/lib/db/walletLinks";
 import {
   getPlayerCardPrefs,
   getPlayerWordmarks,
@@ -34,11 +34,12 @@ import { NETWORK } from "@/lib/onchain/network";
 import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { merkleEpochsAbi } from "@/lib/onchain/abis";
 import { getPublicClient } from "@/lib/onchain/reads";
-import { worldNow } from "@/lib/worldSnapshot";
+import { worldNow, worldSoon } from "@/lib/worldSnapshot";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
-import { playerFaces } from "@/lib/profile/faces";
-import { fidsByAddresses, profilesByAddress } from "@/lib/neynar";
+import { mergePublicFaces } from "@/lib/profile/rules";
+import { profilesEnabled } from "@/lib/profile/session";
+import { farcasterByAddresses } from "@/lib/neynar";
 import { isSceneId, type SceneId } from "@/lib/scenes";
 import {
   computeWakeStreak,
@@ -84,7 +85,7 @@ function setNegativeCache(key: string): void {
   siblingNegativeCache.set(key, Date.now() + SIBLING_MISS_TTL_MS);
 }
 
-async function fetchJsonWithTimeout(url: string, ms = 2_400): Promise<unknown | null> {
+async function fetchJsonWithTimeout(url: string, ms = 1_500): Promise<unknown | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
@@ -195,7 +196,7 @@ async function checkWordUniverseSibling(
   try {
     const results = await Promise.race([
       Promise.all(checks.map((p) => p.catch(() => false))),
-      new Promise<boolean[]>((resolve) => setTimeout(() => resolve([]), 2_800)),
+      new Promise<boolean[]>((resolve) => setTimeout(() => resolve([]), 1_700)),
     ]);
     return results.some(Boolean);
   } catch {
@@ -278,30 +279,76 @@ async function countLiveBountyEpochs(
   return wins;
 }
 
-export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCollectorResponse> {
+export interface LoadCollectorOptions {
+  /** Skip in-flight request coalescing (used on explicit post-mutation refreshes). */
+  bypassCoalescing?: boolean;
+}
+
+const inflightCollector = new Map<string, Promise<PlayerCollectorResponse>>();
+const inflightSlug = new Map<string, Promise<string | null>>();
+
+/**
+ * Drop all in-flight coalesced Collector and slug lookups right after a player mutates their
+ * preferences or wallet links so no primary or secondary wallet lookup can join pre-mutation data.
+ */
+export function invalidateCollectorCache(): void {
+  inflightCollector.clear();
+  inflightSlug.clear();
+}
+
+export async function loadPlayerCollector(
+  rawAddress: string,
+  opts: LoadCollectorOptions = {},
+): Promise<PlayerCollectorResponse> {
   const lower = rawAddress.toLowerCase();
+  if (opts.bypassCoalescing) {
+    return loadPlayerCollectorUncached(lower);
+  }
+  const existing = inflightCollector.get(lower);
+  if (existing) return existing;
+
+  const promise = loadPlayerCollectorUncached(lower).finally(() => {
+    if (inflightCollector.get(lower) === promise) {
+      inflightCollector.delete(lower);
+    }
+  });
+  inflightCollector.set(lower, promise);
+  return promise;
+}
+
+async function loadPlayerCollectorUncached(
+  lower: string,
+): Promise<PlayerCollectorResponse> {
   const db = getDb();
-  // Resolve canonical account explicitly so we know whether wallet-link lookup succeeded;
-  // if the DB lookup fails, never persist unlocks or wake streaks under a potentially secondary wallet.
+  // Resolve canonical account AND all linked wallets in ONE single Postgres round trip so we know
+  // whether wallet-link lookup succeeded; if it fails, never persist unlocks/streaks under a secondary wallet.
   let canonical = lower;
   let linkLookupOk = false;
+  const walletSet = new Set<string>([lower]);
   if (db) {
     try {
-      const [row] = await db
-        .select({ account: walletLinks.account })
+      const rows = await db
+        .select({ address: walletLinks.address, account: walletLinks.account })
         .from(walletLinks)
-        .where(eq(walletLinks.address, lower))
-        .limit(1);
-      canonical = (row?.account ?? lower).toLowerCase();
+        .where(
+          eq(
+            walletLinks.account,
+            sql`COALESCE((SELECT ${walletLinks.account} FROM ${walletLinks} WHERE ${walletLinks.address} = ${lower} LIMIT 1), ${lower})`,
+          ),
+        )
+        .orderBy(walletLinks.linkedAt)
+        .limit(MAX_ACCOUNT_WALLETS - 1);
+      if (rows.length > 0) {
+        canonical = rows[0]!.account.toLowerCase();
+        walletSet.add(canonical);
+        for (const r of rows) walletSet.add(r.address.toLowerCase());
+      }
       linkLookupOk = true;
     } catch (err) {
       if (isMissingTable(err)) linkLookupOk = true;
     }
   }
-  const wallets = await safeDb(() => walletsOfAccount(canonical), [canonical]);
-  const walletSet = new Set(wallets.map((w) => w.toLowerCase()));
   walletSet.add(canonical);
-  walletSet.add(lower);
   const allWallets = [...walletSet];
 
   if (!isSuiteDeployed()) {
@@ -342,13 +389,19 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     };
   }
 
-  const [world, collab, persisted, prefs, faceRes, fcMap, dbFacts] = await Promise.all([
+  // Wave 1: world snapshot, collab sets, persisted unlocks/prefs, ONE combined Neynar lookup
+  // (profiles + FIDs together), and all player Postgres reads in parallel.
+  const [world, collab, persisted, prefs, fcData, dbFacts] = await Promise.all([
     worldNow(),
     collabNow().catch(() => null),
     getPlayerWordmarks(NETWORK.id, canonical),
     getPlayerCardPrefs(canonical),
-    playerFaces([canonical]).catch(() => ({ profiles: {} as Record<string, { username: string; pfpUrl: string | null; source?: "x" | "farcaster" }> })),
-    profilesByAddress(allWallets).catch(() => ({} as Record<string, { username: string; pfpUrl: string | null }>)),
+    farcasterByAddresses(allWallets).catch(() => ({
+      profiles: {} as Record<string, { username: string; pfpUrl: string | null }>,
+      fids: new Map<string, number[]>(),
+      answered: false,
+      answeredAddresses: new Set<string>(),
+    })),
     safeDb(async () => {
       if (!db) {
         return {
@@ -433,16 +486,31 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     }),
   ]);
 
+  const fcMap = fcData.profiles;
+  const fcFace = fcMap[canonical];
+  const mergedFaces = mergePublicFaces(
+    fcFace ? { [canonical]: fcFace } : {},
+    dbFacts.profileRow && profilesEnabled()
+      ? [
+          {
+            address: canonical,
+            xUsername: dbFacts.profileRow.xUsername,
+            xPfpUrl: dbFacts.profileRow.xPfpUrl,
+            nameSource: dbFacts.profileRow.nameSource,
+          },
+        ]
+      : [],
+  );
+
   // Check Opening Night pre-launch splash via sighting FIDs (independent of $WORD Nerd state),
-  // and gather live Neynar FIDs separately for $WORD Nerd LHAW checks when not yet persisted.
+  // and reuse the Wave 1 Neynar FIDs directly for $WORD Nerd LHAW checks (zero extra Neynar call).
   const openingNightFids = new Set<number>();
   for (const s of dbFacts.sightings) if (s.fid) openingNightFids.add(s.fid);
   const openingNightFidList = [...openingNightFids];
 
   const siblingFids = new Set<number>(openingNightFids);
   if (!persisted["word-nerd"]) {
-    const neynarFids = await fidsByAddresses(allWallets).catch(() => new Map<string, number[]>());
-    for (const list of neynarFids.values()) {
+    for (const list of fcData.fids.values()) {
       for (const fid of list) siblingFids.add(fid);
     }
   }
@@ -726,7 +794,6 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
   if (prefs.showX && dbFacts.profileRow?.xUsername) {
     socials.x = dbFacts.profileRow.xUsername;
   }
-  const fcFace = fcMap[canonical];
   if (prefs.showFarcaster && fcFace?.username) {
     socials.farcaster = fcFace.username;
   }
@@ -769,7 +836,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     ok: true,
     live: true,
     account: canonical,
-    face: faceRes.profiles[canonical],
+    face: mergedFaces[canonical],
     pinnedWordmark,
     socials,
     ...(memberSince ? { memberSince } : {}),
@@ -826,10 +893,24 @@ export async function resolveCollectorSlug(raw: string): Promise<string | null> 
   if (!SLUG_HANDLE_RE.test(trimmed)) return null;
 
   const handle = trimmed.replace(/^@/, "").toLowerCase();
+  const pending = inflightSlug.get(handle);
+  if (pending) return pending;
+
+  const promise = resolveCollectorHandleUncached(handle).finally(() => {
+    if (inflightSlug.get(handle) === promise) {
+      inflightSlug.delete(handle);
+    }
+  });
+  inflightSlug.set(handle, promise);
+  return promise;
+}
+
+async function resolveCollectorHandleUncached(handle: string): Promise<string | null> {
   const db = getDb();
 
   // 1. Check linked X username in Postgres `profiles` (case-insensitive), resolving through
   // `accountOf` so a linked secondary wallet always checks account-level `showX` prefs.
+  // Surface real DB outages as transient errors instead of caching a false 404 via ISR.
   if (db) {
     try {
       const rows = await db
@@ -842,55 +923,57 @@ export async function resolveCollectorSlug(raw: string): Promise<string | null> 
         const prefs = await getPlayerCardPrefs(canonical);
         if (prefs.showX) return canonical;
       }
-    } catch {
-      // Fall through to Farcaster username lookup
+    } catch (err) {
+      if (!isMissingTable(err)) throw err;
     }
   }
 
-  // 2. Check Farcaster username via Neynar
+  // 2. Check Farcaster username via Neynar. Only HTTP 404 ("no such user") or explicit
+  // `showFarcaster: false` returns `null`; network/timeout/5xx errors throw so ISR never caches
+  // a transient failure as a 404 Not Found.
   const neynarKey = process.env.NEYNAR_API_KEY;
   if (!neynarKey) return null;
-  try {
-    const res = await fetch(
-      `https://api.neynar.com/v2/farcaster/user/by_username?username=${encodeURIComponent(handle)}`,
-      {
-        headers: { "x-api-key": neynarKey, accept: "application/json" },
-        next: { revalidate: 300 },
-      },
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      user?: {
-        custody_address?: string;
-        verified_addresses?: { eth_addresses?: string[] };
-      };
+  const res = await fetch(
+    `https://api.neynar.com/v2/farcaster/user/by_username?username=${encodeURIComponent(handle)}`,
+    {
+      headers: { "x-api-key": neynarKey, accept: "application/json" },
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(4_000),
+    },
+  );
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`neynar_username_lookup_${res.status}`);
+  }
+  const data = (await res.json()) as {
+    user?: {
+      custody_address?: string;
+      verified_addresses?: { eth_addresses?: string[] };
     };
-    const candidates = [
-      ...(data?.user?.verified_addresses?.eth_addresses ?? []),
-      ...(data?.user?.custody_address ? [data.user.custody_address] : []),
-    ]
-      .map((a) => String(a).toLowerCase())
-      .filter((a) => SLUG_ADDR_RE.test(a));
-    if (candidates.length === 0) return null;
+  };
+  const candidates = [
+    ...(data?.user?.verified_addresses?.eth_addresses ?? []),
+    ...(data?.user?.custody_address ? [data.user.custody_address] : []),
+  ]
+    .map((a) => String(a).toLowerCase())
+    .filter((a) => SLUG_ADDR_RE.test(a));
+  if (candidates.length === 0) return null;
 
-    // Prefer whichever verified wallet belongs to an active Lexigotchi account, then normalize
-    // via `accountOf` so account-level `showFarcaster` opt-outs are always respected.
-    const world = await worldNow().catch(() => null);
-    let chosen = candidates[0]!;
-    if (world) {
-      for (const c of candidates) {
-        const acct = world.accountOf(c).toLowerCase();
-        if (world.allWords.some((w) => world.accountOf(w.owner).toLowerCase() === acct)) {
-          chosen = acct;
-          break;
-        }
+  // When a Farcaster user has multiple verified wallets, pick whichever belongs to an active
+  // Lexigotchi account (falling back to `worldNow()` on cold start so we never guess the wrong wallet).
+  let chosen = candidates[0]!;
+  if (candidates.length > 1) {
+    const world = (await worldSoon(4_000)) ?? (await worldNow());
+    for (const c of candidates) {
+      const acct = world.accountOf(c).toLowerCase();
+      if (world.allWords.some((w) => world.accountOf(w.owner).toLowerCase() === acct)) {
+        chosen = acct;
+        break;
       }
     }
-    const canonical = (await accountOf(chosen)).toLowerCase();
-    const prefs = await getPlayerCardPrefs(canonical);
-    if (!prefs.showFarcaster) return null;
-    return canonical;
-  } catch {
-    return null;
   }
+  const canonical = (await accountOf(chosen)).toLowerCase();
+  const prefs = await getPlayerCardPrefs(canonical);
+  if (!prefs.showFarcaster) return null;
+  return canonical;
 }

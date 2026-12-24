@@ -15,6 +15,7 @@ import { countStep } from "@/lib/analytics";
 import { xOldEnough, type NameSource, type ProfileConfig, type ProfileView, type PublicProfileView } from "@/lib/profile/rules";
 import type { Viewer } from "./useViewer";
 import { forgetVerifiedWallets } from "./useVerifiedWallet";
+import { bustPlayerCollector } from "./collectorQuery";
 
 const HEADER = "x-lexigotchi-session";
 
@@ -346,6 +347,7 @@ export function useProfile() {
    */
   const afterAccountChange = useCallback(() => {
     bustPublicProfile();
+    bustPlayerCollector();
     forgetVerifiedWallets();
     void qc.invalidateQueries({ queryKey: ["profilePublic"] });
     void qc.invalidateQueries({ queryKey: ["world"] });

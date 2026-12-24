@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAuthedFid } from "@/lib/auth/quickAuth";
 import { profilesEnabled, sessionAddress } from "@/lib/profile/session";
 import { clientIp } from "@/lib/auth/clientIp";
@@ -14,7 +15,7 @@ import {
 } from "@/lib/db/wordmarks";
 import { lookupProfile } from "@/lib/neynar";
 import { NETWORK } from "@/lib/onchain/network";
-import { loadPlayerCollector } from "@/lib/wordmarksServer";
+import { invalidateCollectorCache, loadPlayerCollector } from "@/lib/wordmarksServer";
 import {
   isWordmarkId,
   normalizeShareCardConfig,
@@ -200,6 +201,12 @@ export async function PATCH(req: Request) {
     const saved = hasCardPatch ? await updatePlayerCardPrefs(account, patch) : await getPlayerCardPrefs(account);
     const savedShowcase = nextShowcase !== undefined ? await saveShowcaseWords(account, wallets, nextShowcase) : undefined;
     const savedShareCard = nextShareCard !== undefined ? await saveShareCardConfig(account, wallets, nextShareCard) : undefined;
+    invalidateCollectorCache();
+    try {
+      revalidatePath("/c/[address]", "page");
+    } catch {
+      // Ignore outside Next.js request context (e.g. unit tests)
+    }
     return json({
       ok: true,
       prefs: {
@@ -230,7 +237,8 @@ export async function POST(req: Request) {
   if ("error" in auth) return json({ ok: false, error: auth.error }, auth.status);
   const { account } = auth;
   try {
-    const data = await loadPlayerCollector(account);
+    invalidateCollectorCache();
+    const data = await loadPlayerCollector(account, { bypassCoalescing: true });
     return json({ ok: true, data });
   } catch (err) {
     if (isMissingTable(err)) return json({ ok: false, error: "not_configured" }, 503);

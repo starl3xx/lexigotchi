@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { sessionAccountOf } from "@/lib/profile/account";
+import { invalidateCollectorCache } from "@/lib/wordmarksServer";
 import { walletsOfAccount } from "@/lib/db/walletLinks";
 import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
@@ -65,6 +67,12 @@ export async function PATCH(req: Request) {
       if (!wallets.some((w) => fc[w])) return json({ ok: false, error: "farcaster_not_linked" }, 409);
     }
     await setNameSource(address, source);
+    invalidateCollectorCache();
+    try {
+      revalidatePath("/c/[address]", "page");
+    } catch {
+      /* ignore outside request context */
+    }
     return json({ ok: true, profile: await accountView(address) });
   } catch (err) {
     if (isMissingTable(err)) return json({ ok: false, error: "not_configured" }, 503);

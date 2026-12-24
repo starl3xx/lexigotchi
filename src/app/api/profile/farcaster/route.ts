@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { allow } from "@/lib/ratelimit";
+import { invalidateCollectorCache } from "@/lib/wordmarksServer";
 import { clientIp } from "@/lib/auth/clientIp";
 import { getAuthedFid } from "@/lib/auth/quickAuth";
 import { profilesEnabled, sessionAddress } from "@/lib/profile/session";
@@ -32,6 +34,14 @@ export async function POST(req: Request) {
   const r = await syncFarcasterWallets({ wallet: wallet ?? undefined, fid: fid ?? undefined });
   if (!r) return NextResponse.json({ ok: true, changed: false }, { headers: { "Cache-Control": "no-store" } });
   const changed = r.adopted.length + r.pruned.length > 0;
+  if (changed) {
+    invalidateCollectorCache();
+    try {
+      revalidatePath("/c/[address]", "page");
+    } catch {
+      /* ignore outside request context */
+    }
+  }
   return NextResponse.json(
     {
       ok: true,

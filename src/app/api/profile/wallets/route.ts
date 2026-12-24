@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAddress } from "viem";
+import { invalidateCollectorCache } from "@/lib/wordmarksServer";
 import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
 import { sessionAccountOf } from "@/lib/profile/account";
@@ -41,6 +43,12 @@ export async function DELETE(req: Request) {
     }
     if (claimed) return NextResponse.json({ ok: false, error: "claimed_today" }, { status: 409 });
     await unlinkWallet(account, target);
+    invalidateCollectorCache();
+    try {
+      revalidatePath("/c/[address]", "page");
+    } catch {
+      /* ignore outside request context */
+    }
     // The signed-in wallet's view after the change: when it unlinked itself, that's its own lone
     // account now, not the one it left (the client stores this as its profile).
     const self = sessionAddress(req)!.toLowerCase();

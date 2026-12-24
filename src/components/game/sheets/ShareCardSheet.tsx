@@ -29,9 +29,12 @@ import { usePostToX, useSaveImage, useShare } from "../useShare";
 import { SITE_URL } from "@/lib/site";
 import {
   BROWSER_CARD_FONTS,
+  collectorTableInk,
   ratioDimensions,
   renderCollectorCardElement,
 } from "@/app/_og/collectorCard";
+import { svgDataUri } from "@/lib/cardArt/engrave";
+import { tableDoc } from "@/lib/cardArt/table";
 import {
   DEFAULT_SHARE_CARD_CONFIG,
   MAX_FEATURED_WORDMARKS,
@@ -136,14 +139,29 @@ function ScaledCollectorPreview({
         ? "max-w-[440px]"
         : "max-w-[640px]";
 
-  const cardTree = useMemo(
-    () =>
-      renderCollectorCardElement({
-        data,
-        config,
-        footerUrl,
-        fonts: BROWSER_CARD_FONTS,
-        brandLockup: <Lockup height={34} tone={config.finish === "night" ? "dark" : "paper"} />,
+  const cardTree = useMemo(() => {
+    const curated = data.hasCustomShowcase
+      ? data.showcaseSlots.filter((c): c is NonNullable<typeof c> => c !== null)
+      : data.topWords;
+    const leadTier = curated[0]?.tier ?? data.topWords[0]?.tier;
+    const tableUri = svgDataUri(tableDoc(width, height, collectorTableInk(config.finish, leadTier)));
+    return renderCollectorCardElement({
+      data,
+      config,
+      footerUrl,
+      fonts: BROWSER_CARD_FONTS,
+      tableBackground: (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage: `url("${tableUri}")`,
+            backgroundSize: "100% 100%",
+          }}
+        />
+      ),
+      brandLockup: <Lockup height={34} tone={config.finish === "night" ? "dark" : "paper"} />,
         renderWordCard: (card, slotW, _slotH, { ground }) => {
           // Match wordCard's exact border-box concentric geometry so the inner 16:9 SceneFrame
           // fits `innerW × innerH` cleanly without clipping its bottom ribbon.
@@ -173,9 +191,8 @@ function ScaledCollectorPreview({
             </div>
           );
         },
-      }),
-    [data, config, footerUrl],
-  );
+      });
+  }, [data, config, footerUrl, width, height]);
 
   return (
     <div

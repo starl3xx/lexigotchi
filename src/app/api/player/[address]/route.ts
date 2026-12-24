@@ -13,15 +13,16 @@ const ETH_ADDR_RE = /^0x[0-9a-f]{40}$/i;
  * and the clickable Leaderboard Player Peek.
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ address: string }> },
 ) {
   const { address } = await context.params;
   if (!address || !ETH_ADDR_RE.test(address)) {
     return NextResponse.json({ ok: false, error: "invalid_address" }, { status: 400 });
   }
+  const hasBust = new URL(req.url).searchParams.has("t");
   try {
-    const data = await loadPlayerCollector(address);
+    const data = await loadPlayerCollector(address, { bypassCoalescing: hasBust });
     return NextResponse.json(data, {
       headers: {
         // Never serve stale edge-cached copies so social link opt-outs and fresh pins take effect immediately.
