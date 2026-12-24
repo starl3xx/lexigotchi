@@ -9,7 +9,7 @@ import { CollectorView } from "../CollectorView";
 import { Tooltip } from "../Tooltip";
 import { WordmarkMedallion, wordmarkLabel } from "../WordmarkMedallion";
 import { GameIcon } from "../GameIcon";
-import { TelegramLogo, XLogo } from "../ui/icons";
+import { FarcasterArch, TelegramLogo, XLogo } from "../ui/icons";
 import { useGame } from "../state";
 import { usePlayerCollector } from "../useWordmarks";
 import { useMyWallets } from "../useWorld";
@@ -84,7 +84,7 @@ export function PlayerSheet({ address }: { address: string }) {
             {hasSocials && (
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 {socials.x && (
-                  <Tooltip label={`@${socials.x} on X`} side="bottom">
+                  <Tooltip label={`@${socials.x} on X`} side="bottom" align="start">
                     <button
                       type="button"
                       onClick={() => void openUrl(`https://x.com/${encodeURIComponent(socials.x!)}`)}
@@ -104,8 +104,10 @@ export function PlayerSheet({ address }: { address: string }) {
                       aria-label={`Open @${socials.farcaster} on Farcaster`}
                       className="press inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-2.5 py-1 text-xs font-medium text-ink hover:bg-ink/5"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/fc-arch-icon.png" alt="" width={12} height={11} decoding="async" className="h-3 w-auto" />
+                      <FarcasterArch
+                        size={15}
+                        className="text-[#855DCD] [[data-theme=night]_&]:text-[#A688EB]"
+                      />
                       <span>@{socials.farcaster}</span>
                     </button>
                   </Tooltip>

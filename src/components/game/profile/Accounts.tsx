@@ -224,6 +224,7 @@ export function Accounts() {
           <p className="text-xs font-medium text-ink">Show on your public player card</p>
           <p className="mt-0.5 text-xs text-ink/70">
             Choose which linked accounts appear when players tap you on the Leaderboard.
+            {wmPrefs.needsWalletSignIn && " First change asks for one free wallet signature (no gas)."}
           </p>
           <div className="mt-2 space-y-2">
             <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
@@ -231,7 +232,12 @@ export function Accounts() {
               <Switch
                 checked={wmPrefs.prefs?.showX ?? true}
                 disabled={wmPrefs.saving}
-                onChange={(e) => void wmPrefs.setSocialVisibility({ showX: e.target.checked })}
+                onChange={(e) =>
+                  void wmPrefs.setSocialVisibility(
+                    { showX: e.target.checked },
+                    { allowWalletPrompt: true },
+                  )
+                }
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
@@ -239,7 +245,12 @@ export function Accounts() {
               <Switch
                 checked={wmPrefs.prefs?.showFarcaster ?? true}
                 disabled={wmPrefs.saving}
-                onChange={(e) => void wmPrefs.setSocialVisibility({ showFarcaster: e.target.checked })}
+                onChange={(e) =>
+                  void wmPrefs.setSocialVisibility(
+                    { showFarcaster: e.target.checked },
+                    { allowWalletPrompt: true },
+                  )
+                }
               />
             </label>
             {p.telegramEnabled && (
@@ -248,7 +259,12 @@ export function Accounts() {
                 <Switch
                   checked={wmPrefs.prefs?.showTelegram ?? false}
                   disabled={wmPrefs.saving}
-                  onChange={(e) => void wmPrefs.setSocialVisibility({ showTelegram: e.target.checked })}
+                  onChange={(e) =>
+                    void wmPrefs.setSocialVisibility(
+                      { showTelegram: e.target.checked },
+                      { allowWalletPrompt: true },
+                    )
+                  }
                 />
               </label>
             )}

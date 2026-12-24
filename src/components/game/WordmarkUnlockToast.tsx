@@ -54,7 +54,7 @@ export function WordmarkUnlockToast() {
   const { address } = useAccount();
   const addrLower = address?.toLowerCase() ?? null;
   const collector = usePlayerCollector(g.state.chainBacked ? addrLower : null);
-  const wmPrefs = useWordmarkPrefs();
+  const wmPrefs = useWordmarkPrefs({ loadPrefs: false });
   const wake = useWakeRun();
   const [queue, setQueue] = useState<QueuedUnlock[]>([]);
   const lastWakeId = useRef<number | null>(null);
@@ -138,12 +138,12 @@ export function WordmarkUnlockToast() {
       dismiss();
       return;
     }
-    const ok = await wmPrefs.pinWordmark(active.id);
+    const ok = await wmPrefs.pinWordmark(active.id, { allowWalletPrompt: true });
     if (ok) {
       collector.refetch();
       g.toast(`${label} pinned to your profile`, "good");
       dismiss();
-    } else {
+    } else if (!wmPrefs.needsWalletSignIn) {
       g.toast("Couldn’t pin right now. Try again or pin from your profile.", "bad");
     }
   };
@@ -157,10 +157,10 @@ export function WordmarkUnlockToast() {
       <div className="wm-host pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border-[3px] border-ink bg-card px-3.5 py-3 shadow-cel">
         <WordmarkMedallion id={active.id} tier={active.tier} size="sm" lockIn playing />
         <div className="min-w-0 flex-1 leading-snug">
-          <div className="text-xs font-medium text-teal-ink">
+          <div className="truncate font-display text-sm font-extrabold text-ink">{label}</div>
+          <div className="line-clamp-1 text-xs font-medium text-teal-ink">
             {active.upgraded ? "Wordmark leveled up!" : "Wordmark unlocked!"}
           </div>
-          <div className="truncate font-display text-sm font-extrabold text-ink">{label}</div>
           <div className="line-clamp-1 text-xs text-ink/70">{def.description}</div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -170,7 +170,7 @@ export function WordmarkUnlockToast() {
             disabled={wmPrefs.saving}
             onClick={() => void pinNow()}
           >
-            Pin it
+            {wmPrefs.needsWalletSignIn ? "Sign in to pin" : "Pin it"}
           </Button>
           <button
             type="button"
