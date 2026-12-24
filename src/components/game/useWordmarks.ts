@@ -84,7 +84,7 @@ export function usePlayerCollector(address: string | null | undefined): {
   data: PlayerCollectorResponse | null;
   isLoading: boolean;
   isError: boolean;
-  refetch: () => void;
+  refetch: () => Promise<void>;
 } {
   const { state } = useGame();
   const sceneOf = useWordSceneLookup();
@@ -128,6 +128,7 @@ export function usePlayerCollector(address: string | null | undefined): {
     let hasMythic = false;
     let staked = 0;
     let awake = 0;
+    let earningAwake = 0;
     const cardByWord = new Map<string, TopWordCard>();
     const cards: TopWordCard[] = state.words.map((w, idx) => {
       rarities.add(w.tier);
@@ -138,7 +139,10 @@ export function usePlayerCollector(address: string | null | undefined): {
       if (w.upper.some(Boolean)) hasUpper = true;
       if (w.staked) {
         staked += 1;
-        if (w.daysUnfed < 3) awake += 1;
+        if (w.daysUnfed < 3) {
+          awake += 1;
+          if (w.upper.length === 5 && w.upper.every(Boolean)) earningAwake += 1;
+        }
       }
       for (let pos = 0; pos < w.word.length; pos++) {
         const ci = w.word.charCodeAt(pos) - 65;
@@ -222,7 +226,7 @@ export function usePlayerCollector(address: string | null | undefined): {
         bountyWins: 0,
         streak: state.streak,
         bestStreak: state.streak,
-        dailySharePct: awake > 0 ? 100 : 0,
+        dailySharePct: earningAwake > 0 ? 100 : 0,
         earliestCardNumber: state.words.length > 0 ? 1 : null,
         spelledAllTime: state.words.length,
         ascendedWords,
@@ -245,8 +249,8 @@ export function usePlayerCollector(address: string | null | undefined): {
     };
   }, [state, sceneOf, practicePinTick]);
 
-  const refetch = useCallback(() => {
-    if (state.chainBacked) void q.refetch();
+  const refetch = useCallback(async () => {
+    if (state.chainBacked) await q.refetch();
     else setPracticePinTick((n) => n + 1);
   }, [state.chainBacked, q]);
 
@@ -275,6 +279,8 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   prefs: PlayerCardPrefsView | null;
   saving: boolean;
   error: string | null;
+  pinError: string | null;
+  showcaseError: string | null;
   /**
    * True when saving a pin or visibility switch will require a one-time free wallet signature
    * (no 30-day wallet session yet, and Farcaster Quick Auth is unavailable or unverified for this
@@ -294,12 +300,12 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   const viewer = useViewer();
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{ scope: "pin" | "showcase" | "socials"; message: string } | null>(null);
   const addr = p.address;
 
   // Clear stale save errors when switching wallets.
   useEffect(() => {
-    setError(null);
+    setErrorState(null);
   }, [addr]);
 
   const qaRejectedKey = useMemo(
@@ -356,7 +362,11 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   });
 
   const patchPrefs = useCallback(
-    async (body: Partial<PlayerCardPrefsView>, opts: PrefsSaveOptions = {}): Promise<boolean> => {
+    async (
+      body: Partial<PlayerCardPrefsView>,
+      scope: "pin" | "showcase" | "socials",
+      opts: PrefsSaveOptions = {},
+    ): Promise<boolean> => {
       if (!state.chainBacked) {
         if ("pinnedWordmark" in body) {
           writePracticePin(body.pinnedWordmark ?? null);
@@ -377,7 +387,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
       if (!token && !canUseQuickAuth) {
         if (!allowWalletPrompt) return false;
         setSaving(true);
-        setError(null);
+        setErrorState(null);
         token = await p.ensureToken();
         promptedFreshToken = true;
         if (!token) {
@@ -386,7 +396,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
         }
       } else {
         setSaving(true);
-        setError(null);
+        setErrorState(null);
       }
 
       const sendPatch = async (tok: string | null) => {
@@ -454,12 +464,15 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
             };
           });
         }
+        if ("showcaseWords" in body) {
+          await qc.refetchQueries({ queryKey: ["player-collector", addr] });
+        }
         void qc.invalidateQueries({ queryKey: ["player-collector"] });
         void qc.invalidateQueries({ queryKey: ["leaderboard"] });
         void qc.invalidateQueries({ queryKey: ["world"] });
         return true;
       } catch (err) {
-        setError(String((err as Error)?.message ?? "Couldn’t save that."));
+        setErrorState({ scope, message: String((err as Error)?.message ?? "Couldn’t save that.") });
         return false;
       } finally {
         setSaving(false);
@@ -469,12 +482,12 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   );
 
   const pinWordmark = useCallback(
-    (id: WordmarkId | null, opts?: PrefsSaveOptions) => patchPrefs({ pinnedWordmark: id }, opts),
+    (id: WordmarkId | null, opts?: PrefsSaveOptions) => patchPrefs({ pinnedWordmark: id }, "pin", opts),
     [patchPrefs],
   );
 
   const saveShowcase = useCallback(
-    (slots: ShowcaseSlots, opts?: PrefsSaveOptions) => patchPrefs({ showcaseWords: slots }, opts),
+    (slots: ShowcaseSlots, opts?: PrefsSaveOptions) => patchPrefs({ showcaseWords: slots }, "showcase", opts),
     [patchPrefs],
   );
 
@@ -482,14 +495,16 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
     (
       patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>,
       opts?: PrefsSaveOptions,
-    ) => patchPrefs(patch, opts),
+    ) => patchPrefs(patch, "socials", opts),
     [patchPrefs],
   );
 
   return {
     prefs: q.data ?? null,
     saving,
-    error,
+    error: errorState?.scope === "socials" ? errorState.message : null,
+    pinError: errorState?.scope === "pin" ? errorState.message : null,
+    showcaseError: errorState?.scope === "showcase" ? errorState.message : null,
     needsWalletSignIn,
     pinWordmark,
     saveShowcase,

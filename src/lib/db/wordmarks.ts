@@ -236,6 +236,9 @@ export async function saveShowcaseWords(
     .filter((r): r is NonNullable<typeof r> => r !== null);
 
   await db.transaction(async (tx) => {
+    // Serialize concurrent Showcase saves per account so interleaved delete+insert transactions
+    // can never leave duplicate or mixed slot rows.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`showcase:${canonical}`}))`);
     await tx
       .delete(wordPicks)
       .where(and(inArray(wordPicks.profile, keys), eq(wordPicks.kind, "showcase")));
