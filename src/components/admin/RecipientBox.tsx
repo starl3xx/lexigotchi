@@ -36,8 +36,8 @@ export function RecipientBox({
 }) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
-  /** Where the caret goes once a picked name is on the page. */
-  const goTo = useRef<number | null>(null);
+  /** Where the caret goes once a picked name is on the page. A new object each pick: one that changes no text still moves it. */
+  const [goTo, setGoTo] = useState<{ caret: number } | null>(null);
   const [caret, setCaret] = useState(0);
   const [offering, setOffering] = useState(false);
   const [active, setActive] = useState(0);
@@ -46,17 +46,16 @@ export function RecipientBox({
   const at = Math.min(active, offers.length - 1);
 
   useLayoutEffect(() => {
-    if (goTo.current === null) return;
-    box.current?.setSelectionRange(goTo.current, goTo.current);
-    setCaret(goTo.current);
-    goTo.current = null;
-  }, [value]);
+    if (!goTo) return;
+    box.current?.setSelectionRange(goTo.caret, goTo.caret);
+    setCaret(goTo.caret);
+  }, [goTo]);
 
   const pick = (p: GiftPlayer) => {
     if (!players) return;
     const written = `${entryFor(players, p)}\n`;
     const rest = value.slice(entry.end).replace(/^\n/, "");
-    goTo.current = entry.start + written.length;
+    setGoTo({ caret: entry.start + written.length });
     setOffering(false);
     setActive(0);
     onChange(value.slice(0, entry.start) + written + rest);

@@ -251,6 +251,19 @@ describe("the card", () => {
     expect((await screen.findByTestId("send")).textContent).toBe(`1:[${w(0xa2)}]`);
   });
 
+  it("moves past a name picked again, and leaves the caret alone after (Bugbot on #683)", async () => {
+    await open();
+    fill("1", `@ada\n${w(1)}`);
+    box().setSelectionRange(2, 2);
+    fireEvent.select(box());
+    fireEvent.click(box());
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(box().value).toBe(`@ada\n${w(1)}`); // nothing to change
+    expect(box().selectionStart).toBe(5);
+    fireEvent.change(box(), { target: { value: `@ada\n${w(1)}\n${w(2)}` } });
+    expect(box().selectionStart).toBe(box().value.length);
+  });
+
   it("asks which player when two share a name, and writes that one's wallet", async () => {
     await open();
     fill("1", "@twin");
