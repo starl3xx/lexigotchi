@@ -5,7 +5,8 @@
  *
  * What it shows before a send, so nothing is sent to a surprise: every target's FULL address, marked
  * when it is not the committed registry's (a browser override from the Deployments tab), and the
- * sending wallet. It refuses outright when the registry is for another chain than the build sends on.
+ * sending wallet. A connected wallet that can't send it is said at once, with a button that changes
+ * wallets and keeps the console up (walletSwitch). It refuses outright when the registry is for another chain than the build sends on.
  */
 import { useEffect, useRef } from "react";
 import { NETWORK } from "@/lib/onchain/network";
@@ -14,6 +15,7 @@ import { hashesOf, traceLine } from "@/lib/admin/execute";
 import type { TxIntent } from "@/lib/admin/tx";
 import { useDeployments } from "./useDeployments";
 import { useAdminExecute, type ExecRecord } from "./useAdminExecute";
+import { useSwitchWallet } from "./walletSwitch";
 import { ConfirmButton, StatusBadge } from "./ui";
 import { Check, CircleNotch, Wallet, Warning } from "./icons";
 
@@ -61,7 +63,8 @@ export function ExecuteButton({
   onSettled?: (step: ExecRecord["step"]) => void;
 }) {
   const d = useDeployments();
-  const x = useAdminExecute(intents);
+  const x = useAdminExecute(intents, ready);
+  const switchWallet = useSwitchWallet();
   const { record, lockedBy } = x;
   const settledRef = useRef<ExecRecord | null>(null);
   useEffect(() => {
@@ -78,6 +81,8 @@ export function ExecuteButton({
   const unchecked = firstApprove >= 0 ? intents.slice(firstApprove + 1) : [];
   const step = record?.step ?? "idle";
   const inFlight = step === "checking" || step === "wallet" || step === "waiting";
+  /** Nothing of this send is out, and the connected wallet can't make it: offer the right one instead. */
+  const wrongWallet = x.connected && !lockedBy && (step === "idle" || step === "blocked" || step === "failed" || step === "error") ? x.wrongWallet : null;
   const canSend = ready && !encodeError && !wrongChain && !lockedBy && x.connected && !inFlight && step !== "done" && step !== "unsure";
 
   const send = () => void x.run();
@@ -108,10 +113,20 @@ export function ExecuteButton({
         </div>
       )}
 
+      {wrongWallet && (
+        <p className="break-words text-[11px] text-candy">
+          <Warning weight="bold" size={11} className="mr-1 inline" />
+          {wrongWallet} It isn&rsquo;t the wallet connected now. This form stays filled in while you change wallets.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {!x.connected ? (
           <button onClick={() => x.connect?.()} className={btn}>
             <Wallet weight="bold" size={13} /> Connect a wallet to send
+          </button>
+        ) : wrongWallet ? (
+          <button onClick={() => void switchWallet()} className={btn}>
+            <Wallet weight="bold" size={13} /> Connect that wallet
           </button>
         ) : confirmPhrase && canSend ? (
           <ConfirmButton phrase={confirmPhrase} onConfirm={send}>
@@ -143,7 +158,7 @@ export function ExecuteButton({
         </span>
       </div>
 
-      {record && record.step === "blocked" && (
+      {record && record.step === "blocked" && !wrongWallet && (
         <ul className="space-y-0.5 text-[11px]">
           {record.checks.map((c, n) => (
             <li key={n} className={c.status === "problem" ? "text-candy" : "text-ink/55"}>

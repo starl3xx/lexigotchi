@@ -55,7 +55,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   opens it reads the contract's `owner()` (or `keeper()`, or `pendingOwner()` for
   `acceptOwnership`) and names the right wallet when the connected one isn't it, and dry-runs each
   call from that wallet (`eth_call`); a call after an approve in the same batch is not dry-run and
-  the button says so. It shows every target's FULL address, marked when it isn't the committed
+  the button says so. **The wrong wallet is said at once** (`useWrongWallet`, a role read when the form is ready;
+  the check at the send still decides), with "Connect that wallet" (`walletSwitch.ts`): it disconnects, opens the
+  wallet list, and AdminGate keeps the console and its forms up meanwhile. It shows every target's FULL address, marked when it isn't the committed
   registry's, and refuses when the registry is for another chain. **One send at a time for the
   whole console, and nothing more after a send that may still land** (pending, unseen, nobody could
   say: `verdictOf` "unsure") until the page is reloaded; "Check again" asks the chain and sends
@@ -114,8 +116,12 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   collab set's colors and stamp, nothing else), and Randomize never picks a face nobody can get yet
   (`STUDIO_RANDOM_SKIP`, held equal to `tests/faces-not-out-yet.test.ts`'s list). **Gift a card face** (`GiftFacesCard`
   in the Shop tab, pure `lib/admin/giftFaces.ts`; the owner, 2026-12-22): any face that is a token (a bonus one,
-  1001 and up, or any Shop face, on sale or not) to a pasted list of wallets, by `Cosmetics.mintGift` from the
-  owner's wallet. `mintGift` checks nothing, so the card does, on the chain, before it offers a send: a wallet
+  1001 and up, or any Shop face, on sale or not) to a list of players' names, pasted wallets, or both, by
+  `Cosmetics.mintGift` from the owner's wallet. **A name** (the owner, 2026-12-23; `RecipientBox` offers players as
+  it is typed, `resolveRecipients` decides) counts only when it is exactly one player's shown name or X name, and
+  goes to `PlayerGroup.mainWallet`: the game wallet they chose, else the one with their words, NOT the account's
+  first wallet, which may hold nothing. Names come from the Players route and only while its `findable` is true; until then a
+  name waits, never "nobody". One gift a PLAYER: a known player who has the face in any linked wallet is left out. `mintGift` checks nothing, so the card does, on the chain, before it offers a send: a wallet
   that has the face is left out, and so is a contract that can't take it (one reverts the whole batch); a read
   that fails sends nothing, and one transaction (100 wallets) goes at a time, so none lands in part. The mailbox's gift (Broadcast) is the other path: a database row, to every active
   player, with a note, and never a face the Shop lists. **Finances** (`tabs/FinancesTab.tsx`,

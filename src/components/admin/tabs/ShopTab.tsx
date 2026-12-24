@@ -3,7 +3,7 @@
  * Shop — the cosmetics shop's numbers and its owner actions (decisions.md #22): revenue to date,
  * $WORD sent to the Rewards Pool, USDC waiting for a sweep, sales per item, the live settings, and
  * the transaction builders (add, update, on/off sale, revenue wallet, split, pause, the route), and
- * the card that gifts a face to a list of wallets (GiftFacesCard).
+ * the card that gifts a face to players by name or wallet (GiftFacesCard).
  *
  * Adding an item takes two steps: `addItem` here, then its row in the `shop_items` table (name, kind,
  * art; a card face is still kind "scene" in the table). The game shows nothing without that row, except a plain "Test item" card on a test network.

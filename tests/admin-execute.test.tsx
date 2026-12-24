@@ -56,9 +56,13 @@ const provider = {
 vi.mock("wagmi", async (orig) => ({
   ...(await orig<typeof import("wagmi")>()),
   useAccount: () => ({ ...account, connector: { getProvider: async () => provider } }),
+  useConnections: () => [{ connector: "one" }, { connector: "two" }],
+  useDisconnect: () => ({ disconnectAsync }),
 }));
+const disconnectAsync = vi.fn(async () => undefined);
 const openConnectModal = vi.fn();
-vi.mock("@rainbow-me/rainbowkit", () => ({ useConnectModal: () => ({ openConnectModal }) }));
+let modalOpen = false;
+vi.mock("@rainbow-me/rainbowkit", () => ({ useConnectModal: () => ({ openConnectModal: account.isConnected ? undefined : openConnectModal, connectModalOpen: modalOpen }) }));
 
 let roleHolder = OWNER;
 let dryRunReverts = false;
@@ -84,6 +88,7 @@ vi.mock("@/lib/onchain/settle", async (orig) => ({ ...(await orig<object>()), SE
 
 const { ExecuteButton } = await import("@/components/admin/ExecuteButton");
 const { resetExecuteStore } = await import("@/components/admin/useAdminExecute");
+const { useSwitchWallet, useWalletSwitch } = await import("@/components/admin/walletSwitch");
 
 function keeperIntent(at: string, keeper = KEEPER): TxIntent {
   const def = CONTRACT_BY_KEY.letters;
@@ -207,12 +212,39 @@ describe("Execute in wallet", () => {
     expect(screen.getByRole("button", { name: /Done/ })).toHaveProperty("disabled", true);
   });
 
-  it("names the right wallet and sends nothing when the connected one isn't the owner", async () => {
+  it("names the right wallet at once, before a phrase, and offers to change to it", async () => {
     roleHolder = OTHER;
-    render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready />);
+    const button = () => <ExecuteButton intents={[keeperIntent(LETTERS)]} ready confirmPhrase="gift" />;
+    const { rerender } = render(button());
+    await screen.findByText(new RegExp(`Only Letters's owner can send this: ${OTHER}`));
+    expect(screen.queryByRole("button", { name: /Execute in wallet/ })).toBeNull();
+    await click(/Connect that wallet/);
+    expect(disconnectAsync).toHaveBeenCalledTimes(2); // every connection, or wagmi falls back to the other
+    account = { address: OTHER, isConnected: true };
+    rerender(button());
+    screen.getByRole("button", { name: /Execute in wallet/ });
+    expect(screen.queryByText(/Only Letters's owner/)).toBeNull();
+    expect(sends()).toHaveLength(0);
+  });
+
+  it("still checks at the send: a role that moved since sends nothing, and the note is that wallet's alone", async () => {
+    const button = () => <ExecuteButton intents={[keeperIntent(LETTERS)]} ready />;
+    const { rerender } = render(button());
+    await act(async () => {});
+    roleHolder = OTHER;
     await click(/Execute in wallet/);
     await screen.findByText(new RegExp(`Only Letters's owner can send this: ${OTHER}`));
     expect(sends()).toHaveLength(0);
+    account = { address: OTHER, isConnected: true };
+    rerender(button());
+    expect(screen.queryByText(/Only Letters's owner/)).toBeNull();
+  });
+
+  it("offers the send when the owner couldn't be read ahead: the check at the send decides", async () => {
+    client.readContract.mockRejectedValueOnce(new Error("rpc down"));
+    render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready />);
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: /Execute in wallet/ })).toHaveProperty("disabled", false);
   });
 
   it("sends nothing when the dry run reverts", async () => {
@@ -348,7 +380,7 @@ describe("Execute in wallet", () => {
   it("asks for the typed phrase before the wallet opens", async () => {
     render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready confirmPhrase="seed" />);
     await click(/Execute in wallet/);
-    expect(client.readContract).not.toHaveBeenCalled();
+    expect(client.call).not.toHaveBeenCalled();
     // The phrase is shown in full as text, not only as a placeholder a narrow field can cut off.
     expect(screen.getByText("seed", { selector: "code" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Type seed to confirm"), { target: { value: "seed" } });
@@ -365,5 +397,56 @@ describe("Execute in wallet", () => {
     render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready />);
     await click(/Connect a wallet/);
     expect(openConnectModal).toHaveBeenCalled();
+  });
+});
+
+// --- changing wallets ------------------------------------------------------------------------------
+
+describe("changing to the right wallet", () => {
+  function Gate() {
+    const keep = useWalletSwitch();
+    const change = useSwitchWallet();
+    return account.isConnected || keep ? <button onClick={() => void change()}>the console</button> : <p>the gate</p>;
+  }
+  const start = async () => {
+    const { rerender } = render(<Gate />);
+    const go = async (next: typeof account, open: boolean) => {
+      account = next;
+      modalOpen = open;
+      await act(async () => rerender(<Gate />));
+    };
+    await click(/the console/);
+    await go({ isConnected: false }, false);
+    expect(openConnectModal).toHaveBeenCalledTimes(1);
+    screen.getByText("the console"); // still up, with what was typed in it
+    await go({ isConnected: false }, true);
+    return go;
+  };
+  beforeEach(() => {
+    modalOpen = false;
+  });
+
+  it("opens the wallet list by itself and keeps the console up until one connects", async () => {
+    const go = await start();
+    await go({ address: OTHER, isConnected: true }, false);
+    screen.getByText("the console");
+    await go({ isConnected: false }, false); // a later disconnect is the ordinary one
+    screen.getByText("the gate");
+  });
+
+  it("goes back to the gate when the list is closed with no wallet chosen", async () => {
+    const go = await start();
+    await go({ isConnected: false }, false);
+    screen.getByText("the gate");
+  });
+
+  it("changes nothing when the wallet can't be disconnected", async () => {
+    disconnectAsync.mockRejectedValueOnce(new Error("no"));
+    const { rerender } = render(<Gate />);
+    await click(/the console/);
+    account = { isConnected: false };
+    rerender(<Gate />);
+    screen.getByText("the gate");
+    expect(openConnectModal).not.toHaveBeenCalled();
   });
 });

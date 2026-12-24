@@ -34,7 +34,7 @@ import { scanWorld } from "@/lib/world";
 import { isCampaignConfigured } from "@/lib/db/client";
 import { allSightings } from "@/lib/db/sightings";
 import { isMissingTable } from "@/lib/db/profiles";
-import { addedMiniAppFids, farcasterUserCounts, listingCounts, profileFlags, pushBrowserCounts, reminderPrefRows } from "@/lib/db/adminReads";
+import { addedMiniAppFids, farcasterUserCounts, gameWalletRows, listingCounts, profileFlags, pushBrowserCounts, reminderPrefRows } from "@/lib/db/adminReads";
 import { linkMapFrom, loadLinkMapStrict, type LinkMap } from "@/lib/db/walletLinks";
 import { fidsByAddressesDetailed } from "@/lib/neynar";
 import { coinbaseVerifiedMany } from "@/lib/onchain/verifications";
@@ -103,6 +103,11 @@ export interface PlayersPayload {
   wallets: number;
   /** One per player (lib/admin/playerRows.ts groupPlayers), the most recent first. */
   players: PlayerGroup[];
+  /**
+   * Every read that finds a player by name came back whole: who they are, what they hold, their linked
+   * and game wallets, and all the names. False: a name could be missing, or shared by someone unseen.
+   */
+  findable: boolean;
   /** Per player: linked accounts, reminder channels, and reminder choices (lib/admin/playerReach.ts). */
   reach: {
     rows: ReachRow[];
@@ -248,6 +253,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
   let links: LinkMap | null = null;
   let prefs: { account: string; kinds: unknown; emailCadence: unknown }[] | null = null;
   let addedFids: Set<number> | null = null;
+  let chosen: Map<string, string> | null = null;
   if (db) {
     // Who linked Telegram for reminders: whether, never which account. Empty before migration 0020.
     try {
@@ -257,7 +263,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
       console.error("[admin/players] Telegram links unread:", (err as Error).message?.slice(0, 200));
     }
     // Linked wallets, reminder choices, and who added the mini app: each its own read, each may fail alone.
-    const [l, pr, ad] = await Promise.allSettled([
+    const [l, pr, ad, gw] = await Promise.allSettled([
       (async () => {
         try {
           return await loadLinkMapStrict();
@@ -268,11 +274,13 @@ export async function loadPlayers(): Promise<PlayersPayload> {
       })(),
       reminderPrefRows(),
       addedMiniAppFids(),
+      gameWalletRows(),
     ]);
     if (l.status === "fulfilled") links = l.value;
     if (pr.status === "fulfilled") prefs = pr.value.value;
     if (ad.status === "fulfilled") addedFids = new Set(ad.value.value);
-    for (const [what, r] of [["wallet links", l], ["reminder choices", pr], ["mini app adds", ad]] as const)
+    if (gw.status === "fulfilled") chosen = gw.value.value;
+    for (const [what, r] of [["wallet links", l], ["reminder choices", pr], ["mini app adds", ad], ["game wallets", gw]] as const)
       if (r.status === "rejected") console.error(`[admin/players] ${what} unread:`, String((r.reason as Error)?.message ?? r.reason).slice(0, 200));
     try {
       sightings = (await allSightings()).map((s) => ({
@@ -361,7 +369,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     faces,
   });
   // One grouping for both tables (lib/admin/playerRows.ts groupPlayers): the reminders are built from it.
-  const grouped = groupPlayers(rows, links ? (account) => links!.walletsOf(account) : undefined);
+  const grouped = groupPlayers(rows, links ? (account) => links!.walletsOf(account) : undefined, chosen ?? undefined);
   // On Base, a profile or a reminder from the beta is not a player until they turn up here.
   const players = since === null ? grouped : grouped.filter(hasTrace);
   const reachRows = buildReachRows({
@@ -420,6 +428,14 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     newPlayers: { day: newSince(players, now, DAY_MS), week: newSince(players, now, 7 * DAY_MS) },
     wallets: rows.filter((r) => !r.operator && (since === null || hasTrace(r))).length,
     players,
+    findable:
+      sources.chain === "ok" &&
+      sources.sightings === "ok" &&
+      profilesKnown &&
+      links !== null &&
+      chosen !== null &&
+      facesRead.status === "fulfilled" &&
+      facesRead.value.complete,
     reach: {
       rows: reachRows,
       summary: reachSummary(reachRows),

@@ -18,21 +18,24 @@ import { ADMIN_OPEN, ADMIN_UNCONFIGURED, isAdmin, isAdminWallet } from "@/lib/ad
 import { AdminConsole } from "./AdminConsole";
 import { CircleNotch, ShieldCheck } from "./icons";
 import { shortAddr } from "@/lib/admin/format";
+import { useWalletSwitch } from "./walletSwitch";
 
 export function AdminGate() {
   const v = useViewer();
   const { address, isConnected } = useAccount();
+  const switching = useWalletSwitch();
   const allowed = isAdmin({ fid: v.isAuthed ? v.fid : null, wallet: address });
 
   // Only the Farcaster identity has a genuine loading state; the wallet is known synchronously.
-  if (v.environment === "loading" && !isConnected) {
+  if (v.environment === "loading" && !isConnected && !switching) {
     return (
       <div className="tabletop-surface flex min-h-screen items-center justify-center">
         <CircleNotch weight="bold" size={28} className="animate-spin text-ink/40" />
       </div>
     );
   }
-  if (allowed) {
+  // A wallet being changed from inside the console leaves the console, and its forms, where they are.
+  if (allowed || switching) {
     return (
       <AdminConsole
         operator={{

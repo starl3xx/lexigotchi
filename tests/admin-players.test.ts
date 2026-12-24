@@ -246,6 +246,23 @@ describe("groupPlayers: one row per player", () => {
   });
 });
 
+describe("a player's main wallet", () => {
+  const rows = (words: { owner: string; staked: boolean }[]) =>
+    buildPlayerRows(inputs({ accountOf: () => A, chain: new Map(), holdings: { letters: { [A]: { lower: 3, upper: 0 } }, words } }));
+  const both = () => [A, B];
+
+  it("is the one with their words, not the account's first", () => {
+    expect(groupPlayers(rows([{ owner: B, staked: true }]), both)[0]).toMatchObject({ address: A, mainWallet: B });
+    expect(groupPlayers(rows([]), both)[0].mainWallet).toBe(A); // no words: the letters say
+  });
+
+  it("is the game wallet they chose, while it is still theirs", () => {
+    const words = [{ owner: B, staked: true }];
+    expect(groupPlayers(rows(words), both, new Map([[A, A]]))[0].mainWallet).toBe(A);
+    expect(groupPlayers(rows(words), both, new Map([[A, TEAM]]))[0].mainWallet).toBe(B);
+  });
+});
+
 describe("groupPlayers never lists a wallet twice", () => {
   it("leaves a linked wallet with a row of its own in that row, whatever the link table says (Bugbot on #332)", () => {
     // The rows didn't group B under A (a link read that failed quietly), but the link table lists B under A.
