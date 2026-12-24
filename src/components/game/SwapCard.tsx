@@ -13,7 +13,7 @@
  * - Inset Receive well with live output USD (`quote.amountOutUsd`), quiet Lexigotchi pack / LHAW
  *   entry purchasing context, minimum received, and price impact + fees.
  */
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -86,10 +86,28 @@ export function SwapCard() {
   const [amount, setAmount] = useState("");
   const [slippage, setSlippage] = useState<number>(SLIPPAGE_BPS.default);
   const [slipOpen, setSlipOpen] = useState(false);
+  const [slipAlign, setSlipAlign] = useState<"right" | "left">("right");
   const [phase, setPhase] = useState<Phase>("idle");
   const slipWrapRef = useRef<HTMLDivElement | null>(null);
   // Two of these can be on screen: the $WORD page's, and the one in Your $WORD over it.
   const payId = useId();
+
+  // Flip slippage popover to left-aligned when the header wraps onto a narrow row so it never clips off the left edge.
+  useLayoutEffect(() => {
+    if (!slipOpen) return;
+    const syncAlign = () => {
+      const el = slipWrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const popW = 196;
+      const fitsLeftFromRightEdge = rect.right - popW >= 12;
+      const fitsRightFromLeftEdge = window.innerWidth - rect.left >= popW + 12;
+      setSlipAlign(!fitsLeftFromRightEdge && fitsRightFromLeftEdge ? "left" : "right");
+    };
+    syncAlign();
+    window.addEventListener("resize", syncAlign);
+    return () => window.removeEventListener("resize", syncAlign);
+  }, [slipOpen]);
 
   useEffect(() => {
     if (!slipOpen) return;
@@ -348,7 +366,11 @@ export function SwapCard() {
                 <CaretDown weight="bold" size={12} aria-hidden />
               </button>
               {slipOpen && (
-                <div className="cel-sm absolute right-0 top-[calc(100%+6px)] z-20 min-w-[184px] rounded-xl bg-card p-2.5">
+                <div
+                  className={`cel-sm absolute top-[calc(100%+6px)] z-20 min-w-[184px] max-w-[calc(100vw-2rem)] rounded-xl bg-card p-2.5 ${
+                    slipAlign === "left" ? "left-0" : "right-0"
+                  }`}
+                >
                   <div className="mb-1.5 text-xs font-medium text-ink/70">Max slippage</div>
                   <div className="flex items-center gap-1.5">
                     {SLIPPAGES.map((bps) => (

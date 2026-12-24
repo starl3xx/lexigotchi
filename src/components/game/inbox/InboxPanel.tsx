@@ -142,7 +142,10 @@ export function InboxPanel({ inbox, button, onClose }: { inbox: Inbox; button: R
           <X weight="bold" size={16} />
         </button>
       </div>
-      <div className="ink-scroll max-h-[70dvh] overflow-y-auto overscroll-contain px-4 pb-5 pt-3">
+      <div
+        className="ink-scroll overflow-y-auto overscroll-contain px-4 pb-5 pt-3"
+        style={{ maxHeight: `max(120px, min(70dvh, calc(100dvh - ${top + 76}px)))` }}
+      >
         <InboxList inbox={inbox} fresh={fresh} freshMilestones={freshMilestones} onDone={() => onClose(false)} />
       </div>
     </dialog>
