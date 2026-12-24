@@ -62,7 +62,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   Sepolia route is `MockUsdcWordAdapter` (the peg's rate; it mints test $WORD, so it needs no
   funding; its owner can `setBroken` to exercise a deferred swap). Admin: the Shop tab (revenue to
   date, $WORD to the pool, waiting USDC, sales per item, settings, the transaction builders;
-  `/api/admin/shop`) and the System switch list. **Switched on in production**, with `NEXT_PUBLIC_SHOP_ENABLED=true` in Vercel Production; unset it and merge to hide it.
+  `/api/admin/shop`) and the System switch list. **Its sales leave out what the team bought** (the owner,
+  2026-12-23; `teamWallet`, by who paid, linked wallets included; from the gated
+  `/api/admin/shop/players`, never the open route, where a players-only sum would point at the team's wallets) until "Count the team's purchases" is on; the $WORD
+  to the pool and the USDC waiting stay everyone's, since a sweep mixes them. Finances still counts every sale. **Switched on in production**, with `NEXT_PUBLIC_SHOP_ENABLED=true` in Vercel Production; unset it and merge to hide it.
 
 - **The Shop is a screen with categories** (decisions.md #55; starl3xx, 2026-11-27: "the Shop should be
   its own tab instead of a popup, since we'll eventually add more things and categories (card faces

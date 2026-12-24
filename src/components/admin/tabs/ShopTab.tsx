@@ -5,16 +5,22 @@
  * the transaction builders (add, update, on/off sale, revenue wallet, split, pause, the route), and
  * the card that gifts a face to players by name or wallet (GiftFacesCard).
  *
+ * Sales and revenue leave out what the team bought until the toggle counts it (the owner, 2026-12-23).
+ * The $WORD to the pool and the USDC waiting are always everyone's: a sweep mixes them. The players'
+ * numbers come from a gated route, so without an operator's sign-in the tab counts everyone and says so.
+ *
  * Adding an item takes two steps: `addItem` here, then its row in the `shop_items` table (name, kind,
  * art; a card face is still kind "scene" in the table). The game shows nothing without that row, except a plain "Test item" card on a test network.
  * Never add an item on mainnet before its row exists.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CONTRACT_BY_KEY } from "@/lib/admin/contracts";
 import { shortAddr } from "@/lib/admin/format";
 import { fmtUsdc } from "@/lib/shop/rules";
+import type { ShopPlayersPayload } from "@/app/api/admin/shop/players/route";
+import { useAdminApi } from "../useAdminApi";
 import { useDeployments } from "../useDeployments";
-import { AdminCard, Banner, ErrorState, KeyVal, MetricCard, SectionLabel, Spinner, useFetch } from "../ui";
+import { AdminCard, Banner, ErrorState, KeyVal, MetricCard, SectionLabel, Spinner, Toggle, useFetch } from "../ui";
 import { OperationForm } from "../TxPlan";
 import { GiftFacesCard } from "../GiftFacesCard";
 import { Coins, CurrencyDollar, Info, Storefront, Warning } from "../icons";
@@ -69,6 +75,21 @@ export function ShopTab() {
   const d = useDeployments();
   const { data, loading, error, reload } = useFetch<ShopPayload>("/api/admin/shop");
   const contract = CONTRACT_BY_KEY.shop;
+  const [countTeam, setCountTeam] = useState(false);
+  const api = useAdminApi<ShopPlayersPayload>("/api/admin/shop/players");
+  // Kept once read: another wallet, connected to send, may not have signed in.
+  const [kept, setKept] = useState<ShopPlayersPayload | null>(null);
+  useEffect(() => {
+    if (api.data) setKept(api.data);
+  }, [api.data]);
+  const split = api.data ?? kept;
+  const teamSales = split ? split.all.sales - split.players.sales : 0;
+  /** Neither answer yet: no number is shown that would change a moment later. */
+  const reading = !split && api.loading;
+  // Both sides of the toggle from the one read, so they can never disagree.
+  const own = split && (countTeam ? split.all : split.players);
+  const sales = reading ? null : (own ?? data?.totals);
+  const teamToo = teamSales > 0 && !countTeam ? ", the team’s too" : "";
   const testnet = NETWORK.isTestnet;
   const groups = useMemo(() => {
     const m = new Map<string, typeof contract.fns>();
@@ -88,6 +109,11 @@ export function ShopTab() {
       <div className="flex items-center gap-2">
         <Storefront weight="bold" size={18} />
         <h2 className="font-display text-lg font-extrabold">Shop</h2>
+        {teamSales > 0 && (
+          <div className="ml-auto">
+            <Toggle checked={countTeam} onChange={setCountTeam} label={`Count the team’s purchases (${teamSales})`} />
+          </div>
+        )}
       </div>
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
@@ -107,14 +133,32 @@ export function ShopTab() {
         </AdminCard>
       ) : (
         <>
+          {!split && !api.loading && (
+            <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
+              The sales below count everyone&rsquo;s, the team&rsquo;s too.{" "}
+              {api.refusal ? `Leaving the team out needs an operator’s sign-in: ${api.refusal.hint}` : "The team’s purchases couldn’t be told apart."}{" "}
+              {!api.refusal ? (
+                <button className="font-bold underline" onClick={() => api.reload()}>
+                  Try again
+                </button>
+              ) : (
+                api.refusal.error === "sign_in" &&
+                api.canSignIn && (
+                  <button className="font-bold underline" disabled={api.signingIn} onClick={() => void api.signIn()}>
+                    {api.signingIn ? "Waiting for the wallet…" : "Sign in"}
+                  </button>
+                )
+              )}
+            </Banner>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard icon={<CurrencyDollar weight="bold" />} label="Revenue to date" value={usdc(data.totals?.revenueUsdc, testnet)} sub={`${data.totals?.sales ?? 0} sales · ${usdc(data.totals?.grossUsdc, testnet)} paid`} />
-            <MetricCard icon={<Coins weight="bold" />} label="$WORD to the pool" value={wordWhole(data.totals?.wordToPool)} sub="at purchase and by sweeps (bounty carve included)" />
+            <MetricCard icon={<CurrencyDollar weight="bold" />} label="Revenue to date" value={usdc(sales?.revenueUsdc, testnet)} sub={sales ? `${sales.sales} ${sales.sales === 1 ? "sale" : "sales"} · ${usdc(sales.grossUsdc, testnet)} paid` : "reading the sales…"} />
+            <MetricCard icon={<Coins weight="bold" />} label="$WORD to the pool" value={wordWhole(data.totals?.wordToPool)} sub={`at purchase and by sweeps (bounty carve included)${teamToo}`} />
             <MetricCard
               icon={<Warning weight="bold" />}
               label="USDC waiting"
               value={usdc(data.pendingUsdc, testnet)}
-              sub={`${usdc(data.totals?.deferredEverUsdc, testnet)} waited ever · ${usdc(data.totals?.sweptUsdc, testnet)} swept`}
+              sub={`${usdc(data.totals?.deferredEverUsdc, testnet)} waited ever · ${usdc(data.totals?.sweptUsdc, testnet)} swept${teamToo}`}
               tone={data.pendingUsdc === undefined || BigInt(data.pendingUsdc) > 0n ? "warning" : "ok"}
             />
             <MetricCard icon={<Storefront weight="bold" />} label="Items" value={data.items === undefined ? "?" : String(data.items.length)} sub={data.enabled ? "SHOP_ENABLED is on" : "SHOP_ENABLED is off: hidden in the game"} />
@@ -164,16 +208,21 @@ export function ShopTab() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items!.map((it) => (
+                    {data.items!.map((it) => {
+                      const none = { sold: 0, revenueUsdc: "0" };
+                      const shown = own ? (own.items[it.id] ?? none) : it;
+                      const inAll = split ? (split.all.items[it.id] ?? none).sold : it.sold;
+                      return (
                       <tr key={it.id} className="border-t-2 border-ink/10">
                         <td className="py-1 pr-3 font-mono">{it.id}</td>
                         <td className="py-1 pr-3">{it.name ?? <span className="text-ink/45">no metadata{testnet ? " (Test item)" : ": hidden"}</span>}</td>
                         <td className="py-1 pr-3">{usdc(it.priceUsdc, testnet)}</td>
                         <td className="py-1 pr-3">
-                          {it.sold}
-                          {it.maxSupply ? ` / ${it.maxSupply}` : ""}
+                          {reading ? "–" : shown.sold}
+                          {/* A limited edition runs out by every sale, whoever bought. */}
+                          {it.maxSupply ? (shown.sold !== inAll ? ` (${inAll} / ${it.maxSupply} in all)` : ` / ${it.maxSupply}`) : ""}
                         </td>
-                        <td className="py-1 pr-3">{usdc(it.revenueUsdc, testnet)}</td>
+                        <td className="py-1 pr-3">{usdc(reading ? undefined : shown.revenueUsdc, testnet)}</td>
                         <td className="py-1 pr-3">
                           {whenSec(it.start)} → {it.end ? whenSec(it.end) : "open"}
                         </td>
@@ -190,7 +239,8 @@ export function ShopTab() {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
