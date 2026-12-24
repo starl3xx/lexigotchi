@@ -6,12 +6,14 @@
 import { useId } from "react";
 import {
   tierMetal,
-  tierRoman,
   WORDMARK_BY_ID,
+  wordmarkLabel,
   type WordmarkIcon,
   type WordmarkId,
   type WordmarkTier,
 } from "@/lib/wordmarks";
+
+export { wordmarkLabel };
 
 export type WordmarkMedallionSize = "xs" | "sm" | "md" | "lg";
 
@@ -484,16 +486,6 @@ function WordmarkGlyph({ icon, color, size }: { icon: WordmarkIcon; color: strin
       )}
     </svg>
   );
-}
-
-export function wordmarkLabel(id: WordmarkId, tier: WordmarkTier): string {
-  const def = WORDMARK_BY_ID[id];
-  if (!def) return id;
-  if (def.tiers && tier > 0) {
-    const r = tierRoman(tier);
-    return r ? `${def.name} ${r}` : def.name;
-  }
-  return def.name;
 }
 
 export function WordmarkMedallion({

@@ -7,6 +7,7 @@ import {
   SHOWCASE_SLOT_COUNT,
   tierMetal,
   WORDMARK_BY_ID,
+  wordmarkLabel,
   type PlayerCollectorResponse,
   type ShareCardConfig,
   type ShareCardFinish,
@@ -20,12 +21,45 @@ const RARITY_ORDER: readonly Tier[] = ["Common", "Uncommon", "Rare", "Legendary"
 
 export const SOEHNE_BOLD = "SoehneBold";
 export const SOEHNE_BOOK_NAME = "SoehneBook";
-export const SERIF_BOLD = "SourceSerif4";
+/** Matches `CARD_SERIF` in `wordCard.tsx` so Satori shares one Source Serif 4 font registration. */
+export const SERIF_BOLD = "Source Serif 4";
 
-export function ratioDimensions(ratio: ShareCardRatio): { width: number; height: number } {
-  if (ratio === "3:2") return { width: 1200, height: 800 };
-  if (ratio === "1:1") return { width: 1080, height: 1080 };
-  return { width: 1200, height: 630 };
+export interface CollectorCardFonts {
+  bold: string;
+  book: string;
+  serif: string;
+}
+
+export const SATORI_CARD_FONTS: CollectorCardFonts = {
+  bold: SOEHNE_BOLD,
+  book: SOEHNE_BOOK_NAME,
+  serif: SERIF_BOLD,
+};
+
+export const BROWSER_CARD_FONTS: CollectorCardFonts = {
+  bold: 'var(--font-display), "Soehne", system-ui, sans-serif',
+  book: 'var(--font-body), "Soehne", system-ui, sans-serif',
+  serif: 'var(--font-card), "Source Serif 4", Georgia, serif',
+};
+
+export type WordCardRenderer = (
+  card: TopWordCard,
+  width: number,
+  height: number,
+  opts: { hero: boolean; ground: "light" | "dark" },
+) => ReactElement;
+
+export function ratioDimensions(ratio: ShareCardRatio, scale = 1): { width: number; height: number } {
+  const base =
+    ratio === "3:2"
+      ? { width: 1200, height: 800 }
+      : ratio === "1:1"
+        ? { width: 1080, height: 1080 }
+        : { width: 1200, height: 630 };
+  return {
+    width: Math.round(base.width * scale),
+    height: Math.round(base.height * scale),
+  };
 }
 
 function shortAddr(addr: string): string {
@@ -39,16 +73,6 @@ function fmtPct(n: number): string {
   if (n < 1) return `${n.toFixed(2)}%`;
   if (n < 10) return `${n.toFixed(1)}%`;
   return `${Math.round(n)}%`;
-}
-
-function labelFor(wm: WordmarkState): string {
-  const def = WORDMARK_BY_ID[wm.id];
-  if (!def) return wm.id;
-  if (def.tiers && wm.tier > 0) {
-    const r = wm.tier === 1 ? "I" : wm.tier === 2 ? "II" : "III";
-    return `${def.name} ${r}`;
-  }
-  return def.name;
 }
 
 interface FinishTheme {
@@ -212,11 +236,19 @@ function resolveTheme(finish: ShareCardFinish, leadTier?: Tier): FinishTheme {
   };
 }
 
-function RoundDot({ color, size = 5 }: { color: string; size?: number }) {
+/** Pure flex circle separator (dead-center vertically in both Satori and every browser). */
+function RoundDot({ color, size = 4 }: { color: string; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 6 6" style={{ flexShrink: 0 }}>
-      <circle cx="3" cy="3" r="2.2" fill={color} />
-    </svg>
+    <div
+      style={{
+        display: "flex",
+        width: size,
+        height: size,
+        borderRadius: 999,
+        background: color,
+        flexShrink: 0,
+      }}
+    />
   );
 }
 
@@ -424,11 +456,13 @@ function OgMedallion({
   wm,
   px,
   theme,
+  scale = 1,
   showPips = true,
 }: {
   wm: WordmarkState;
   px: number;
   theme: FinishTheme;
+  scale?: number;
   showPips?: boolean;
 }) {
   const def = WORDMARK_BY_ID[wm.id];
@@ -441,8 +475,9 @@ function OgMedallion({
         ? "linear-gradient(135deg, #f9d8f7 0%, #d4ecff 38%, #d2f6e9 70%, #fff0c6 100%)"
         : "linear-gradient(145deg, #ffffff 0%, #eef2f6 55%, #d6dfe9 100%)";
   const glyphPx = Math.round(px * 0.56);
-  const borderW = px <= 28 ? 2 : 2.5;
-  const pipsOn = showPips && px >= 36 && Boolean(def.tiers) && wm.tier > 0;
+  const basePx = px / scale;
+  const borderW = Math.max(1.5, Number(((basePx <= 28 ? 2 : 2.5) * scale).toFixed(1)));
+  const pipsOn = showPips && basePx >= 36 && Boolean(def.tiers) && wm.tier > 0;
 
   return (
     <div
@@ -465,12 +500,12 @@ function OgMedallion({
           borderRadius: 999,
           border: `${borderW}px solid ${theme.medBorder}`,
           background: bg,
-          boxShadow: `0 ${px <= 28 ? 1.5 : 3}px 0 ${theme.medShadow}`,
+          boxShadow: `0 ${Math.round((basePx <= 28 ? 1.5 : 3) * scale)}px 0 ${theme.medShadow}`,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        {px >= 34 && (
+        {basePx >= 34 && (
           <svg
             width={px}
             height={px}
@@ -491,20 +526,20 @@ function OgMedallion({
           style={{
             display: "flex",
             position: "absolute",
-            bottom: -5,
-            padding: "2px 6px",
+            bottom: -Math.round(5 * scale),
+            padding: `${Math.round(2 * scale)}px ${Math.round(6 * scale)}px`,
             borderRadius: 999,
             background: "#1b1714",
-            border: "1px solid rgba(255,255,255,0.3)",
-            gap: 3,
+            border: `${Math.max(1, Math.round(scale))}px solid rgba(255,255,255,0.3)`,
+            gap: Math.round(3 * scale),
           }}
         >
           {Array.from({ length: wm.tier }, (_, idx) => (
             <div
               key={idx}
               style={{
-                width: 5,
-                height: 5,
+                width: Math.round(5 * scale),
+                height: Math.round(5 * scale),
                 borderRadius: 999,
                 background: wm.tier >= 3 ? "#9ce9ff" : "#f3da92",
               }}
@@ -531,29 +566,24 @@ function tileBgForCard(card: TopWordCard, isUpper: boolean): string {
   return "#fffdf7";
 }
 
-function OgMiniWordCard({
+/** Fallback simplified card renderer when no caller-supplied `renderWordCard` is passed. */
+function FallbackWordCard({
   card,
   width,
   height,
   hero = false,
+  fonts = SATORI_CARD_FONTS,
 }: {
   card: TopWordCard;
   width: number;
   height: number;
   hero?: boolean;
+  fonts?: CollectorCardFonts;
 }) {
-  const badge =
-    card.prestigeLevel >= 5
-      ? "HOLO"
-      : card.prestigeLevel > 0
-        ? `G${card.prestigeLevel}`
-        : card.cased
-          ? "CASED"
-          : null;
-  const tileW = hero ? 68 : Math.max(38, Math.floor((width - 48) / 5.7));
+  const tileW = Math.max(32, Math.floor((width - width * 0.14) / 5.7));
   const tileH = Math.round(tileW * 1.1);
   const tileFont = Math.round(tileW * 0.56);
-  const ribbonFont = hero ? 16 : width >= 340 ? 13 : 11;
+  const ribbonFont = Math.max(10, Math.round(width * 0.036));
   const serial = card.number ? `#${String(card.number).padStart(4, "0")}` : null;
 
   return (
@@ -564,83 +594,36 @@ function OgMiniWordCard({
         position: "relative",
         width,
         height,
-        borderRadius: hero ? 18 : 14,
-        border: `${hero ? 4 : 3}px solid #1b1714`,
+        borderRadius: Math.round(width * 0.04),
+        border: `${Math.max(2, Math.round(width * 0.008))}px solid #1b1714`,
         background: cardBgForTier(card.tier),
-        boxShadow: `0 ${hero ? 6 : 4}px 0 #1b1714`,
+        boxShadow: `0 ${Math.max(3, Math.round(width * 0.012))}px 0 #1b1714`,
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
       }}
     >
-      {/* Concentric inner border */}
-      <div
-        style={{
-          display: "flex",
-          position: "absolute",
-          top: 6,
-          right: 6,
-          bottom: 6,
-          left: 6,
-          borderRadius: hero ? 11 : 8,
-          border: "1.5px solid rgba(27,23,20,0.20)",
-        }}
-      />
-      {/* Stage floor band */}
-      <div
-        style={{
-          display: "flex",
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: Math.round(height * 0.28),
-          background: "rgba(27,23,20,0.06)",
-          borderTop: "1.5px solid rgba(27,23,20,0.12)",
-        }}
-      />
-      {/* Top badges */}
-      {badge && (
-        <div
-          style={{
-            display: "flex",
-            position: "absolute",
-            top: hero ? 14 : 10,
-            left: hero ? 16 : 12,
-            padding: hero ? "3px 9px" : "2px 7px",
-            borderRadius: 6,
-            border: "1.5px solid rgba(27,23,20,0.36)",
-            background: "rgba(255,253,247,0.92)",
-            color: "#1b1714",
-            fontFamily: SOEHNE_BOLD,
-            fontSize: hero ? 13 : 10,
-            letterSpacing: "0.04em",
-          }}
-        >
-          {badge}
-        </div>
-      )}
       {serial && (
         <div
           style={{
             display: "flex",
             position: "absolute",
-            top: hero ? 14 : 10,
-            right: hero ? 16 : 12,
+            top: Math.round(height * 0.055),
+            right: Math.round(width * 0.04),
             color: "rgba(27,23,20,0.58)",
-            fontFamily: SOEHNE_BOLD,
-            fontSize: hero ? 14 : 11,
+            fontFamily: fonts.bold,
+            fontWeight: 800,
+            fontSize: Math.max(10, Math.round(width * 0.032)),
           }}
         >
           {serial}
         </div>
       )}
-      {/* 5 letter tiles */}
       <div
         style={{
           display: "flex",
-          gap: hero ? 10 : 6,
-          marginBottom: hero ? 26 : 18,
+          gap: Math.max(5, Math.round(width * 0.018)),
+          marginBottom: Math.round(height * 0.10),
         }}
       >
         {card.word.split("").map((ch, idx) => {
@@ -652,15 +635,16 @@ function OgMiniWordCard({
                 display: "flex",
                 width: tileW,
                 height: tileH,
-                borderRadius: hero ? 10 : 7,
-                border: `${hero ? 3 : 2.2}px solid #1b1714`,
+                borderRadius: Math.max(5, Math.round(tileW * 0.16)),
+                border: `${Math.max(2, Math.round(tileW * 0.05))}px solid #1b1714`,
                 background: tileBgForCard(card, isUpper),
                 color: "#1b1714",
                 alignItems: "center",
                 justifyContent: "center",
-                fontFamily: SOEHNE_BOLD,
+                fontFamily: fonts.bold,
+                fontWeight: 800,
                 fontSize: tileFont,
-                boxShadow: `0 ${hero ? 4 : 2.5}px 0 #1b1714`,
+                boxShadow: `0 ${Math.max(2, Math.round(tileW * 0.06))}px 0 #1b1714`,
               }}
             >
               {isUpper ? ch.toUpperCase() : ch.toLowerCase()}
@@ -668,25 +652,25 @@ function OgMiniWordCard({
           );
         })}
       </div>
-      {/* Bottom rarity ribbon */}
       <div
         style={{
           display: "flex",
           position: "absolute",
-          bottom: hero ? 13 : 9,
-          padding: hero ? "4px 14px" : "2px 10px",
+          bottom: Math.round(height * 0.055),
+          padding: `${Math.max(2, Math.round(height * 0.014))}px ${Math.max(8, Math.round(width * 0.03))}px`,
           borderRadius: 6,
           border: "2px solid #1b1714",
           background: "#fcf8ee",
           color: "#1b1714",
           alignItems: "center",
           gap: 6,
-          fontFamily: SERIF_BOLD,
+          fontFamily: fonts.serif,
+          fontWeight: 700,
           fontSize: ribbonFont,
           letterSpacing: "0.05em",
         }}
       >
-        <OgTierMark tier={card.tier} size={hero ? 16 : 13} />
+        <OgTierMark tier={card.tier} size={hero ? Math.round(ribbonFont * 1.1) : Math.round(ribbonFont * 1.05)} />
         <span>{card.tier.toUpperCase()}</span>
       </div>
     </div>
@@ -697,17 +681,30 @@ export function renderCollectorCardElement({
   data,
   config: rawConfig,
   footerUrl,
+  fonts = SATORI_CARD_FONTS,
+  scale = 1,
+  renderWordCard,
+  brandLockup,
 }: {
   data: PlayerCollectorResponse;
   config?: ShareCardConfig;
   footerUrl: string;
+  fonts?: CollectorCardFonts;
+  /** Output DPI multiplier: 1 for OG crawlers (1200×630), 1.6 for Retina PNG downloads (1920×1008). */
+  scale?: number;
+  /** Renders the actual Lexigotchi Word Card (`wordCard()` on server Satori, `<SceneFrame />` in browser). */
+  renderWordCard?: WordCardRenderer;
+  /** Authentic Lexigotchi lockup (`lockupDoc` SVG on server, `<Lockup />` in browser). */
+  brandLockup?: ReactNode;
 }): ReactElement {
+  const s = (n: number) => Math.round(n * scale);
+  const sf = (n: number) => Number((n * scale).toFixed(2));
+
   const cfg = rawConfig ?? data.shareCard ?? DEFAULT_SHARE_CARD_CONFIG;
-  const { width, height } = ratioDimensions(cfg.ratio);
+  const { width, height } = ratioDimensions(cfg.ratio, scale);
   const isSquare = cfg.ratio === "1:1";
   const isTall = cfg.ratio === "3:2";
 
-  // Showcase cards: curated picks if set, else top 3
   const curated = data.hasCustomShowcase
     ? data.showcaseSlots.filter((c): c is TopWordCard => c !== null)
     : data.topWords.slice(0, SHOWCASE_SLOT_COUNT);
@@ -715,9 +712,11 @@ export function renderCollectorCardElement({
   const leadCard = cards[0];
 
   const theme = resolveTheme(cfg.finish, leadCard?.tier);
-  const padX = isSquare ? 36 : 42;
-  const padY = isSquare ? 34 : isTall ? 34 : 26;
-  const innerW = width - padX * 2 - 48; // card inner width inside tabletop margin + card padding
+  const cardGround: "light" | "dark" = cfg.finish === "night" ? "dark" : "light";
+  const padX = s(isSquare ? 34 : 38);
+  const padY = s(isSquare ? 32 : isTall ? 32 : 22);
+  const innerPadX = s(isSquare ? 26 : 24);
+  const innerW = width - padX * 2 - innerPadX * 2 - s(8);
 
   const displayName = data.face?.username ? `@${data.face.username}` : shortAddr(data.account);
   const initials = (data.face?.username ?? data.account.slice(2)).slice(0, 2).toUpperCase();
@@ -753,6 +752,13 @@ export function renderCollectorCardElement({
   const showVitals = cfg.layout === "hero" || cfg.layout === "ledger";
   const compactLegend = isSquare || cfg.layout === "hero";
 
+  const drawWordCard = (card: TopWordCard, w: number, h: number, hero: boolean) =>
+    renderWordCard ? (
+      renderWordCard(card, w, h, { hero, ground: cardGround })
+    ) : (
+      <FallbackWordCard card={card} width={w} height={h} hero={hero} fonts={fonts} />
+    );
+
   const ledgerNode =
     cfg.showLedger || cfg.showRarity ? (
       <div
@@ -760,13 +766,12 @@ export function renderCollectorCardElement({
           display: "flex",
           flexDirection: "column",
           background: theme.card,
-          border: `2px solid ${theme.ruleStrong}`,
-          borderRadius: 18,
+          border: `${sf(2)}px solid ${theme.ruleStrong}`,
+          borderRadius: s(16),
           overflow: "hidden",
           width: "100%",
         }}
       >
-        {/* Anchor row */}
         {cfg.showLedger && (
           <div
             style={{
@@ -774,15 +779,16 @@ export function renderCollectorCardElement({
               flexDirection: cfg.layout === "hero" && !isSquare ? "column" : "row",
               alignItems: cfg.layout === "hero" && !isSquare ? "flex-start" : "center",
               justifyContent: "space-between",
-              padding: isSquare ? "14px 18px" : "12px 18px",
-              gap: 10,
+              padding: `${s(isSquare ? 13 : 10)}px ${s(16)}px`,
+              gap: s(10),
             }}
           >
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: s(9) }}>
               <span
                 style={{
-                  fontFamily: SERIF_BOLD,
-                  fontSize: isSquare ? 42 : 36,
+                  fontFamily: fonts.serif,
+                  fontWeight: 700,
+                  fontSize: s(isSquare ? 40 : 34),
                   lineHeight: 1,
                   color: theme.ink,
                 }}
@@ -791,8 +797,9 @@ export function renderCollectorCardElement({
               </span>
               <span
                 style={{
-                  fontFamily: SOEHNE_BOOK_NAME,
-                  fontSize: 18,
+                  fontFamily: fonts.book,
+                  fontWeight: 400,
+                  fontSize: s(17),
                   color: theme.muted,
                 }}
               >
@@ -804,64 +811,64 @@ export function renderCollectorCardElement({
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 10,
+                gap: s(9),
                 background: theme.well,
-                border: `1.5px solid ${theme.rule}`,
-                borderRadius: 10,
-                padding: "6px 12px",
-                fontFamily: SOEHNE_BOOK_NAME,
-                fontSize: 14,
+                border: `${sf(1.5)}px solid ${theme.rule}`,
+                borderRadius: s(10),
+                padding: `${s(5)}px ${s(11)}px`,
+                fontFamily: fonts.book,
+                fontWeight: 400,
+                fontSize: s(13.5),
                 color: theme.muted,
               }}
             >
-              <span style={{ display: "flex", gap: 4 }}>
-                <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+              <div style={{ display: "flex", alignItems: "center", gap: s(4) }}>
+                <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
                   {fmtPct(data.stats.dictionaryPct)}
                 </span>
                 <span>Dictionary</span>
-              </span>
-              <RoundDot color={theme.muted} size={4} />
-              <span style={{ display: "flex", gap: 4 }}>
-                <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+              </div>
+              <RoundDot color={theme.muted} size={s(4)} />
+              <div style={{ display: "flex", alignItems: "center", gap: s(4) }}>
+                <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
                   {fmtPct(data.stats.claimedSharePct)}
                 </span>
                 <span>claimed</span>
-              </span>
+              </div>
               {data.stats.rank && (
                 <>
-                  <RoundDot color={theme.muted} size={4} />
-                  <span style={{ display: "flex", gap: 3 }}>
-                    <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+                  <RoundDot color={theme.muted} size={s(4)} />
+                  <div style={{ display: "flex", alignItems: "center", gap: s(3) }}>
+                    <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
                       #{data.stats.rank}
                     </span>
                     {data.stats.totalPlayers > 0 && <span>/ {data.stats.totalPlayers}</span>}
-                  </span>
+                  </div>
                 </>
               )}
             </div>
           </div>
         )}
 
-        {/* Rarity mix band — works independently even when showLedger is toggled off */}
         {cfg.showRarity && (
           <div
             style={{
               display: "flex",
               flexDirection: "column",
-              borderTop: cfg.showLedger ? `1.5px solid ${theme.rule}` : "none",
-              padding: "9px 18px 11px",
-              gap: 8,
+              borderTop: cfg.showLedger ? `${sf(1.5)}px solid ${theme.rule}` : "none",
+              padding: `${s(8)}px ${s(16)}px ${s(10)}px`,
+              gap: s(7),
             }}
           >
             <div
               style={{
                 display: "flex",
                 width: "100%",
-                height: 10,
+                height: s(9),
                 borderRadius: 999,
                 overflow: "hidden",
                 background: theme.well,
-                gap: 2,
+                gap: s(2),
               }}
             >
               {data.stats.words > 0 &&
@@ -886,33 +893,35 @@ export function renderCollectorCardElement({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                fontSize: 13,
-                fontFamily: SOEHNE_BOOK_NAME,
+                fontSize: s(12.5),
+                fontFamily: fonts.book,
+                fontWeight: 400,
                 color: theme.muted,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: compactLegend ? 12 : 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: s(compactLegend ? 11 : 15) }}>
                 {RARITY_ORDER.map((tier) => (
-                  <div key={tier} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                    <OgTierMark tier={tier} size={14} />
+                  <div key={tier} style={{ display: "flex", alignItems: "center", gap: s(4) }}>
+                    <OgTierMark tier={tier} size={s(13)} />
                     {!compactLegend && <span>{tier}</span>}
-                    <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>{rarityMix[tier]}</span>
+                    <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
+                      {rarityMix[tier]}
+                    </span>
                   </div>
                 ))}
               </div>
-              <span style={{ fontFamily: SOEHNE_BOLD, color: theme.accent }}>
+              <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.accent }}>
                 {raritiesOwned} / 5{raritiesOwned === 5 ? " Full Spectrum" : " rarities"}
               </span>
             </div>
           </div>
         )}
 
-        {/* Compact Vitals strip */}
         {cfg.showLedger && showVitals && (
           <div
             style={{
               display: "flex",
-              borderTop: `1.5px solid ${theme.rule}`,
+              borderTop: `${sf(1.5)}px solid ${theme.rule}`,
               background: theme.well,
             }}
           >
@@ -936,13 +945,17 @@ export function renderCollectorCardElement({
                   display: "flex",
                   flexDirection: "column",
                   flex: 1,
-                  padding: "9px 14px",
-                  borderRight: i < 2 ? `1.5px solid ${theme.rule}` : "none",
-                  gap: 2,
+                  padding: `${s(8)}px ${s(14)}px`,
+                  borderRight: i < 2 ? `${sf(1.5)}px solid ${theme.rule}` : "none",
+                  gap: s(2),
                 }}
               >
-                <span style={{ fontFamily: SOEHNE_BOLD, fontSize: 18, color: theme.ink }}>{v.val}</span>
-                <span style={{ fontFamily: SOEHNE_BOOK_NAME, fontSize: 12, color: theme.muted }}>{v.lbl}</span>
+                <span style={{ fontFamily: fonts.bold, fontWeight: 800, fontSize: s(17), color: theme.ink }}>
+                  {v.val}
+                </span>
+                <span style={{ fontFamily: fonts.book, fontWeight: 400, fontSize: s(12), color: theme.muted }}>
+                  {v.lbl}
+                </span>
               </div>
             ))}
           </div>
@@ -952,17 +965,17 @@ export function renderCollectorCardElement({
 
   const renderAzMatrix = (singleRow: boolean) => {
     const rows = singleRow ? [alphabet] : [alphabet.slice(0, 13), alphabet.slice(13, 26)];
-    const cellH = singleRow ? 28 : isSquare ? 42 : isTall ? 40 : 34;
+    const cellH = s(singleRow ? 26 : isSquare ? 42 : isTall ? 40 : 34);
     return (
       <div
         style={{
           display: "flex",
           flexDirection: "column",
           background: theme.card,
-          border: `2px solid ${theme.ruleStrong}`,
-          borderRadius: 16,
-          padding: singleRow ? "9px 14px" : "12px 16px",
-          gap: 7,
+          border: `${sf(2)}px solid ${theme.ruleStrong}`,
+          borderRadius: s(15),
+          padding: `${s(singleRow ? 8 : 11)}px ${s(singleRow ? 13 : 15)}px`,
+          gap: s(6),
           width: "100%",
         }}
       >
@@ -971,21 +984,22 @@ export function renderCollectorCardElement({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            fontSize: 13,
-            fontFamily: SOEHNE_BOOK_NAME,
+            fontSize: s(12.5),
+            fontFamily: fonts.book,
+            fontWeight: 400,
             color: theme.muted,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>Alphabet</span>
-            <RoundDot color={theme.muted} size={4} />
+          <div style={{ display: "flex", alignItems: "center", gap: s(6) }}>
+            <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>Alphabet</span>
+            <RoundDot color={theme.muted} size={s(4)} />
             <span>{alphaHeld} / 26 held</span>
           </div>
           <span>{grailHeld} / 5 Grail letters (J K Q X Z)</span>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: s(5) }}>
           {rows.map((row, rIdx) => (
-            <div key={rIdx} style={{ display: "flex", gap: singleRow ? 3 : 5, width: "100%" }}>
+            <div key={rIdx} style={{ display: "flex", gap: s(singleRow ? 3 : 5), width: "100%" }}>
               {row.map((lvl, cIdx) => {
                 const idx = singleRow ? cIdx : rIdx * 13 + cIdx;
                 const ch = String.fromCharCode(65 + idx);
@@ -1000,19 +1014,20 @@ export function renderCollectorCardElement({
                       position: "relative",
                       flex: 1,
                       height: cellH,
-                      borderRadius: singleRow ? 6 : 8,
+                      borderRadius: s(singleRow ? 6 : 8),
                       border: isUpper
-                        ? "1.5px solid #d69d2c"
+                        ? `${sf(1.5)}px solid #d69d2c`
                         : isHeld
-                          ? `1.5px solid ${theme.ruleStrong}`
-                          : `1.5px dashed ${theme.rule}`,
+                          ? `${sf(1.5)}px solid ${theme.ruleStrong}`
+                          : `${sf(1.5)}px dashed ${theme.rule}`,
                       background: isUpper ? theme.goldSoft : isHeld ? theme.card : theme.well,
                       color: isUpper ? theme.gold : isHeld ? theme.ink : theme.muted,
                       opacity: isHeld ? 1 : 0.48,
                       alignItems: "center",
                       justifyContent: "center",
-                      fontFamily: SOEHNE_BOLD,
-                      fontSize: singleRow ? 13 : 16,
+                      fontFamily: fonts.bold,
+                      fontWeight: 800,
+                      fontSize: s(singleRow ? 12.5 : 15.5),
                     }}
                   >
                     <span>{isUpper ? ch : ch.toLowerCase()}</span>
@@ -1021,10 +1036,10 @@ export function renderCollectorCardElement({
                         style={{
                           display: "flex",
                           position: "absolute",
-                          top: 3,
-                          right: 3,
-                          width: singleRow ? 4 : 5,
-                          height: singleRow ? 4 : 5,
+                          top: s(3),
+                          right: s(3),
+                          width: s(singleRow ? 4 : 5),
+                          height: s(singleRow ? 4 : 5),
                           borderRadius: 999,
                           background: TIER_MARK_COLOR.Mythic,
                         }}
@@ -1040,31 +1055,35 @@ export function renderCollectorCardElement({
     );
   };
 
-  // Compute Showcase card sizing cleanly per layout & ratio
+  // Compute exact 16:9 Showcase card dimensions so real `wordCard` / `SceneFrame` cards sit crisply
   const showcaseCount = Math.max(1, Math.min(3, cards.length));
-  const showcaseGap = 14;
-  const showcaseCardW =
+  const showcaseGap = s(14);
+  const maxCardWByRow =
     showcaseCount === 1
-      ? Math.min(500, innerW)
+      ? Math.min(s(500), innerW)
       : Math.floor((innerW - showcaseGap * (showcaseCount - 1)) / showcaseCount);
-  const maxShowcaseH =
+  const maxShowcaseH = s(
     cfg.ratio === "1.91:1"
       ? cfg.showAz
         ? 142
         : cfg.showLedger || cfg.showRarity
-          ? 176
-          : 270
+          ? 188
+          : 290
       : isTall
         ? cfg.showAz
           ? 200
-          : 240
-        : 270;
-  const showcaseCardH = Math.min(maxShowcaseH, Math.round((showcaseCardW * 9) / 16));
+          : 248
+        : 270,
+  );
+  const showcaseCardW = Math.min(maxCardWByRow, Math.floor((maxShowcaseH * 16) / 9));
+  const showcaseCardH = Math.round((showcaseCardW * 9) / 16);
 
   let centerBody: ReactNode;
   if (cfg.layout === "hero" && leadCard) {
-    const heroW = isSquare ? Math.min(620, innerW) : Math.round(innerW * 0.50);
-    const heroH = Math.min(isSquare ? 330 : isTall ? 340 : 285, Math.round((heroW * 9) / 16));
+    const maxHeroW = isSquare ? Math.min(s(620), innerW) : Math.round(innerW * 0.50);
+    const maxHeroH = s(isSquare ? 340 : isTall ? 340 : 295);
+    const heroW = Math.min(maxHeroW, Math.floor((maxHeroH * 16) / 9));
+    const heroH = Math.round((heroW * 9) / 16);
     centerBody = (
       <div
         style={{
@@ -1072,12 +1091,12 @@ export function renderCollectorCardElement({
           flexDirection: isSquare ? "column" : "row",
           alignItems: "center",
           justifyContent: "center",
-          gap: 20,
+          gap: s(20),
           width: "100%",
         }}
       >
-        <OgMiniWordCard card={leadCard} width={heroW} height={heroH} hero />
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 12, width: "100%" }}>
+        {drawWordCard(leadCard, heroW, heroH, true)}
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: s(12), width: "100%" }}>
           {ledgerNode}
           {cfg.showAz && renderAzMatrix(true)}
         </div>
@@ -1085,7 +1104,7 @@ export function renderCollectorCardElement({
     );
   } else if (cfg.layout === "ledger") {
     centerBody = (
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, width: "100%" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: s(13), width: "100%" }}>
         {ledgerNode}
         {renderAzMatrix(false)}
       </div>
@@ -1094,14 +1113,14 @@ export function renderCollectorCardElement({
     const folioWms = chosenWms.slice(0, 8);
     const row1 = folioWms.slice(0, 4);
     const row2 = folioWms.slice(4, 8);
-    const medPx = isSquare ? 68 : isTall ? 58 : 48;
+    const medPx = s(isSquare ? 68 : isTall ? 58 : 48);
     centerBody = (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, width: "100%" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: s(12), width: "100%" }}>
         {ledgerNode}
         {folioWms.length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: s(10), width: "100%" }}>
             {[row1, ...(row2.length > 0 ? [row2] : [])].map((row, rIdx) => (
-              <div key={rIdx} style={{ display: "flex", gap: 10, width: "100%" }}>
+              <div key={rIdx} style={{ display: "flex", gap: s(10), width: "100%" }}>
                 {row.map((wm) => (
                   <div
                     key={wm.id}
@@ -1111,22 +1130,23 @@ export function renderCollectorCardElement({
                       flex: 1,
                       alignItems: "center",
                       justifyContent: "center",
-                      gap: 7,
-                      padding: isSquare ? "14px 10px" : "10px 8px",
-                      borderRadius: 14,
+                      gap: s(7),
+                      padding: `${s(isSquare ? 14 : 10)}px ${s(8)}px`,
+                      borderRadius: s(14),
                       background: theme.card,
-                      border: `2px solid ${theme.ruleStrong}`,
+                      border: `${sf(2)}px solid ${theme.ruleStrong}`,
                     }}
                   >
-                    <OgMedallion wm={wm} px={medPx} theme={theme} />
+                    <OgMedallion wm={wm} px={medPx} theme={theme} scale={scale} />
                     <span
                       style={{
-                        fontFamily: SOEHNE_BOLD,
-                        fontSize: isSquare ? 15 : 13,
+                        fontFamily: fonts.bold,
+                        fontWeight: 800,
+                        fontSize: s(isSquare ? 15 : 13),
                         color: theme.ink,
                       }}
                     >
-                      {labelFor(wm)}
+                      {wordmarkLabel(wm.id, wm.tier)}
                     </span>
                   </div>
                 ))}
@@ -1137,13 +1157,14 @@ export function renderCollectorCardElement({
           <div
             style={{
               display: "flex",
-              padding: "24px",
-              borderRadius: 14,
-              border: `2px dashed ${theme.ruleStrong}`,
+              padding: s(24),
+              borderRadius: s(14),
+              border: `${sf(2)}px dashed ${theme.ruleStrong}`,
               color: theme.muted,
               justifyContent: "center",
-              fontFamily: SOEHNE_BOOK_NAME,
-              fontSize: 16,
+              fontFamily: fonts.book,
+              fontWeight: 400,
+              fontSize: s(16),
             }}
           >
             No Wordmarks unlocked yet
@@ -1152,40 +1173,37 @@ export function renderCollectorCardElement({
       </div>
     );
   } else {
-    // Default Layout A: 3-Word Showcase
     centerBody = (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, width: "100%" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: s(12), width: "100%" }}>
         {ledgerNode}
         {cards.length > 0 ? (
           <div
             style={{
               display: "flex",
               justifyContent: "center",
+              alignItems: "center",
               gap: showcaseGap,
               width: "100%",
             }}
           >
             {cards.map((card) => (
-              <OgMiniWordCard
-                key={card.word}
-                card={card}
-                width={showcaseCardW}
-                height={showcaseCardH}
-                hero={cards.length === 1}
-              />
+              <div key={card.word} style={{ display: "flex" }}>
+                {drawWordCard(card, showcaseCardW, showcaseCardH, cards.length === 1)}
+              </div>
             ))}
           </div>
         ) : (
           <div
             style={{
               display: "flex",
-              padding: "22px",
-              borderRadius: 14,
-              border: `2px dashed ${theme.ruleStrong}`,
+              padding: s(22),
+              borderRadius: s(14),
+              border: `${sf(2)}px dashed ${theme.ruleStrong}`,
               color: theme.muted,
               justifyContent: "center",
-              fontFamily: SOEHNE_BOOK_NAME,
-              fontSize: 16,
+              fontFamily: fonts.book,
+              fontWeight: 400,
+              fontSize: s(16),
             }}
           >
             Collecting words on Base
@@ -1219,26 +1237,26 @@ export function renderCollectorCardElement({
           position: "relative",
           width: "100%",
           height: "100%",
-          borderRadius: 28,
-          border: `4px solid ${theme.border}`,
+          borderRadius: s(26),
+          border: `${s(4)}px solid ${theme.border}`,
           background: theme.bg,
-          boxShadow: `0 8px 0 ${theme.shadow}`,
-          padding: isSquare ? "26px 28px 22px" : "22px 26px 18px",
+          boxShadow: `0 ${s(8)}px 0 ${theme.shadow}`,
+          padding: `${s(isSquare ? 24 : 18)}px ${innerPadX}px ${s(isSquare ? 20 : 16)}px`,
           justifyContent: "space-between",
           overflow: "hidden",
         }}
       >
-        {/* Banknote inner double hairline */}
+        {/* Banknote inner hairline */}
         <div
           style={{
             display: "flex",
             position: "absolute",
-            top: 9,
-            right: 9,
-            bottom: 9,
-            left: 9,
-            borderRadius: 19,
-            border: `1.5px solid ${theme.rule}`,
+            top: s(8),
+            right: s(8),
+            bottom: s(8),
+            left: s(8),
+            borderRadius: s(18),
+            border: `${sf(1.5)}px solid ${theme.rule}`,
           }}
         />
 
@@ -1249,22 +1267,23 @@ export function renderCollectorCardElement({
             alignItems: "center",
             justifyContent: "space-between",
             width: "100%",
-            gap: 16,
+            gap: s(16),
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: s(13) }}>
             {safePfp ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={safePfp}
                 alt=""
-                width={54}
-                height={54}
+                width={s(52)}
+                height={s(52)}
+                referrerPolicy="no-referrer"
                 style={{
-                  width: 54,
-                  height: 54,
+                  width: s(52),
+                  height: s(52),
                   borderRadius: 999,
-                  border: `3px solid ${theme.border}`,
+                  border: `${s(3)}px solid ${theme.border}`,
                   objectFit: "cover",
                 }}
               />
@@ -1272,27 +1291,29 @@ export function renderCollectorCardElement({
               <div
                 style={{
                   display: "flex",
-                  width: 54,
-                  height: 54,
+                  width: s(52),
+                  height: s(52),
                   borderRadius: 999,
-                  border: `3px solid ${theme.border}`,
+                  border: `${s(3)}px solid ${theme.border}`,
                   background: "#84b4ef",
                   color: "#1b1714",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontFamily: SOEHNE_BOLD,
-                  fontSize: 20,
+                  fontFamily: fonts.bold,
+                  fontWeight: 800,
+                  fontSize: s(19),
                 }}
               >
                 {initials}
               </div>
             )}
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: s(3) }}>
+              <div style={{ display: "flex", alignItems: "center", gap: s(10) }}>
                 <span
                   style={{
-                    fontFamily: SOEHNE_BOLD,
-                    fontSize: 26,
+                    fontFamily: fonts.bold,
+                    fontWeight: 800,
+                    fontSize: s(25),
                     color: theme.ink,
                     lineHeight: 1.1,
                   }}
@@ -1304,18 +1325,19 @@ export function renderCollectorCardElement({
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 7,
-                      padding: "4px 12px 4px 6px",
+                      gap: s(7),
+                      padding: `${s(3)}px ${s(11)}px ${s(3)}px ${s(5)}px`,
                       borderRadius: 999,
-                      border: `2px solid ${theme.ruleStrong}`,
+                      border: `${sf(2)}px solid ${theme.ruleStrong}`,
                       background: theme.card,
-                      fontFamily: SOEHNE_BOLD,
-                      fontSize: 15,
+                      fontFamily: fonts.bold,
+                      fontWeight: 800,
+                      fontSize: s(14),
                       color: theme.ink,
                     }}
                   >
-                    <OgMedallion wm={pinnedState} px={24} theme={theme} showPips={false} />
-                    <span>{labelFor(pinnedState)}</span>
+                    <OgMedallion wm={pinnedState} px={s(23)} theme={theme} scale={scale} showPips={false} />
+                    <span>{wordmarkLabel(pinnedState.id, pinnedState.tier)}</span>
                   </div>
                 )}
               </div>
@@ -1323,16 +1345,17 @@ export function renderCollectorCardElement({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 8,
-                  fontFamily: SOEHNE_BOOK_NAME,
-                  fontSize: 15,
+                  gap: s(8),
+                  fontFamily: fonts.book,
+                  fontWeight: 400,
+                  fontSize: s(14.5),
                   color: theme.muted,
                 }}
               >
                 <span>{shortAddr(data.account)}</span>
                 {data.memberSince && (
                   <>
-                    <RoundDot color={theme.muted} size={4} />
+                    <RoundDot color={theme.muted} size={s(4)} />
                     <span>{data.memberSince}</span>
                   </>
                 )}
@@ -1341,34 +1364,40 @@ export function renderCollectorCardElement({
           </div>
 
           {/* Right Brand Lockup */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div
-              style={{
-                display: "flex",
-                width: 34,
-                height: 34,
-                borderRadius: 8,
-                border: "2.5px solid #1b1714",
-                background: "#fcf8ee",
-                color: "#1b1714",
-                alignItems: "center",
-                justifyContent: "center",
-                fontFamily: SOEHNE_BOLD,
-                fontSize: 18,
-                boxShadow: "0 2.5px 0 #1b1714",
-              }}
-            >
-              L
-            </div>
-            <span
-              style={{
-                fontFamily: SOEHNE_BOLD,
-                fontSize: 20,
-                color: theme.ink,
-              }}
-            >
-              Lexigotchi
-            </span>
+          <div style={{ display: "flex", alignItems: "center" }}>
+            {brandLockup ?? (
+              <div style={{ display: "flex", alignItems: "center", gap: s(9) }}>
+                <div
+                  style={{
+                    display: "flex",
+                    width: s(32),
+                    height: s(32),
+                    borderRadius: s(8),
+                    border: `${sf(2.5)}px solid #1b1714`,
+                    background: "#fcf8ee",
+                    color: "#1b1714",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontFamily: fonts.bold,
+                    fontWeight: 800,
+                    fontSize: s(17),
+                    boxShadow: `0 ${s(2.5)}px 0 #1b1714`,
+                  }}
+                >
+                  L
+                </div>
+                <span
+                  style={{
+                    fontFamily: fonts.bold,
+                    fontWeight: 800,
+                    fontSize: s(19),
+                    color: theme.ink,
+                  }}
+                >
+                  Lexigotchi
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1380,7 +1409,7 @@ export function renderCollectorCardElement({
             width: "100%",
             alignItems: "center",
             justifyContent: "center",
-            padding: "10px 0",
+            padding: `${s(8)}px 0`,
           }}
         >
           {centerBody}
@@ -1394,9 +1423,9 @@ export function renderCollectorCardElement({
               alignItems: "center",
               justifyContent: "space-between",
               width: "100%",
-              paddingTop: 12,
-              borderTop: `2px dashed ${theme.ruleStrong}`,
-              gap: 12,
+              paddingTop: s(10),
+              borderTop: `${sf(2)}px dashed ${theme.ruleStrong}`,
+              gap: s(12),
             }}
           >
             {cfg.layout === "folio" ? (
@@ -1404,9 +1433,10 @@ export function renderCollectorCardElement({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 8,
-                  fontFamily: SOEHNE_BOLD,
-                  fontSize: 15,
+                  gap: s(8),
+                  fontFamily: fonts.bold,
+                  fontWeight: 800,
+                  fontSize: s(14.5),
                   color: theme.muted,
                 }}
               >
@@ -1415,16 +1445,17 @@ export function renderCollectorCardElement({
                 )}
               </div>
             ) : cfg.showWm ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: s(10) }}>
                 {chosenWms.slice(0, footerMaxWms).map((wm) => (
-                  <OgMedallion key={wm.id} wm={wm} px={42} theme={theme} />
+                  <OgMedallion key={wm.id} wm={wm} px={s(40)} theme={theme} scale={scale} />
                 ))}
                 <span
                   style={{
-                    fontFamily: SOEHNE_BOLD,
-                    fontSize: 15,
+                    fontFamily: fonts.bold,
+                    fontWeight: 800,
+                    fontSize: s(14.5),
                     color: theme.muted,
-                    marginLeft: 4,
+                    marginLeft: s(4),
                   }}
                 >
                   {unlockedWms.length} / {data.wordmarks.length} Wordmarks
@@ -1437,8 +1468,9 @@ export function renderCollectorCardElement({
             {cfg.showUrl && (
               <span
                 style={{
-                  fontFamily: SOEHNE_BOLD,
-                  fontSize: 16,
+                  fontFamily: fonts.bold,
+                  fontWeight: 800,
+                  fontSize: s(15.5),
                   color: theme.muted,
                 }}
               >

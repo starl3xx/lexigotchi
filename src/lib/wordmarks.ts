@@ -290,6 +290,16 @@ export function tierMetal(tier: WordmarkTier): "silver" | "gold" | "prism" {
   return "silver";
 }
 
+export function wordmarkLabel(id: WordmarkId, tier: WordmarkTier): string {
+  const def = WORDMARK_BY_ID[id];
+  if (!def) return id;
+  if (def.tiers && tier > 0) {
+    const r = tierRoman(tier);
+    return r ? `${def.name} ${r}` : def.name;
+  }
+  return def.name;
+}
+
 export interface WordmarkProgress {
   current: number;
   target: number;
