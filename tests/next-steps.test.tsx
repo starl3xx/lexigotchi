@@ -89,4 +89,13 @@ describe("Your next steps: spell", () => {
       "You can spell CRANE with your letters. CRANE would be all UPPERCASE, so it earns $WORD from day one once staked.",
     );
   });
+
+  it("a mixed word says how many UPPERCASE letters the claim would lock in", () => {
+    pool = ["CRANE"];
+    expect(show([], { lower: counts("ANE"), upper: counts("CR") }).text()).toContain("You can spell CRANE with your letters. CRANE would use 2 UPPERCASE letters.");
+    cleanup();
+    expect(show([], { lower: counts("RANE"), upper: counts("C") }).text()).toContain("CRANE would use 1 UPPERCASE letter.");
+    cleanup();
+    expect(show([], { lower: counts("CRANE") }).text()).not.toContain("UPPERCASE");
+  });
 });

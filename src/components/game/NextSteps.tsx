@@ -223,7 +223,8 @@ function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => vo
         ),
       };
     case "spell": {
-      const raised = s.cases.every(Boolean);
+      // Claim goes straight to the wallet and locks the letters in, so say here how many go in raised.
+      const raised = s.cases.filter(Boolean).length;
       return {
         icon: <GameIcon name="spell" size={20} />,
         text: (
@@ -239,7 +240,8 @@ function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => vo
               </>
             )}{" "}
             with your letters.
-            {raised && <> {s.word} would be all UPPERCASE, so it earns $WORD from day one once staked.</>}
+            {raised > 0 && raised < 5 && <> {s.word} would use {raised} UPPERCASE {raised === 1 ? "letter" : "letters"}.</>}
+            {raised === 5 && <> {s.word} would be all UPPERCASE, so it earns $WORD from day one once staked.</>}
           </>
         ),
       };
