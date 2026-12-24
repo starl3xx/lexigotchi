@@ -111,7 +111,7 @@ export function UpdateNotice({ hidden = false }: { hidden?: boolean }) {
           type="button"
           onClick={refresh}
           disabled={reloading}
-          className="press inline-flex items-center gap-1 rounded-full bg-teal px-2.5 py-1 font-display text-xs font-extrabold text-ink transition-opacity disabled:opacity-60"
+          className="press cel-sm inline-flex items-center gap-1 rounded-full bg-teal px-2.5 py-0.5 font-display text-xs font-extrabold text-ink disabled:opacity-60"
         >
           <ArrowClockwise
             size={12}
