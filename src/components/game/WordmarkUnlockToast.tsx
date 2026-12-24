@@ -53,9 +53,20 @@ export function WordmarkUnlockToast() {
   const g = useGame();
   const { address } = useAccount();
   const addrLower = address?.toLowerCase() ?? null;
-  const collector = usePlayerCollector(g.state.chainBacked ? addrLower : null);
-  const wmPrefs = useWordmarkPrefs({ loadPrefs: false });
   const wake = useWakeRun();
+  // Defer background unlock polling briefly after `/play` mounts so initial game boot requests
+  // (`/api/world`, bag reads) get full network priority; wake landings activate immediately.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (wake?.phase === "landed") {
+      setReady(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setReady(true), 2_500);
+    return () => window.clearTimeout(timer);
+  }, [wake?.phase]);
+  const collector = usePlayerCollector(g.state.chainBacked && ready ? addrLower : null);
+  const wmPrefs = useWordmarkPrefs({ loadPrefs: false });
   const [queue, setQueue] = useState<QueuedUnlock[]>([]);
   const lastWakeId = useRef<number | null>(null);
 
@@ -65,15 +76,16 @@ export function WordmarkUnlockToast() {
     setQueue([]);
   }, [addrLower]);
 
-  // After a daily wake lands onchain, immediately bust cache and refetch with `wake=1`
-  // so today's Clockwork wake day is verified live onchain and recorded immediately.
+  // After a daily wake lands onchain, immediately bust cache and refetch so today's Clockwork
+  // wake day is verified live onchain and recorded immediately.
   useEffect(() => {
     if (!g.state.chainBacked || !addrLower) return;
     if (wake?.phase !== "landed" || wake.id === lastWakeId.current) return;
     lastWakeId.current = wake.id;
-    bustPlayerCollector();
-    collector.refetch();
-  }, [g.state.chainBacked, addrLower, wake?.phase, wake?.id, collector]);
+    bustPlayerCollector(addrLower);
+    if (ready) void collector.refetch();
+    else setReady(true);
+  }, [g.state.chainBacked, addrLower, wake?.phase, wake?.id, ready, collector]);
 
   useEffect(() => {
     const data = collector.data;

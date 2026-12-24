@@ -180,19 +180,23 @@ export async function profilesByAddress(addresses: readonly string[]): Promise<R
 }
 
 /**
- * Same lookup as `profilesByAddress`, also reporting which addresses answered cleanly:
- * `answeredAddresses` contains every address from chunks that succeeded (HTTP 2xx or 404), and
- * `answered` is true when every requested address answered cleanly.
+ * Same lookup as `profilesByAddress`, also reporting which addresses answered cleanly and every
+ * verified/custody FID associated with each address — all from ONE `/v2/farcaster/user/bulk-by-address`
+ * call so callers needing both Farcaster faces and FIDs never hit Neynar twice.
  */
-export async function profilesByAddressDetailed(
-  addresses: readonly string[],
-): Promise<{ profiles: Record<string, PublicProfile>; answered: boolean; answeredAddresses: Set<string> }> {
+export async function farcasterByAddresses(addresses: readonly string[]): Promise<{
+  profiles: Record<string, PublicProfile>;
+  fids: Map<string, number[]>;
+  answered: boolean;
+  answeredAddresses: Set<string>;
+}> {
   const key = process.env.NEYNAR_API_KEY;
   const out: Record<string, PublicProfile> = {};
+  const fids = new Map<string, number[]>();
   const answeredAddresses = new Set<string>();
   const unique = [...new Set(addresses.map((a) => a.toLowerCase()))];
-  if (unique.length === 0) return { profiles: out, answered: true, answeredAddresses };
-  if (!key) return { profiles: out, answered: false, answeredAddresses };
+  if (unique.length === 0) return { profiles: out, fids, answered: true, answeredAddresses };
+  if (!key) return { profiles: out, fids, answered: false, answeredAddresses };
   let answered = true;
   for (let i = 0; i < unique.length; i += BULK_ADDRESSES) {
     const chunk = unique.slice(i, i + BULK_ADDRESSES);
@@ -200,6 +204,7 @@ export async function profilesByAddressDetailed(
       const res = await fetch(`${NEYNAR_BASE}/v2/farcaster/user/bulk-by-address?addresses=${chunk.join(",")}`, {
         headers: { "x-api-key": key, accept: "application/json" },
         next: { revalidate: 300 },
+        signal: AbortSignal.timeout(4_000),
       });
       // 404 is Neynar's answer when none of the addresses has an account.
       if (!res.ok) {
@@ -211,18 +216,34 @@ export async function profilesByAddressDetailed(
         for (const a of chunk) answeredAddresses.add(a);
         continue;
       }
-      const data = (await res.json()) as Record<string, { username?: string; pfp_url?: string }[]>;
+      const data = (await res.json()) as Record<string, { fid?: number; username?: string; pfp_url?: string }[]>;
       for (const a of chunk) answeredAddresses.add(a);
       for (const [addr, users] of Object.entries(data ?? {})) {
-        const u = Array.isArray(users) ? users[0] : undefined;
-        if (u?.username) out[addr.toLowerCase()] = { username: u.username, pfpUrl: u.pfp_url ?? null };
+        const list = Array.isArray(users) ? users : [];
+        const lowerAddr = addr.toLowerCase();
+        const u = list[0];
+        if (u?.username) out[lowerAddr] = { username: u.username, pfpUrl: u.pfp_url ?? null };
+        const addrFids = list.map((x) => Number(x?.fid)).filter((f) => Number.isInteger(f) && f > 0);
+        if (addrFids.length) fids.set(lowerAddr, [...new Set(addrFids)]);
       }
     } catch (err) {
       console.error("[neynar] bulk-by-address error:", err);
       answered = false;
     }
   }
-  return { profiles: out, answered, answeredAddresses };
+  return { profiles: out, fids, answered, answeredAddresses };
+}
+
+/**
+ * Same lookup as `profilesByAddress`, also reporting which addresses answered cleanly:
+ * `answeredAddresses` contains every address from chunks that succeeded (HTTP 2xx or 404), and
+ * `answered` is true when every requested address answered cleanly.
+ */
+export async function profilesByAddressDetailed(
+  addresses: readonly string[],
+): Promise<{ profiles: Record<string, PublicProfile>; answered: boolean; answeredAddresses: Set<string> }> {
+  const { profiles, answered, answeredAddresses } = await farcasterByAddresses(addresses);
+  return { profiles, answered, answeredAddresses };
 }
 
 /**

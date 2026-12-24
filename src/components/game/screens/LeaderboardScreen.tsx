@@ -6,7 +6,7 @@
  * and a pinned "Your rank" strip with "Jump to me" whenever the player's rank is off-page.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Card, EmptyState } from "../primitives";
 import { FilterChip, INPUT_CLS } from "../controls";
 import { CaretLeft, CaretRight, MagnifyingGlass, X } from "../ui/icons";
@@ -16,6 +16,7 @@ import { TableMilestoneCard } from "../TableMilestoneCard";
 import { Tooltip } from "../Tooltip";
 import { WordmarkMedallion, wordmarkLabel } from "../WordmarkMedallion";
 import { useMyWallets, useWorld } from "../useWorld";
+import { prefetchPlayerCollector } from "../useWordmarks";
 // What each board counts is one wording, shared with the bot's /leaderboard (lib/telegramLeaderboard).
 import { BOARD_INFO as BOARDS, type BoardKey, type BoardScope } from "@/lib/boardInfo";
 import {
@@ -38,6 +39,7 @@ function behindCopy(rank: number, behindNext: number | null): string {
 
 export function LeaderboardScreen() {
   const { state, openSheet } = useGame();
+  const qc = useQueryClient();
   const world = useWorld();
   const mine = useMyWallets();
   const [board, setBoard] = useState<BoardKey>("words");
@@ -278,6 +280,8 @@ export function LeaderboardScreen() {
               <button
                 type="button"
                 onClick={() => openSheet({ kind: "player", address: me.row.address })}
+                onMouseEnter={() => state.chainBacked && prefetchPlayerCollector(qc, me.row.address)}
+                onFocus={() => state.chainBacked && prefetchPlayerCollector(qc, me.row.address)}
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
               >
                 <span className="fig min-w-9 shrink-0 text-center tabular-nums text-teal-ink">
@@ -379,6 +383,8 @@ export function LeaderboardScreen() {
                       <button
                         type="button"
                         onClick={() => openSheet({ kind: "player", address: r.address })}
+                        onMouseEnter={() => state.chainBacked && prefetchPlayerCollector(qc, r.address)}
+                        onFocus={() => state.chainBacked && prefetchPlayerCollector(qc, r.address)}
                         className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
                       >
                         <span

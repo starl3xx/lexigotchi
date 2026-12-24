@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,7 +13,13 @@ import { BASE_APP_ID, PRELAUNCH, SITE_URL, embedsWithImage } from "@/lib/site";
 import { loadPlayerCollector, resolveCollectorSlug } from "@/lib/wordmarksServer";
 import { DEFAULT_SHARE_CARD_CONFIG, wordmarkLabel, type PlayerCollectorResponse } from "@/lib/wordmarks";
 
-export const dynamic = "force-dynamic";
+// Edge-cache public Collector pages for 60s with SWR; profile edits (pins, Showcase, Share Card,
+// social opt-outs) purge `/c/[address]` on-demand via `revalidatePath` in `/api/profile/wordmarks`.
+export const revalidate = 60;
+
+/** Per-request React `cache()` deduping so `generateMetadata` and the page component share ONE lookup. */
+const getResolvedCollectorSlug = cache((rawSlug: string) => resolveCollectorSlug(rawSlug));
+const getPublicCollector = cache((canonical: string) => loadPlayerCollector(canonical));
 
 type Props = {
   params: Promise<{ address: string }>;
@@ -43,12 +50,17 @@ function collectorSlug(data: PlayerCollectorResponse): string {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const rawSlug = (await params).address;
-  const canonical = await resolveCollectorSlug(rawSlug);
+  let canonical: string | null;
+  try {
+    canonical = await getResolvedCollectorSlug(rawSlug);
+  } catch {
+    return {};
+  }
   if (!canonical) return {};
 
   let data: PlayerCollectorResponse;
   try {
-    data = await loadPlayerCollector(canonical);
+    data = await getPublicCollector(canonical);
   } catch {
     return {};
   }
@@ -106,12 +118,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PublicCollectorPage({ params }: Props) {
   const rawSlug = (await params).address;
-  const canonical = await resolveCollectorSlug(rawSlug);
+  const canonical = await getResolvedCollectorSlug(rawSlug);
   if (!canonical) notFound();
 
   // Let transient DB/RPC outages bubble up as a 500 error boundary instead of turning a valid
   // public Collector link into a permanent 404 Not Found.
-  const data = await loadPlayerCollector(canonical);
+  const data = await getPublicCollector(canonical);
+  // Strip owner-only `ownedCatalog` before passing across the RSC → client boundary.
+  const { ownedCatalog: _unusedCatalog, ...publicData } = data;
+  void _unusedCatalog;
 
   const displayName = data.face?.username ? `@${data.face.username}` : shortAddr(data.account);
   const pfpUrl = data.face?.pfpUrl ?? null;
@@ -148,6 +163,8 @@ export default async function PublicCollectorPage({ params }: Props) {
                 alt=""
                 width={64}
                 height={64}
+                loading="eager"
+                fetchPriority="high"
                 decoding="async"
                 referrerPolicy="no-referrer"
                 className="h-16 w-16 shrink-0 rounded-full border-[3px] border-ink object-cover"
@@ -218,7 +235,7 @@ export default async function PublicCollectorPage({ params }: Props) {
           </div>
         </header>
 
-        <PublicCollectorClient data={data} />
+        <PublicCollectorClient data={publicData} />
       </article>
 
       <footer className="mt-8 flex flex-wrap items-center justify-center gap-4 text-sm text-ink/70">

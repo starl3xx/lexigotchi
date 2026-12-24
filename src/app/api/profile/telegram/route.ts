@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { clientIp } from "@/lib/auth/clientIp";
+import { invalidateCollectorCache } from "@/lib/wordmarksServer";
 import { allow } from "@/lib/ratelimit";
 import { sessionAccountOf } from "@/lib/profile/account";
 import { profilesEnabled } from "@/lib/profile/session";
@@ -102,6 +104,12 @@ export async function DELETE(req: Request) {
   if (!(await allow("profile", clientIp(req)))) return NextResponse.json({ ok: false, error: "rate_limited" }, { status: 429 });
   try {
     await unlinkTelegram(account);
+    invalidateCollectorCache();
+    try {
+      revalidatePath("/c/[address]", "page");
+    } catch {
+      /* ignore outside request context */
+    }
     return NextResponse.json({ ok: true, linked: null } satisfies TelegramLinkState, { headers: NO_STORE });
   } catch (err) {
     if (isMissingTable(err)) return NextResponse.json({ ok: false, error: "not_configured" }, { status: 503 });
