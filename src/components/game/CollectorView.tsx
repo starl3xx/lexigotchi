@@ -103,10 +103,11 @@ function ShowcaseWordCard({
             tone={toneOf(face)}
             gild={gild}
             tier={card.tier}
+            number={card.number}
             watch
           />
         }
-        back={<CardBack word={owned} mini publicView={!isOwner} />}
+        back={<CardBack word={owned} mini publicView={!isOwner} number={card.number} />}
       />
       <div className="flex min-w-0 items-center justify-between gap-1.5 px-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
