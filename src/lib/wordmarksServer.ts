@@ -117,9 +117,18 @@ async function safeDb<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 type EpochTuple = readonly [`0x${string}`, bigint, bigint, bigint, boolean, bigint];
 
 /**
+ * Opened bounty epoch roots are immutable onchain once `open === true`. Caching them avoids
+ * repeating RPC reads on every Collector card load.
+ */
+const openedBountyRootCache = new Map<string, string>();
+
+/**
  * Count distinct weekly bounty epochs where this account has a leaf matching the epoch's opened
  * onchain root. Deduplicates multiple winning words in the same week and ignores rebuilt/unopened
  * trees stored alongside the opened tree in `reward_leaves`.
+ *
+ * Uses `allowFailure: false` for uncached epochs so an RPC failure surfaces as 503 instead of
+ * returning a false `bountyWins: 0` that hides real prizes in the client cache.
  */
 async function countLiveBountyEpochs(
   rows: readonly { epochId: string; root: string }[],
@@ -135,33 +144,40 @@ async function countLiveBountyEpochs(
     }
     set.add(r.root.toLowerCase());
   }
+  if (rootsByEpoch.size === 0) return 0;
+
   const epochIds = [...rootsByEpoch.keys()];
-  try {
+  const uncachedIds = epochIds.filter((id) => !openedBountyRootCache.has(`${NETWORK.id}:${id}`));
+
+  if (uncachedIds.length > 0) {
     const bountyAddr = addressOf("bounty");
-    const results = await getPublicClient().multicall({
-      allowFailure: true,
-      contracts: epochIds.map((id) => ({
+    const states = (await getPublicClient().multicall({
+      allowFailure: false,
+      contracts: uncachedIds.map((id) => ({
         address: bountyAddr,
         abi: merkleEpochsAbi,
         functionName: "epochs" as const,
         args: [BigInt(id)],
       })),
-    });
-    let wins = 0;
-    for (let i = 0; i < epochIds.length; i++) {
-      const res = results[i];
-      if (!res || res.status !== "success") continue;
-      const tuple = res.result as unknown as EpochTuple;
+    })) as unknown as EpochTuple[];
+    for (let i = 0; i < uncachedIds.length; i++) {
+      const tuple = states[i];
       const onchainRoot = String(tuple[0] ?? "").toLowerCase();
       const isOpen = Boolean(tuple[4]);
-      if (isOpen && rootsByEpoch.get(epochIds[i])?.has(onchainRoot)) {
-        wins += 1;
+      if (isOpen && onchainRoot) {
+        openedBountyRootCache.set(`${NETWORK.id}:${uncachedIds[i]}`, onchainRoot);
       }
     }
-    return wins;
-  } catch {
-    return 0;
   }
+
+  let wins = 0;
+  for (const id of epochIds) {
+    const openedRoot = openedBountyRootCache.get(`${NETWORK.id}:${id}`);
+    if (openedRoot && rootsByEpoch.get(id)?.has(openedRoot)) {
+      wins += 1;
+    }
+  }
+  return wins;
 }
 
 export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCollectorResponse> {
