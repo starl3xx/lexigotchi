@@ -89,11 +89,12 @@ describe("nextSteps", () => {
     expect(spells[0].kind === "spell" && spells[0].cases.every(Boolean)).toBe(true);
   });
 
-  it("offers up to two UPPERCASE spells when the letters allow (Bugbot on #119)", () => {
-    const steps = nextSteps({ ...base, words: [], upper: counts("CRANEBLAST") });
-    const spells = steps.filter((s) => s.kind === "spell");
-    expect(spells).toHaveLength(2);
-    expect(spells.every((s) => s.kind === "spell" && s.cases.every(Boolean))).toBe(true);
+  it("names one word and counts the others, never one already owned or taken", () => {
+    const upper = counts("CRANEBLAST");
+    const spell = (o = {}) => nextSteps({ ...base, words: [], upper, pool: ["CRANE", "BLAST", "STALE", "FUZZY"], ...o }).filter((s) => s.kind === "spell");
+    expect(spell()).toEqual([{ kind: "spell", word: "CRANE", cases: [true, true, true, true, true], others: 2 }]);
+    expect(spell({ words: [word("CRANE")], taken: new Set(["STALE"]) })).toMatchObject([{ word: "BLAST", others: 0 }]);
+    expect(spell({ pool: ["FUZZY"] })).toEqual([]);
   });
 
   // decisions.md #17: a word may mix cases. One raised C and a lowercase "rane" spell CRANE, the C
