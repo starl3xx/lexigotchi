@@ -120,6 +120,7 @@ const WordRollRoundSheet = dynamic(() => import("./sheets/WordRollRoundSheet").t
 const AscendSheet = dynamic(() => import("./sheets/AscendSheet").then((m) => m.AscendSheet), { ssr: false });
 const BalanceSheet = dynamic(() => import("./sheets/BalanceSheet").then((m) => m.BalanceSheet), { ssr: false });
 const ProfileSheet = dynamic(() => import("./sheets/ProfileSheet").then((m) => m.ProfileSheet), { ssr: false });
+const ShareCardSheet = dynamic(() => import("./sheets/ShareCardSheet").then((m) => m.ShareCardSheet), { ssr: false });
 const PlayerSheet = dynamic(() => import("./sheets/PlayerSheet").then((m) => m.PlayerSheet), { ssr: false });
 const CheatSheet = dynamic(() => import("./sheets/CheatSheet").then((m) => m.CheatSheet), { ssr: false });
 const AddAppSheet = dynamic(() => import("./sheets/AddAppSheet").then((m) => m.AddAppSheet), { ssr: false });
@@ -555,6 +556,7 @@ function SheetFor({ sheet }: { sheet: Sheet }) {
   if (state.sheet?.kind === "ascend") return <AscendSheet word={state.sheet.word} />;
   if (state.sheet?.kind === "balance") return <BalanceSheet />;
   if (state.sheet?.kind === "profile") return <ProfileSheet />;
+  if (state.sheet?.kind === "shareCard") return <ShareCardSheet />;
   if (state.sheet?.kind === "player") return <PlayerSheet address={state.sheet.address} />;
   if (state.sheet?.kind === "cheatsheet") return <CheatSheet tab={state.sheet.tab} focus={state.sheet.focus} />;
   if (state.sheet?.kind === "addapp") return <AddAppSheet />;

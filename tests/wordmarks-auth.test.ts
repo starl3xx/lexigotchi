@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     showTelegram: false,
   },
   showcaseWords: [null, null, null] as [string | null, string | null, string | null],
+  shareCard: null as Record<string, unknown> | null,
   ownedWords: ["PUDGY", "EDIFY"] as string[],
   unlockedIds: new Set<string>(["lexi-og"]),
 }));
@@ -67,6 +68,10 @@ vi.mock("@/lib/db/wordmarks", () => ({
   saveShowcaseWords: async (_acct: string, _wallets: string[], slots: [string | null, string | null, string | null]) => {
     mocks.showcaseWords = slots;
     return slots;
+  },
+  saveShareCardConfig: async (_acct: string, _wallets: string[], config: Record<string, unknown>) => {
+    mocks.shareCard = config;
+    return config;
   },
   upsertWordmarkUnlocks: async () => {},
 }));
@@ -195,5 +200,52 @@ describe("/api/profile/wordmarks Farcaster Quick Auth & wallet session auth", ()
       }),
     );
     expect(badRes.status).toBe(409);
+  });
+
+  it("saves Share Card Studio prefs when featured Wordmarks are unlocked and rejects locked ones with 409", async () => {
+    mocks.authedFid = 1234;
+    mocks.neynarProfile = { linkedWallets: [ACCOUNT] };
+
+    const okRes = await PATCH(
+      new Request("https://lexigotchi.fun/api/profile/wordmarks", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          address: ACCOUNT,
+          shareCard: {
+            layout: "folio",
+            finish: "night",
+            ratio: "3:2",
+            featuredWordmarks: ["lexi-og"],
+            showAz: true,
+          },
+        }),
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as {
+      ok: boolean;
+      prefs: { shareCard?: { layout: string; finish: string; featuredWordmarks: string[] } };
+    };
+    expect(okBody.prefs.shareCard?.layout).toBe("folio");
+    expect(okBody.prefs.shareCard?.finish).toBe("night");
+    expect(okBody.prefs.shareCard?.featuredWordmarks).toEqual(["lexi-og"]);
+
+    const lockedRes = await PATCH(
+      new Request("https://lexigotchi.fun/api/profile/wordmarks", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          address: ACCOUNT,
+          shareCard: {
+            layout: "showcase",
+            finish: "daylight",
+            ratio: "1.91:1",
+            featuredWordmarks: ["mythicmaxxer"],
+          },
+        }),
+      }),
+    );
+    expect(lockedRes.status).toBe(409);
   });
 });

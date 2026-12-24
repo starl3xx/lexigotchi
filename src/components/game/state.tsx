@@ -276,6 +276,8 @@ export type Sheet =
   /** Collector card (stats, Top Words, Wordmarks) & Settings (Accounts, Wallets, Reminders, This device) (sheets/ProfileSheet; decisions.md #68). */
   /** `focus` opens Settings and brings a part into view: "reminders" (More), "wallets", or "move", which also opens the Move panel. */
   | { kind: "profile"; tab?: "collector" | "settings"; focus?: "move" | "wallets" | "reminders" }
+  /** Dedicated Phase 2 Share Card Studio opened from Profile → Collector (sheets/ShareCardSheet). */
+  | { kind: "shareCard" }
   /** Another player’s read-only Collector card opened from the Leaderboard (sheets/PlayerSheet). */
   | { kind: "player"; address: string }
   /** The core loop + live prices, odds, rates & fee splits (sheets/CheatSheet), behind the header's "?". */

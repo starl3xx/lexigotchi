@@ -5,7 +5,7 @@
  * and optional LHAW/Griddle Wordmark contract checks. Ratchets any newly unlocked Wordmarks or
  * higher tiers into `player_wordmarks` cleanly in the background.
  */
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { parseAbi } from "viem";
 import { getDb } from "@/lib/db/client";
 import {
@@ -23,7 +23,13 @@ import {
 } from "@/lib/db/schema";
 import { isMissingTable } from "@/lib/db/profiles";
 import { walletsOfAccount } from "@/lib/db/walletLinks";
-import { getPlayerCardPrefs, getPlayerWordmarks, ratchetWakeStreak, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
+import {
+  getPlayerCardPrefs,
+  getPlayerWordmarks,
+  ratchetWakeStreak,
+  SHARE_CARD_PICK_KIND,
+  upsertWordmarkUnlocks,
+} from "@/lib/db/wordmarks";
 import { NETWORK } from "@/lib/onchain/network";
 import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { merkleEpochsAbi } from "@/lib/onchain/abis";
@@ -32,14 +38,16 @@ import { worldNow } from "@/lib/worldSnapshot";
 import { collabNow } from "@/lib/sets/server";
 import { NO_COLLAB, tierFn } from "@/lib/rarity";
 import { playerFaces } from "@/lib/profile/faces";
-import { profilesByAddress } from "@/lib/neynar";
+import { fidsByAddresses, profilesByAddress } from "@/lib/neynar";
 import { isSceneId, type SceneId } from "@/lib/scenes";
 import {
   computeWakeStreak,
+  DEFAULT_SHARE_CARD_CONFIG,
   evaluateWordmarks,
   GRAIL_LETTER_INDICES,
   LAUNCH_WEEK_END_MS,
   MAINNET_LAUNCH_MS,
+  parseShareCardConfig,
   selectTopWords,
   SHOWCASE_SLOT_COUNT,
   WORDMARK_DICTIONARY_SIZE,
@@ -48,6 +56,7 @@ import {
   type PlayerCollectorResponse,
   type PublicSocialLinks,
   type RarityMix,
+  type ShareCardConfig,
   type TopWordCard,
   type WordmarkFacts,
   type WordmarkId,
@@ -59,51 +68,136 @@ const ERC1155_BALANCE_ABI = parseAbi([
   "function balanceOfBatch(address[] accounts, uint256[] ids) view returns (uint256[])",
 ]);
 
-/** Optional cross-game contract checks for $WORD Nerd (LHAW Wordmarks / Griddle). */
-async function checkWordUniverseSibling(wallets: readonly string[]): Promise<boolean> {
-  if (wallets.length === 0) return false;
+const SIBLING_MISS_TTL_MS = 5 * 60 * 1000;
+const siblingNegativeCache = new Map<string, number>();
+
+function isNegativeCached(key: string): boolean {
+  const exp = siblingNegativeCache.get(key);
+  if (!exp) return false;
+  if (Date.now() < exp) return true;
+  siblingNegativeCache.delete(key);
+  return false;
+}
+
+function setNegativeCache(key: string): void {
+  if (siblingNegativeCache.size > 500) siblingNegativeCache.clear();
+  siblingNegativeCache.set(key, Date.now() + SIBLING_MISS_TTL_MS);
+}
+
+async function fetchJsonWithTimeout(url: string, ms = 2_400): Promise<unknown | null> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const res = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal: ctl.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function hasLhawWordmark(fid: number): Promise<boolean> {
+  const key = `lhaw:${fid}`;
+  if (isNegativeCached(key)) return false;
+  const data = (await fetchJsonWithTimeout(
+    `https://letshaveaword.fun/api/user/wordmarks?fid=${encodeURIComponent(String(fid))}`,
+  )) as { wordmarks?: Array<{ earned?: boolean }> } | null;
+  if (!data || !Array.isArray(data.wordmarks)) return false;
+  const earned = data.wordmarks.some((w) => w && w.earned === true);
+  if (!earned) setNegativeCache(key);
+  return earned;
+}
+
+async function hasGriddleWordmark(wallet: string): Promise<boolean> {
+  const addr = wallet.toLowerCase();
+  const key = `griddle:${addr}`;
+  if (isNegativeCached(key)) return false;
+  const data = (await fetchJsonWithTimeout(
+    `https://www.griddle.fun/api/wordmarks/${encodeURIComponent(addr)}`,
+  )) as { entries?: Array<{ earned?: boolean }> } | null;
+  if (!data || !Array.isArray(data.entries)) return false;
+  const earned = data.entries.some((e) => Boolean(e) && e.earned !== false);
+  if (!earned) setNegativeCache(key);
+  return earned;
+}
+
+/**
+ * Cross-game $WORD Nerd detection:
+ * Unlocks when the player holds ANY Wordmark in Let's Have A Word (via Farcaster FID)
+ * OR ANY Wordmark in Griddle (via linked wallet), plus optional onchain contract fallback.
+ * Positive unlocks ratchet permanently into `player_wordmarks`; negative checks cache 5m in memory.
+ */
+async function checkWordUniverseSibling(
+  wallets: readonly string[],
+  fids: readonly number[],
+): Promise<boolean> {
+  if (wallets.length === 0 && fids.length === 0) return false;
+
+  const uniqueFids = [...new Set(fids.filter((f) => Number.isInteger(f) && f > 0))].slice(0, 4);
+  const uniqueWallets = [...new Set(wallets.map((w) => w.toLowerCase()).filter((w) => /^0x[0-9a-f]{40}$/.test(w)))].slice(0, 6);
+
+  const checks: Promise<boolean>[] = [
+    ...uniqueFids.map((fid) => hasLhawWordmark(fid)),
+    ...uniqueWallets.map((w) => hasGriddleWordmark(w)),
+  ];
+
+  // Optional contract override fallback when explicit env addresses are configured
   const lhawAddr = process.env.LHAW_WORDMARKS_ADDRESS?.trim();
   const griddleAddr = process.env.GRIDDLE_WORDMARKS_ADDRESS?.trim();
   const addrs = [lhawAddr, griddleAddr].filter((a): a is `0x${string}` => Boolean(a && /^0x[0-9a-f]{40}$/i.test(a)));
-  if (addrs.length === 0) return false;
-
-  try {
-    const client = getPublicClient();
-    const check = async () => {
-      for (const contract of addrs) {
-        for (const wallet of wallets) {
-          // Try ERC-721 balanceOf first; fall back to ERC-1155 token ids 1..20 batch.
-          try {
-            const bal = (await client.readContract({
-              address: contract,
-              abi: ERC721_BALANCE_ABI,
-              functionName: "balanceOf",
-              args: [wallet as `0x${string}`],
-            })) as bigint;
-            if (bal > 0n) return true;
-          } catch {
-            try {
-              const ids = Array.from({ length: 20 }, (_, i) => BigInt(i + 1));
-              const holders = ids.map(() => wallet as `0x${string}`);
-              const bals = (await client.readContract({
-                address: contract,
-                abi: ERC1155_BALANCE_ABI,
-                functionName: "balanceOfBatch",
-                args: [holders, ids],
-              })) as readonly bigint[];
-              if (bals.some((b) => b > 0n)) return true;
-            } catch {
-              // Ignore non-matching ABI or RPC timeout
+  if (addrs.length > 0 && uniqueWallets.length > 0) {
+    checks.push(
+      (async () => {
+        try {
+          const client = getPublicClient();
+          for (const contract of addrs) {
+            for (const wallet of uniqueWallets) {
+              try {
+                const bal = (await client.readContract({
+                  address: contract,
+                  abi: ERC721_BALANCE_ABI,
+                  functionName: "balanceOf",
+                  args: [wallet as `0x${string}`],
+                })) as bigint;
+                if (bal > 0n) return true;
+              } catch {
+                try {
+                  const ids = Array.from({ length: 20 }, (_, i) => BigInt(i + 1));
+                  const holders = ids.map(() => wallet as `0x${string}`);
+                  const bals = (await client.readContract({
+                    address: contract,
+                    abi: ERC1155_BALANCE_ABI,
+                    functionName: "balanceOfBatch",
+                    args: [holders, ids],
+                  })) as readonly bigint[];
+                  if (bals.some((b) => b > 0n)) return true;
+                } catch {
+                  // Ignore non-matching ABI or RPC timeout
+                }
+              }
             }
           }
+          return false;
+        } catch {
+          return false;
         }
-      }
-      return false;
-    };
-    return await Promise.race([
-      check(),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2_200)),
+      })(),
+    );
+  }
+
+  if (checks.length === 0) return false;
+  try {
+    const results = await Promise.race([
+      Promise.all(checks.map((p) => p.catch(() => false))),
+      new Promise<boolean[]>((resolve) => setTimeout(() => resolve([]), 2_800)),
     ]);
+    return results.some(Boolean);
   } catch {
     return false;
   }
@@ -339,9 +433,16 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     }),
   ]);
 
-  // Check Opening Night pre-launch splash via Farcaster FID (campaign_cast_proofs / pack_grants)
+  // Check Opening Night pre-launch splash & $WORD Nerd LHAW sibling via Farcaster FIDs.
+  // Combine sighting FIDs with live Neynar FIDs (only when $WORD Nerd isn't already persisted).
   const fids = new Set<number>();
   for (const s of dbFacts.sightings) if (s.fid) fids.add(s.fid);
+  if (!persisted["word-nerd"]) {
+    const neynarFids = await fidsByAddresses(allWallets).catch(() => new Map<string, number[]>());
+    for (const list of neynarFids.values()) {
+      for (const fid of list) fids.add(fid);
+    }
+  }
   const fidList = [...fids];
 
   const [openingNightViaCampaign, siblingWordmark, bountyWins] = await Promise.all([
@@ -358,7 +459,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
           return proofs.length > 0 || grants.length > 0;
         }, false)
       : Promise.resolve(false),
-    persisted["word-nerd"] ? Promise.resolve(true) : checkWordUniverseSibling(allWallets),
+    persisted["word-nerd"] ? Promise.resolve(true) : checkWordUniverseSibling(allWallets, fidList),
     countLiveBountyEpochs(dbFacts.bountyRows),
   ]);
 
@@ -374,7 +475,12 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
   const sceneByWord = new Map<string, SceneId>();
   const casedWords = new Set<string>();
   const showcaseWordNames: (string | null)[] = Array.from({ length: SHOWCASE_SLOT_COUNT }, () => null);
+  let shareCard: ShareCardConfig = { ...DEFAULT_SHARE_CARD_CONFIG, featuredWordmarks: [] };
   for (const pick of dbFacts.picks) {
+    if (pick.kind === SHARE_CARD_PICK_KIND) {
+      shareCard = parseShareCardConfig(pick.value);
+      continue;
+    }
     const w = pick.word.toUpperCase();
     if (pick.kind === "scene" && isSceneId(pick.value)) sceneByWord.set(w, pick.value);
     if (pick.kind === "case" && ownedWordSet.has(w)) {
@@ -687,6 +793,88 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     hasCustomShowcase,
     topWords,
     ownedCatalog,
+    shareCard,
     wordmarks,
   };
+}
+
+const SLUG_ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
+const SLUG_HANDLE_RE = /^@?[a-zA-Z0-9._-]{1,40}$/;
+
+/**
+ * Resolve a public `/c/[address]` route parameter (wallet address OR `@handle` / X / Farcaster
+ * username) to a canonical lowercased wallet address. Respects social opt-out flags so opting
+ * out of X or Farcaster visibility also prevents handle-based resolution.
+ */
+export async function resolveCollectorSlug(raw: string): Promise<string | null> {
+  const trimmed = decodeURIComponent(raw).trim();
+  if (!trimmed) return null;
+  if (SLUG_ADDR_RE.test(trimmed)) return trimmed.toLowerCase();
+  if (!SLUG_HANDLE_RE.test(trimmed)) return null;
+
+  const handle = trimmed.replace(/^@/, "").toLowerCase();
+  const db = getDb();
+
+  // 1. Check linked X username in Postgres `profiles` (case-insensitive)
+  if (db) {
+    try {
+      const rows = await db
+        .select({ address: profiles.address })
+        .from(profiles)
+        .where(sql`LOWER(${profiles.xUsername}) = ${handle}`)
+        .limit(1);
+      if (rows[0]?.address) {
+        const canonical = rows[0].address.toLowerCase();
+        const prefs = await getPlayerCardPrefs(canonical);
+        if (prefs.showX) return canonical;
+      }
+    } catch {
+      // Fall through to Farcaster username lookup
+    }
+  }
+
+  // 2. Check Farcaster username via Neynar
+  const neynarKey = process.env.NEYNAR_API_KEY;
+  if (!neynarKey) return null;
+  try {
+    const res = await fetch(
+      `https://api.neynar.com/v2/farcaster/user/by_username?username=${encodeURIComponent(handle)}`,
+      {
+        headers: { "x-api-key": neynarKey, accept: "application/json" },
+        next: { revalidate: 300 },
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      user?: {
+        custody_address?: string;
+        verified_addresses?: { eth_addresses?: string[] };
+      };
+    };
+    const candidates = [
+      ...(data?.user?.verified_addresses?.eth_addresses ?? []),
+      ...(data?.user?.custody_address ? [data.user.custody_address] : []),
+    ]
+      .map((a) => String(a).toLowerCase())
+      .filter((a) => SLUG_ADDR_RE.test(a));
+    if (candidates.length === 0) return null;
+
+    // Prefer whichever verified wallet belongs to an active Lexigotchi account
+    const world = await worldNow().catch(() => null);
+    let chosen = candidates[0]!;
+    if (world) {
+      for (const c of candidates) {
+        const acct = world.accountOf(c).toLowerCase();
+        if (world.allWords.some((w) => world.accountOf(w.owner).toLowerCase() === acct)) {
+          chosen = acct;
+          break;
+        }
+      }
+    }
+    const prefs = await getPlayerCardPrefs(chosen);
+    if (!prefs.showFarcaster) return null;
+    return chosen;
+  } catch {
+    return null;
+  }
 }

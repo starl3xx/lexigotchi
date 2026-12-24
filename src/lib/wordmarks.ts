@@ -535,12 +535,133 @@ export function normalizeShowcaseSlots(raw: unknown): ShowcaseSlots | null {
   return out;
 }
 
+export const SHARE_CARD_LAYOUTS = ["showcase", "hero", "ledger", "folio"] as const;
+export type ShareCardLayout = (typeof SHARE_CARD_LAYOUTS)[number];
+
+export const SHARE_CARD_FINISHES = ["daylight", "night", "rarity"] as const;
+export type ShareCardFinish = (typeof SHARE_CARD_FINISHES)[number];
+
+export const SHARE_CARD_RATIOS = ["1.91:1", "3:2", "1:1"] as const;
+export type ShareCardRatio = (typeof SHARE_CARD_RATIOS)[number];
+
+export const MAX_FEATURED_WORDMARKS = 8;
+
+export interface ShareCardConfig {
+  layout: ShareCardLayout;
+  finish: ShareCardFinish;
+  ratio: ShareCardRatio;
+  /** Up to 8 unlocked Wordmarks featured on the card; empty means auto-pick top unlocked. */
+  featuredWordmarks: WordmarkId[];
+  showLedger: boolean;
+  showRarity: boolean;
+  showAz: boolean;
+  showPin: boolean;
+  showWm: boolean;
+  showUrl: boolean;
+}
+
+export const DEFAULT_SHARE_CARD_CONFIG: ShareCardConfig = {
+  layout: "showcase",
+  finish: "daylight",
+  ratio: "1.91:1",
+  featuredWordmarks: [],
+  showLedger: true,
+  showRarity: true,
+  showAz: false,
+  showPin: true,
+  showWm: true,
+  showUrl: true,
+};
+
+export function isShareCardLayout(v: unknown): v is ShareCardLayout {
+  return typeof v === "string" && (SHARE_CARD_LAYOUTS as readonly string[]).includes(v);
+}
+
+export function isShareCardFinish(v: unknown): v is ShareCardFinish {
+  return typeof v === "string" && (SHARE_CARD_FINISHES as readonly string[]).includes(v);
+}
+
+export function isShareCardRatio(v: unknown): v is ShareCardRatio {
+  return typeof v === "string" && (SHARE_CARD_RATIOS as readonly string[]).includes(v);
+}
+
+/** Validate & normalize a ShareCardConfig payload sent to PATCH /api/profile/wordmarks. */
+export function normalizeShareCardConfig(raw: unknown): ShareCardConfig | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const layout = r.layout === undefined ? DEFAULT_SHARE_CARD_CONFIG.layout : isShareCardLayout(r.layout) ? r.layout : null;
+  const finish = r.finish === undefined ? DEFAULT_SHARE_CARD_CONFIG.finish : isShareCardFinish(r.finish) ? r.finish : null;
+  const ratio = r.ratio === undefined ? DEFAULT_SHARE_CARD_CONFIG.ratio : isShareCardRatio(r.ratio) ? r.ratio : null;
+  if (!layout || !finish || !ratio) return null;
+
+  let featuredWordmarks: WordmarkId[] = [];
+  if (r.featuredWordmarks !== undefined) {
+    if (!Array.isArray(r.featuredWordmarks)) return null;
+    const seen = new Set<WordmarkId>();
+    for (const item of r.featuredWordmarks) {
+      if (!isWordmarkId(item)) return null;
+      if (!seen.has(item)) {
+        seen.add(item);
+        featuredWordmarks.push(item);
+        if (featuredWordmarks.length >= MAX_FEATURED_WORDMARKS) break;
+      }
+    }
+  }
+
+  const bool = (key: keyof ShareCardConfig, fallback: boolean): boolean | null => {
+    const v = r[key];
+    if (v === undefined) return fallback;
+    return typeof v === "boolean" ? v : null;
+  };
+  const showLedger = bool("showLedger", DEFAULT_SHARE_CARD_CONFIG.showLedger);
+  const showRarity = bool("showRarity", DEFAULT_SHARE_CARD_CONFIG.showRarity);
+  const showAz = bool("showAz", DEFAULT_SHARE_CARD_CONFIG.showAz);
+  const showPin = bool("showPin", DEFAULT_SHARE_CARD_CONFIG.showPin);
+  const showWm = bool("showWm", DEFAULT_SHARE_CARD_CONFIG.showWm);
+  const showUrl = bool("showUrl", DEFAULT_SHARE_CARD_CONFIG.showUrl);
+  if (
+    showLedger === null ||
+    showRarity === null ||
+    showAz === null ||
+    showPin === null ||
+    showWm === null ||
+    showUrl === null
+  ) {
+    return null;
+  }
+
+  return {
+    layout,
+    finish,
+    ratio,
+    featuredWordmarks,
+    showLedger,
+    showRarity,
+    showAz,
+    showPin,
+    showWm,
+    showUrl,
+  };
+}
+
+/** Parse a stored JSON ShareCardConfig safely, falling back to DEFAULT_SHARE_CARD_CONFIG. */
+export function parseShareCardConfig(raw: string | null | undefined): ShareCardConfig {
+  if (!raw) return { ...DEFAULT_SHARE_CARD_CONFIG, featuredWordmarks: [] };
+  try {
+    const parsed = normalizeShareCardConfig(JSON.parse(raw));
+    return parsed ?? { ...DEFAULT_SHARE_CARD_CONFIG, featuredWordmarks: [] };
+  } catch {
+    return { ...DEFAULT_SHARE_CARD_CONFIG, featuredWordmarks: [] };
+  }
+}
+
 export interface PlayerCardPrefsView {
   pinnedWordmark: WordmarkId | null;
   showX: boolean;
   showFarcaster: boolean;
   showTelegram: boolean;
   showcaseWords?: ShowcaseSlots;
+  shareCard?: ShareCardConfig;
 }
 
 export interface RarityMix {
@@ -613,5 +734,7 @@ export interface PlayerCollectorResponse {
   topWords: TopWordCard[];
   /** Compact picker list of all currently owned words, ranked nicest-first. */
   ownedCatalog?: OwnedWordSummary[];
+  /** Saved Share Card Studio preferences (layout, finish, ratio, featured Wordmarks, modules). */
+  shareCard?: ShareCardConfig;
   wordmarks: WordmarkState[];
 }

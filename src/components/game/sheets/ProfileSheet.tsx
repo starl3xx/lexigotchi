@@ -11,8 +11,8 @@
  */
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import { Segmented, Sheet } from "../primitives";
-import { Wallet } from "../ui/icons";
+import { Button, Segmented, Sheet } from "../primitives";
+import { ShareNetwork, Wallet } from "../ui/icons";
 import { useGame } from "../state";
 import { CollectorView } from "../CollectorView";
 import { usePlayerCollector, useWordmarkPrefs } from "../useWordmarks";
@@ -80,15 +80,28 @@ export function ProfileSheet() {
     <Sheet open onClose={g.closeSheet} title="Your profile" wide>
       <You pinned={collector.data?.pinnedWordmark ?? null} />
 
-      <div className="mb-4">
-        <Segmented<ProfileTab>
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "collector", label: "Collector" },
-            { value: "settings", label: "Settings" },
-          ]}
-        />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <Segmented<ProfileTab>
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "collector", label: "Collector" },
+              { value: "settings", label: "Settings" },
+            ]}
+          />
+        </div>
+        {tab === "collector" && collector.data && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => g.openSheet({ kind: "shareCard" })}
+            aria-label="Open Collector Share Card Studio"
+          >
+            <ShareNetwork weight="bold" size={14} aria-hidden />
+            Share card
+          </Button>
+        )}
       </div>
 
       {tab === "collector" ? (
