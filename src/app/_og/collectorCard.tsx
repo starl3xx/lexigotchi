@@ -152,24 +152,44 @@ function resolveTheme(finish: ShareCardFinish, leadTier?: Tier): FinishTheme {
         medShadow: "#17544c",
       };
     }
-    // Mythic (default rarity tint)
+    if (leadTier === "Mythic") {
+      return {
+        tableBg: "#e4daf5",
+        bg: "#f4eefc",
+        card: "#fbf9ff",
+        well: "#eae0f9",
+        ink: "#201633",
+        muted: "rgba(32, 22, 51, 0.70)",
+        rule: "rgba(125, 78, 209, 0.20)",
+        ruleStrong: "rgba(125, 78, 209, 0.34)",
+        accent: "#6c3ec7",
+        accentSoft: "#ebe1fb",
+        gold: "#8a5c0c",
+        goldSoft: "#fbf1d6",
+        border: "#2c1c4a",
+        shadow: "#2c1c4a",
+        medBorder: "#2c1c4a",
+        medShadow: "#2c1c4a",
+      };
+    }
+    // Common (or collector with no lead word): warm wood-bead parchment tint
     return {
-      tableBg: "#e4daf5",
-      bg: "#f4eefc",
-      card: "#fbf9ff",
-      well: "#eae0f9",
-      ink: "#201633",
-      muted: "rgba(32, 22, 51, 0.70)",
-      rule: "rgba(125, 78, 209, 0.20)",
-      ruleStrong: "rgba(125, 78, 209, 0.34)",
-      accent: "#6c3ec7",
-      accentSoft: "#ebe1fb",
+      tableBg: "#e6d8be",
+      bg: "#f6eedb",
+      card: "#fcf8ee",
+      well: "#ece0c6",
+      ink: "#241a10",
+      muted: "rgba(36, 26, 16, 0.70)",
+      rule: "rgba(125, 91, 45, 0.20)",
+      ruleStrong: "rgba(125, 91, 45, 0.34)",
+      accent: "#7d5b2d",
+      accentSoft: "#efe2c6",
       gold: "#8a5c0c",
       goldSoft: "#fbf1d6",
-      border: "#2c1c4a",
-      shadow: "#2c1c4a",
-      medBorder: "#2c1c4a",
-      medShadow: "#2c1c4a",
+      border: "#4d371c",
+      shadow: "#4d371c",
+      medBorder: "#4d371c",
+      medShadow: "#4d371c",
     };
   }
   return {
@@ -676,11 +696,11 @@ function OgMiniWordCard({
 export function renderCollectorCardElement({
   data,
   config: rawConfig,
-  slug,
+  footerUrl,
 }: {
   data: PlayerCollectorResponse;
   config?: ShareCardConfig;
-  slug: string;
+  footerUrl: string;
 }): ReactElement {
   const cfg = rawConfig ?? data.shareCard ?? DEFAULT_SHARE_CARD_CONFIG;
   const { width, height } = ratioDimensions(cfg.ratio);
@@ -733,199 +753,202 @@ export function renderCollectorCardElement({
   const showVitals = cfg.layout === "hero" || cfg.layout === "ledger";
   const compactLegend = isSquare || cfg.layout === "hero";
 
-  const ledgerNode = cfg.showLedger ? (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        background: theme.card,
-        border: `2px solid ${theme.ruleStrong}`,
-        borderRadius: 18,
-        overflow: "hidden",
-        width: "100%",
-      }}
-    >
-      {/* Anchor row */}
+  const ledgerNode =
+    cfg.showLedger || cfg.showRarity ? (
       <div
         style={{
           display: "flex",
-          flexDirection: cfg.layout === "hero" && !isSquare ? "column" : "row",
-          alignItems: cfg.layout === "hero" && !isSquare ? "flex-start" : "center",
-          justifyContent: "space-between",
-          padding: isSquare ? "14px 18px" : "12px 18px",
-          gap: 10,
+          flexDirection: "column",
+          background: theme.card,
+          border: `2px solid ${theme.ruleStrong}`,
+          borderRadius: 18,
+          overflow: "hidden",
+          width: "100%",
         }}
       >
-        <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-          <span
-            style={{
-              fontFamily: SERIF_BOLD,
-              fontSize: isSquare ? 42 : 36,
-              lineHeight: 1,
-              color: theme.ink,
-            }}
-          >
-            {data.stats.words.toLocaleString("en-US")}
-          </span>
-          <span
-            style={{
-              fontFamily: SOEHNE_BOOK_NAME,
-              fontSize: 18,
-              color: theme.muted,
-            }}
-          >
-            {data.stats.words === 1 ? "word collected" : "words collected"}
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            background: theme.well,
-            border: `1.5px solid ${theme.rule}`,
-            borderRadius: 10,
-            padding: "6px 12px",
-            fontFamily: SOEHNE_BOOK_NAME,
-            fontSize: 14,
-            color: theme.muted,
-          }}
-        >
-          <span style={{ display: "flex", gap: 4 }}>
-            <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
-              {fmtPct(data.stats.dictionaryPct)}
-            </span>
-            <span>Dictionary</span>
-          </span>
-          <RoundDot color={theme.muted} size={4} />
-          <span style={{ display: "flex", gap: 4 }}>
-            <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
-              {fmtPct(data.stats.claimedSharePct)}
-            </span>
-            <span>claimed</span>
-          </span>
-          {data.stats.rank && (
-            <>
-              <RoundDot color={theme.muted} size={4} />
-              <span style={{ display: "flex", gap: 3 }}>
-                <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
-                  #{data.stats.rank}
-                </span>
-                {data.stats.totalPlayers > 0 && <span>/ {data.stats.totalPlayers}</span>}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Rarity mix band */}
-      {cfg.showRarity && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            borderTop: `1.5px solid ${theme.rule}`,
-            padding: "9px 18px 11px",
-            gap: 8,
-          }}
-        >
+        {/* Anchor row */}
+        {cfg.showLedger && (
           <div
             style={{
               display: "flex",
-              width: "100%",
-              height: 10,
-              borderRadius: 999,
-              overflow: "hidden",
-              background: theme.well,
-              gap: 2,
-            }}
-          >
-            {data.stats.words > 0 &&
-              RARITY_ORDER.map((tier) => {
-                const count = rarityMix[tier];
-                if (count <= 0) return null;
-                return (
-                  <div
-                    key={tier}
-                    style={{
-                      display: "flex",
-                      height: "100%",
-                      width: `${Math.max(2, (count / data.stats.words) * 100)}%`,
-                      background: TIER_MARK_COLOR[tier],
-                    }}
-                  />
-                );
-              })}
-          </div>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
+              flexDirection: cfg.layout === "hero" && !isSquare ? "column" : "row",
+              alignItems: cfg.layout === "hero" && !isSquare ? "flex-start" : "center",
               justifyContent: "space-between",
-              fontSize: 13,
-              fontFamily: SOEHNE_BOOK_NAME,
-              color: theme.muted,
+              padding: isSquare ? "14px 18px" : "12px 18px",
+              gap: 10,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: compactLegend ? 12 : 16 }}>
-              {RARITY_ORDER.map((tier) => (
-                <div key={tier} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                  <OgTierMark tier={tier} size={14} />
-                  {!compactLegend && <span>{tier}</span>}
-                  <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>{rarityMix[tier]}</span>
-                </div>
-              ))}
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+              <span
+                style={{
+                  fontFamily: SERIF_BOLD,
+                  fontSize: isSquare ? 42 : 36,
+                  lineHeight: 1,
+                  color: theme.ink,
+                }}
+              >
+                {data.stats.words.toLocaleString("en-US")}
+              </span>
+              <span
+                style={{
+                  fontFamily: SOEHNE_BOOK_NAME,
+                  fontSize: 18,
+                  color: theme.muted,
+                }}
+              >
+                {data.stats.words === 1 ? "word collected" : "words collected"}
+              </span>
             </div>
-            <span style={{ fontFamily: SOEHNE_BOLD, color: theme.accent }}>
-              {raritiesOwned} / 5{raritiesOwned === 5 ? " Full Spectrum" : " rarities"}
-            </span>
-          </div>
-        </div>
-      )}
 
-      {/* Compact Vitals strip */}
-      {showVitals && (
-        <div
-          style={{
-            display: "flex",
-            borderTop: `1.5px solid ${theme.rule}`,
-            background: theme.well,
-          }}
-        >
-          {[
-            { val: fmtPct(data.stats.dailySharePct), lbl: "Daily $WORD share" },
-            {
-              val:
-                data.stats.bestStreak > 0
-                  ? `${data.stats.bestStreak} ${data.stats.bestStreak === 1 ? "day" : "days"}`
-                  : "0 days",
-              lbl: "Longest wake streak",
-            },
-            {
-              val: data.stats.earliestCardNumber ? `#${data.stats.earliestCardNumber}` : "–",
-              lbl: "Earliest card",
-            },
-          ].map((v, i) => (
             <div
-              key={v.lbl}
               style={{
                 display: "flex",
-                flexDirection: "column",
-                flex: 1,
-                padding: "9px 14px",
-                borderRight: i < 2 ? `1.5px solid ${theme.rule}` : "none",
+                alignItems: "center",
+                gap: 10,
+                background: theme.well,
+                border: `1.5px solid ${theme.rule}`,
+                borderRadius: 10,
+                padding: "6px 12px",
+                fontFamily: SOEHNE_BOOK_NAME,
+                fontSize: 14,
+                color: theme.muted,
+              }}
+            >
+              <span style={{ display: "flex", gap: 4 }}>
+                <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+                  {fmtPct(data.stats.dictionaryPct)}
+                </span>
+                <span>Dictionary</span>
+              </span>
+              <RoundDot color={theme.muted} size={4} />
+              <span style={{ display: "flex", gap: 4 }}>
+                <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+                  {fmtPct(data.stats.claimedSharePct)}
+                </span>
+                <span>claimed</span>
+              </span>
+              {data.stats.rank && (
+                <>
+                  <RoundDot color={theme.muted} size={4} />
+                  <span style={{ display: "flex", gap: 3 }}>
+                    <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>
+                      #{data.stats.rank}
+                    </span>
+                    {data.stats.totalPlayers > 0 && <span>/ {data.stats.totalPlayers}</span>}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Rarity mix band — works independently even when showLedger is toggled off */}
+        {cfg.showRarity && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              borderTop: cfg.showLedger ? `1.5px solid ${theme.rule}` : "none",
+              padding: "9px 18px 11px",
+              gap: 8,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                width: "100%",
+                height: 10,
+                borderRadius: 999,
+                overflow: "hidden",
+                background: theme.well,
                 gap: 2,
               }}
             >
-              <span style={{ fontFamily: SOEHNE_BOLD, fontSize: 18, color: theme.ink }}>{v.val}</span>
-              <span style={{ fontFamily: SOEHNE_BOOK_NAME, fontSize: 12, color: theme.muted }}>{v.lbl}</span>
+              {data.stats.words > 0 &&
+                RARITY_ORDER.map((tier) => {
+                  const count = rarityMix[tier];
+                  if (count <= 0) return null;
+                  return (
+                    <div
+                      key={tier}
+                      style={{
+                        display: "flex",
+                        height: "100%",
+                        width: `${Math.max(2, (count / data.stats.words) * 100)}%`,
+                        background: TIER_MARK_COLOR[tier],
+                      }}
+                    />
+                  );
+                })}
             </div>
-          ))}
-        </div>
-      )}
-    </div>
-  ) : null;
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                fontSize: 13,
+                fontFamily: SOEHNE_BOOK_NAME,
+                color: theme.muted,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: compactLegend ? 12 : 16 }}>
+                {RARITY_ORDER.map((tier) => (
+                  <div key={tier} style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    <OgTierMark tier={tier} size={14} />
+                    {!compactLegend && <span>{tier}</span>}
+                    <span style={{ fontFamily: SOEHNE_BOLD, color: theme.ink }}>{rarityMix[tier]}</span>
+                  </div>
+                ))}
+              </div>
+              <span style={{ fontFamily: SOEHNE_BOLD, color: theme.accent }}>
+                {raritiesOwned} / 5{raritiesOwned === 5 ? " Full Spectrum" : " rarities"}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Compact Vitals strip */}
+        {cfg.showLedger && showVitals && (
+          <div
+            style={{
+              display: "flex",
+              borderTop: `1.5px solid ${theme.rule}`,
+              background: theme.well,
+            }}
+          >
+            {[
+              { val: fmtPct(data.stats.dailySharePct), lbl: "Daily $WORD share" },
+              {
+                val:
+                  data.stats.bestStreak > 0
+                    ? `${data.stats.bestStreak} ${data.stats.bestStreak === 1 ? "day" : "days"}`
+                    : "0 days",
+                lbl: "Longest wake streak",
+              },
+              {
+                val: data.stats.earliestCardNumber ? `#${data.stats.earliestCardNumber}` : "–",
+                lbl: "Earliest card",
+              },
+            ].map((v, i) => (
+              <div
+                key={v.lbl}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  flex: 1,
+                  padding: "9px 14px",
+                  borderRight: i < 2 ? `1.5px solid ${theme.rule}` : "none",
+                  gap: 2,
+                }}
+              >
+                <span style={{ fontFamily: SOEHNE_BOLD, fontSize: 18, color: theme.ink }}>{v.val}</span>
+                <span style={{ fontFamily: SOEHNE_BOOK_NAME, fontSize: 12, color: theme.muted }}>{v.lbl}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    ) : null;
 
   const renderAzMatrix = (singleRow: boolean) => {
     const rows = singleRow ? [alphabet] : [alphabet.slice(0, 13), alphabet.slice(13, 26)];
@@ -1028,7 +1051,7 @@ export function renderCollectorCardElement({
     cfg.ratio === "1.91:1"
       ? cfg.showAz
         ? 142
-        : cfg.showLedger
+        : cfg.showLedger || cfg.showRarity
           ? 176
           : 270
       : isTall
@@ -1419,7 +1442,7 @@ export function renderCollectorCardElement({
                   color: theme.muted,
                 }}
               >
-                lexigotchi.fun/c/{slug}
+                {footerUrl}
               </span>
             )}
           </div>

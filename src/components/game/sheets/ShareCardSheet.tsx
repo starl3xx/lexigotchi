@@ -75,7 +75,8 @@ function buildCardUrl(slug: string, cfg: ShareCardConfig, opts?: { download?: bo
   sp.set("finish", cfg.finish);
   const ratioQ = RATIO_OPTIONS.find((r) => r.value === cfg.ratio)?.query ?? "1.91x1";
   sp.set("ratio", ratioQ);
-  if (cfg.featuredWordmarks.length > 0) sp.set("wm", cfg.featuredWordmarks.join(","));
+  // Always send `wm` explicitly (even when empty = auto) so Reset to auto overrides any saved picks.
+  sp.set("wm", cfg.featuredWordmarks.join(","));
   sp.set("ledger", cfg.showLedger ? "1" : "0");
   sp.set("rarity", cfg.showRarity ? "1" : "0");
   sp.set("az", cfg.showAz ? "1" : "0");
@@ -171,24 +172,19 @@ export function ShareCardSheet() {
     return `${words} ${words === 1 ? "word" : "words"} collected${rankStr} · ${wmCount} / ${data?.wordmarks.length ?? 20} Wordmarks on @lexigotchi`;
   }, [data?.stats.words, data?.stats.rank, data?.wordmarks.length, unlockedWms.length]);
 
-  const handlePostX = async () => {
-    if (g.state.chainBacked && isDirty) {
-      await persistIfDirty();
-    }
+  const handlePostX = () => {
+    if (isDirty) return;
+    // Call synchronously inside click handler so browser user activation is preserved for popups.
     void postToX({ text: shareCopy, url: publicUrl });
   };
 
-  const handleCastFc = async () => {
-    if (g.state.chainBacked && isDirty) {
-      await persistIfDirty();
-    }
+  const handleCastFc = () => {
+    if (isDirty) return;
     void shareToFc({ text: shareCopy, embed: publicUrl });
   };
 
   const handleCopyLink = async () => {
-    if (g.state.chainBacked && isDirty) {
-      await persistIfDirty();
-    }
+    if (isDirty) return;
     try {
       await navigator.clipboard.writeText(publicUrl);
       setCopied(true);
@@ -298,8 +294,8 @@ export function ShareCardSheet() {
             <Button
               size="sm"
               variant="ink"
-              disabled={!g.state.chainBacked || wmPrefs.saving}
-              onClick={() => void handlePostX()}
+              disabled={!g.state.chainBacked || wmPrefs.saving || isDirty}
+              onClick={handlePostX}
             >
               <XLogo weight="bold" size={14} aria-hidden />
               Post on X
@@ -307,8 +303,8 @@ export function ShareCardSheet() {
             <Button
               size="sm"
               variant="ghost"
-              disabled={!g.state.chainBacked || wmPrefs.saving}
-              onClick={() => void handleCastFc()}
+              disabled={!g.state.chainBacked || wmPrefs.saving || isDirty}
+              onClick={handleCastFc}
             >
               <FarcasterArch
                 size={15}
@@ -319,7 +315,7 @@ export function ShareCardSheet() {
             <Button
               size="sm"
               variant="ghost"
-              disabled={!g.state.chainBacked || wmPrefs.saving}
+              disabled={!g.state.chainBacked || wmPrefs.saving || isDirty}
               onClick={() => void handleCopyLink()}
             >
               {copied ? (
@@ -330,6 +326,11 @@ export function ShareCardSheet() {
               {copied ? "Copied" : "Copy link"}
             </Button>
           </div>
+          {g.state.chainBacked && isDirty && (
+            <p className="mt-2 text-center text-xs text-ink/70">
+              Save your changes below to update your public link before posting or copying.
+            </p>
+          )}
         </div>
 
         {/* Customization Controls */}

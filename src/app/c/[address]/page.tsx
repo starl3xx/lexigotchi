@@ -66,7 +66,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = `${parts.join(" · ")} on Lexigotchi.`;
 
   const pageUrl = `${SITE_URL}/c/${encodeURIComponent(slug)}`;
-  const ogUrl = `${SITE_URL}/c/${encodeURIComponent(slug)}/card?v=${v}`;
+  // Pin explicit ratios so declared OG (1200×630) and Farcaster (1200×800) dimensions always match
+  // the rendered image even when a collector saves 3:2 or 1:1 as their studio download default.
+  const ogUrl = `${SITE_URL}/c/${encodeURIComponent(slug)}/card?ratio=1.91x1&v=${v}`;
   const fcUrl = `${SITE_URL}/c/${encodeURIComponent(slug)}/card?ratio=3x2&v=${v}`;
   const card = {
     url: ogUrl,
@@ -107,12 +109,9 @@ export default async function PublicCollectorPage({ params }: Props) {
   const canonical = await resolveCollectorSlug(rawSlug);
   if (!canonical) notFound();
 
-  let data: PlayerCollectorResponse;
-  try {
-    data = await loadPlayerCollector(canonical);
-  } catch {
-    notFound();
-  }
+  // Let transient DB/RPC outages bubble up as a 500 error boundary instead of turning a valid
+  // public Collector link into a permanent 404 Not Found.
+  const data = await loadPlayerCollector(canonical);
 
   const displayName = data.face?.username ? `@${data.face.username}` : shortAddr(data.account);
   const pfpUrl = data.face?.pfpUrl ?? null;

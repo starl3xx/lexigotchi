@@ -22,7 +22,7 @@ import {
   wordPicks,
 } from "@/lib/db/schema";
 import { isMissingTable } from "@/lib/db/profiles";
-import { walletsOfAccount } from "@/lib/db/walletLinks";
+import { accountOf, walletsOfAccount } from "@/lib/db/walletLinks";
 import {
   getPlayerCardPrefs,
   getPlayerWordmarks,
@@ -433,33 +433,40 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     }),
   ]);
 
-  // Check Opening Night pre-launch splash & $WORD Nerd LHAW sibling via Farcaster FIDs.
-  // Combine sighting FIDs with live Neynar FIDs (only when $WORD Nerd isn't already persisted).
-  const fids = new Set<number>();
-  for (const s of dbFacts.sightings) if (s.fid) fids.add(s.fid);
+  // Check Opening Night pre-launch splash via sighting FIDs (independent of $WORD Nerd state),
+  // and gather live Neynar FIDs separately for $WORD Nerd LHAW checks when not yet persisted.
+  const openingNightFids = new Set<number>();
+  for (const s of dbFacts.sightings) if (s.fid) openingNightFids.add(s.fid);
+  const openingNightFidList = [...openingNightFids];
+
+  const siblingFids = new Set<number>(openingNightFids);
   if (!persisted["word-nerd"]) {
     const neynarFids = await fidsByAddresses(allWallets).catch(() => new Map<string, number[]>());
     for (const list of neynarFids.values()) {
-      for (const fid of list) fids.add(fid);
+      for (const fid of list) siblingFids.add(fid);
     }
   }
-  const fidList = [...fids];
+  const siblingFidList = [...siblingFids];
 
   const [openingNightViaCampaign, siblingWordmark, bountyWins] = await Promise.all([
-    fidList.length > 0 && db
+    openingNightFidList.length > 0 && db
       ? safeDb(async () => {
           const [proofs, grants] = await Promise.all([
-            db.select({ fid: campaignCastProofs.fid }).from(campaignCastProofs).where(inArray(campaignCastProofs.fid, fidList)).limit(1),
+            db
+              .select({ fid: campaignCastProofs.fid })
+              .from(campaignCastProofs)
+              .where(inArray(campaignCastProofs.fid, openingNightFidList))
+              .limit(1),
             db
               .select({ id: packGrants.id })
               .from(packGrants)
-              .where(and(inArray(packGrants.fid, fidList), eq(packGrants.kind, "prelaunch_5pack")))
+              .where(and(inArray(packGrants.fid, openingNightFidList), eq(packGrants.kind, "prelaunch_5pack")))
               .limit(1),
           ]);
           return proofs.length > 0 || grants.length > 0;
         }, false)
       : Promise.resolve(false),
-    persisted["word-nerd"] ? Promise.resolve(true) : checkWordUniverseSibling(allWallets, fidList),
+    persisted["word-nerd"] ? Promise.resolve(true) : checkWordUniverseSibling(allWallets, siblingFidList),
     countLiveBountyEpochs(dbFacts.bountyRows),
   ]);
 
@@ -807,7 +814,13 @@ const SLUG_HANDLE_RE = /^@?[a-zA-Z0-9._-]{1,40}$/;
  * out of X or Farcaster visibility also prevents handle-based resolution.
  */
 export async function resolveCollectorSlug(raw: string): Promise<string | null> {
-  const trimmed = decodeURIComponent(raw).trim();
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  const trimmed = decoded.trim();
   if (!trimmed) return null;
   if (SLUG_ADDR_RE.test(trimmed)) return trimmed.toLowerCase();
   if (!SLUG_HANDLE_RE.test(trimmed)) return null;
@@ -815,7 +828,8 @@ export async function resolveCollectorSlug(raw: string): Promise<string | null> 
   const handle = trimmed.replace(/^@/, "").toLowerCase();
   const db = getDb();
 
-  // 1. Check linked X username in Postgres `profiles` (case-insensitive)
+  // 1. Check linked X username in Postgres `profiles` (case-insensitive), resolving through
+  // `accountOf` so a linked secondary wallet always checks account-level `showX` prefs.
   if (db) {
     try {
       const rows = await db
@@ -824,7 +838,7 @@ export async function resolveCollectorSlug(raw: string): Promise<string | null> 
         .where(sql`LOWER(${profiles.xUsername}) = ${handle}`)
         .limit(1);
       if (rows[0]?.address) {
-        const canonical = rows[0].address.toLowerCase();
+        const canonical = (await accountOf(rows[0].address)).toLowerCase();
         const prefs = await getPlayerCardPrefs(canonical);
         if (prefs.showX) return canonical;
       }
@@ -859,7 +873,8 @@ export async function resolveCollectorSlug(raw: string): Promise<string | null> 
       .filter((a) => SLUG_ADDR_RE.test(a));
     if (candidates.length === 0) return null;
 
-    // Prefer whichever verified wallet belongs to an active Lexigotchi account
+    // Prefer whichever verified wallet belongs to an active Lexigotchi account, then normalize
+    // via `accountOf` so account-level `showFarcaster` opt-outs are always respected.
     const world = await worldNow().catch(() => null);
     let chosen = candidates[0]!;
     if (world) {
@@ -871,9 +886,10 @@ export async function resolveCollectorSlug(raw: string): Promise<string | null> 
         }
       }
     }
-    const prefs = await getPlayerCardPrefs(chosen);
+    const canonical = (await accountOf(chosen)).toLowerCase();
+    const prefs = await getPlayerCardPrefs(canonical);
     if (!prefs.showFarcaster) return null;
-    return chosen;
+    return canonical;
   } catch {
     return null;
   }

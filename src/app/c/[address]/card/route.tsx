@@ -96,8 +96,8 @@ export async function GET(
   };
 
   const { width, height } = ratioDimensions(config.ratio);
-  const displaySlug =
-    data.socials.x ?? data.socials.farcaster ?? `${canonical.slice(0, 6)}…${canonical.slice(-4)}`;
+  const publicHandle = data.socials.x ?? data.socials.farcaster ?? null;
+  const footerUrl = publicHandle ? `lexigotchi.fun/c/${publicHandle}` : "lexigotchi.fun";
 
   const hasCustomParams =
     layoutParam !== null ||
@@ -107,7 +107,7 @@ export async function GET(
     sp.has("download");
 
   const img = new ImageResponse(
-    renderCollectorCardElement({ data, config, slug: displaySlug }),
+    renderCollectorCardElement({ data, config, footerUrl }),
     {
       width,
       height,

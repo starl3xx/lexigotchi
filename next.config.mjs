@@ -43,6 +43,7 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/s/[text]/card": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
     "/s/[text]/back": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
+    "/c/[address]/card": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
     "/e/[token]/card": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
     // The X job draws the daily reveal's picture itself (app/_og/revealPicture; decisions.md #130).
     "/api/cron/x-posts": ["./public/fonts/soehne-*.ttf", "./public/fonts/sourceserif4-bold.ttf"],
