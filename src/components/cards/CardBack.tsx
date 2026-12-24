@@ -108,7 +108,18 @@ function plateImage(key: string, make: () => string): string {
  * with no material, no frame line of its own (the plate's border is its frame), and nothing drawn
  * live. A collab word's plate is in its set's two inks.
  */
-export function CardBack({ word, mini = false, publicView = false }: { word: OwnedWord; mini?: boolean; publicView?: boolean }) {
+export function CardBack({
+  word,
+  mini = false,
+  publicView = false,
+  number,
+}: {
+  word: OwnedWord;
+  mini?: boolean;
+  publicView?: boolean;
+  /** Optional known card serial number — used on public pages outside `/play` providers (e.g. `/c/[address]`). */
+  number?: number | null;
+}) {
   const m = materialOf(word.tier);
   const collab = useCollabBack(word.word);
   const plate = collab ? plateImage(`collab:${collab.base}:${collab.base2}:${collab.line}`, () => collabPlate(collab)) : plateImage(m, () => materialPlate(m));
@@ -119,7 +130,15 @@ export function CardBack({ word, mini = false, publicView = false }: { word: Own
       </div>
       {/* the game's seal, pressed into the plate's field, behind the facts: the same on every rarity */}
       <div aria-hidden className="cb-seal" style={{ backgroundImage: sealImage(collab?.line ?? MATERIAL_LINE[m]) }} />
-      {mini ? <MiniBody word={word} publicView={publicView} /> : <FullBody word={word} />}
+      {mini ? (
+        publicView ? (
+          <PublicMiniBody word={word} number={number ?? null} />
+        ) : (
+          <OwnerMiniBody word={word} fallbackNumber={number ?? null} />
+        )
+      ) : (
+        <FullBody word={word} />
+      )}
     </div>
   );
 }
@@ -179,11 +198,28 @@ function Number({ n, stamp }: { n: number | null; stamp?: ReactNode }) {
   ) : null;
 }
 
-/** A thumbnail's back (a Bag card): the rarity, the number, one line, and the tiles on their rack. */
-function MiniBody({ word, publicView = false }: { word: OwnedWord; publicView?: boolean }) {
-  const number = useCardNumber(word.word);
-  const myStamp = useMyStamp();
-  const stamp = publicView ? null : myStamp;
+/**
+ * Public thumbnail back (standalone `/c/[address]` pages and Leaderboard peeks): provider-free so
+ * flipping a card outside `/play`’s Game/Query/Wagmi providers never crashes.
+ */
+function PublicMiniBody({ word, number }: { word: OwnedWord; number: number | null }) {
+  return (
+    <div className="cb-body">
+      <div className="cb-wordcol">
+        <TierLine tier={word.tier} />
+        <Number n={number} />
+        <div className="cb-rule" />
+        <p className="cb-mini">One of one · {ascensionLabel(word.prestigeLevel)}</p>
+        <Rack word={word} />
+      </div>
+    </div>
+  );
+}
+
+/** An owner thumbnail’s back (Bag / Profile): reads the player’s card number and holder stamp. */
+function OwnerMiniBody({ word, fallbackNumber }: { word: OwnedWord; fallbackNumber: number | null }) {
+  const number = useCardNumber(word.word) ?? fallbackNumber;
+  const stamp = useMyStamp();
   const ink = useBackInk(word);
   return (
     <>

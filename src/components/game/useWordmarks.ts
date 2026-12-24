@@ -13,6 +13,7 @@ import { useProfile } from "./useProfile";
 import { useViewer } from "./useViewer";
 import { maybeAuthedFetch } from "./campaignClient";
 import { useWordSceneLookup } from "../scenes/useWordScene";
+import { practiceNumbers } from "@/lib/cardFacts";
 import {
   DEFAULT_SHARE_CARD_CONFIG,
   evaluateWordmarks,
@@ -150,8 +151,9 @@ export function usePlayerCollector(address: string | null | undefined): {
     let staked = 0;
     let awake = 0;
     let earningAwake = 0;
+    const practiceNums = practiceNumbers(state.words);
     const cardByWord = new Map<string, TopWordCard>();
-    const cards: TopWordCard[] = state.words.map((w, idx) => {
+    const cards: TopWordCard[] = state.words.map((w) => {
       rarities.add(w.tier);
       rarityMix[w.tier] += 1;
       if (w.tier === "Mythic") hasMythic = true;
@@ -184,7 +186,7 @@ export function usePlayerCollector(address: string | null | undefined): {
         prestigeLevel: w.prestigeLevel,
         scene: sceneOf(w.word),
         cased: false,
-        number: idx + 1,
+        number: practiceNums[w.word],
       };
       cardByWord.set(w.word.toUpperCase(), card);
       return card;
