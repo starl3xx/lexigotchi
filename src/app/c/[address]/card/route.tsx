@@ -147,7 +147,7 @@ export async function GET(
       const upper = c.word.toUpperCase();
       const look = collab.get(upper);
       if (look) {
-        stamps.set(upper, await stampDataOf(look.setId).catch(() => null));
+        stamps.set(upper, await stampDataOf(look).catch(() => null));
       }
     }),
   );

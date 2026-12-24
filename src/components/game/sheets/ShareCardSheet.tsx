@@ -144,28 +144,35 @@ function ScaledCollectorPreview({
         footerUrl,
         fonts: BROWSER_CARD_FONTS,
         brandLockup: <Lockup height={34} tone={config.finish === "night" ? "dark" : "paper"} />,
-        renderWordCard: (card, slotW, slotH, { ground }) => (
-          <div
-            style={{
-              width: slotW,
-              height: slotH,
-              borderRadius: Math.round(slotW * 0.025) + 3,
-              border: `3px solid ${ground === "dark" ? "#3d5669" : "#1b1714"}`,
-              boxShadow: `4px 5px 0 ${ground === "dark" ? "#091016" : "rgba(0,0,0,0.36)"}`,
-              overflow: "hidden",
-              background: "#fcf7ea",
-            }}
-          >
-            <SceneFrame
-              scene={card.scene}
-              word={card.word}
-              upper={card.upper}
-              tier={card.tier}
-              number={card.number}
-              gild={card.prestigeLevel as Gild}
-            />
-          </div>
-        ),
+        renderWordCard: (card, slotW, _slotH, { ground }) => {
+          // Match wordCard's exact border-box concentric geometry so the inner 16:9 SceneFrame
+          // fits `innerW × innerH` cleanly without clipping its bottom ribbon.
+          const bw = 3;
+          const innerW = Math.max(120, slotW - 2 * bw);
+          const innerH = Math.round((innerW * 9) / 16);
+          return (
+            <div
+              style={{
+                width: innerW + 2 * bw,
+                height: innerH + 2 * bw,
+                borderRadius: Math.round(innerW * (26 / 1200)) + bw,
+                border: `${bw}px solid ${ground === "dark" ? "#3d5669" : "#1b1714"}`,
+                boxShadow: `4px 5px 0 ${ground === "dark" ? "#091016" : "rgba(0,0,0,0.36)"}`,
+                overflow: "hidden",
+                background: "#fcf7ea",
+              }}
+            >
+              <SceneFrame
+                scene={card.scene}
+                word={card.word}
+                upper={card.upper}
+                tier={card.tier}
+                number={card.number}
+                gild={card.prestigeLevel as Gild}
+              />
+            </div>
+          );
+        },
       }),
     [data, config, footerUrl],
   );
