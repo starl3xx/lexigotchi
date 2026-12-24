@@ -139,6 +139,7 @@ describe("the look number", () => {
     // 30: SVG-native curved-ground pose + Söhne Fett vector glyph outlines in OgTile (eliminating Satori 2-decimal CSS transform drift on curved scenes and 1080p exports)
     // 31: Night Rooftop's bulbs hang from the wire and turn with it, and the Gondola's poles stand behind the boat (decisions.md #125; tests/face-pins.test.ts holds the drawings)
     // 32: the face audit's fixes on thirteen faces (decisions.md #129; tests/face-pins.test.ts holds the drawings)
-    expect(CARD_LOOK).toBe(32);
+    // 33: the Bookshelf's books and the Trophy Case's prizes in their cases' own perspective (decisions.md #145; tests/face-pins.test.ts holds the drawings)
+    expect(CARD_LOOK).toBe(33);
   });
 });

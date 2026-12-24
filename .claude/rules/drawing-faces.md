@@ -99,6 +99,17 @@ measured in the game on 2026-11-29: check one again before you lean on it.
   depth has a floor: the underside's depth plus the shelf top's is (front height between them) x
   (side width) / (half the window's width), so narrower sides leave less of both. Show the owner
   that trade in pictures before choosing a depth for him.
+- **What stands on a shelf is in the shelf's perspective too** (decisions.md #145: the Bookshelf's
+  books and the Trophy Case's prizes were flat fronts in a case with one vanishing point). Over the
+  eye's height a thing shows its underside's curve and never its top; under it, its top. Off to one
+  side, it shows the side that faces the middle, and a neighbor nearer the middle hides that.
+  - *Do not overdo it.* True perspective from a near eye still looked "rotated too far" on small
+    square bases: draw small things from an eye about twice as far off, to the same vanishing point.
+  - *A thing on a base stands over the MIDDLE of the base's top,* not over its front face.
+  - *A row stands back from the shelf's edge,* each thing by a slightly different amount ("pushed
+    back ... so they're not lined up perfectly with the front edge"), with the case's sides showing
+    in front of its ends. Keep the difference small (about 9 units), or a neighbor covers a label.
+  - *Some tops go past the frame, and none ends at it:* a thing is cut clearly or stands 8 units clear.
 - **Curved ground: one curve, and one answer about the shadow.** A face gives its ground's height
   across the card (`scenes` `GROUND`), and each letter is moved to it and turned to its slope.
   - *The curve* is a dome or a hollow (`faceParts`). On a DOME (`dome(r)`: Spring's and Winter
@@ -244,8 +255,8 @@ kept by looking and by comparing the two renderers (section 4).
 - **Lines that crowd toward a horizon turn to moire:** let far furrows and grid lines fade out
   or drop out with distance.
 - **Also:** no blend modes; ids with a prefix a face (`wd…`, `zg…`); numbers rounded (`engrave`
-  `n1`); under about 120 KB (aim for 60 to 100). The seven are 59 to 108 KB. Two older faces are
-  larger (the Sea Floor 131 KB, Holidays 2026 147 KB), and no test holds a size.
+  `n1`); under about 120 KB (aim for 60 to 100). The seven are 59 to 108 KB. Three older faces are
+  larger (the Sea Floor 131 KB, the Bookshelf 134 KB, Holidays 2026 147 KB), and no test holds a size.
 
 ## 4. The checks that prove a face
 

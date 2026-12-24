@@ -7670,6 +7670,27 @@ setter. All small, riding existing suite patterns.
     - **Listed the same day** on Base mainnet from the Ledger: item 7 is the Gondola and item 8 is Harbor
       Sunset, both on sale at 5 USDC. Base Sepolia's Shop did not change.
 
+145. **The things on the Bookshelf's and the Trophy Case's shelves stand in the cases' own perspective.**
+     (starl3xx, 2026-12-23: "the top and bottom items/books aren't perspective-correct on this, now that
+     i look again", then "trophy case probably needs the same fix", then "lock in both and ship them".)
+     Since #129 each case has run to one vanishing point, but what stood in it was still drawn flat, from
+     straight in front.
+    - **The Bookshelf:** the row overhead is seen from below, so a book shows its cover over a shorter
+      neighbor. The row underneath is seen from above, so every book shows its pages. The owner then
+      asked for the top row "like 20%" taller "so some of the items extend beyond the top of the frame,
+      including the top of the globe": the frame cuts six books and the globe (28% larger, since at 20%
+      the ball only touched the frame), and every other top stands clear of the edge. They also asked for the
+      books "'pushed back' on the shelves a little bit so they're not lined up perfectly with the front
+      edge": each stands 18 to 27 units back, so the case's sides show in front of the end books.
+    - **The Trophy Case:** cups and rosettes curve as round things seen from below, and plinths show the
+      side that faces the middle. Each prize stands over the middle of its base ("the two outside trophies
+      look misaligned with their bases"). Drawn from the case's own distance, the bases looked "rotated
+      too far? like perspective-ly overcompensated", so the prizes are drawn from twice as far off.
+    - **Nothing else in either picture changed:** the word's shelf, the light, the colors, and the order of
+      the books and prizes are as they were. Both pins moved, and `CARD_LOOK` is 33.
+    - **The cost in size:** the Bookshelf is 894 shapes and 134 KB (it was 594 and 72 KB), the most shapes
+      of any face. It is still one still picture, drawn once.
+
 ## Pricing & launch economics (decided June 2026)
 
 $WORD is **live** on Base — WORD/WETH pool `0xc5db…a275` (GeckoTerminal, as of 2026-06-11):
