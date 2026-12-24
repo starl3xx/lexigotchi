@@ -110,6 +110,33 @@ describe("Tooltip top-layer portal & viewport collision handling", () => {
     expect(document.body.querySelector(".tt-bubble")).toBeNull();
   });
 
+  it("keeps tooltip open while either hover or focus-visible remains active", () => {
+    const { container } = render(
+      <Tooltip label="Cheat sheet" side="top">
+        <button type="button">Rules</button>
+      </Tooltip>,
+    );
+    const host = container.querySelector(".tt-host") as HTMLElement;
+    const btn = container.querySelector("button") as HTMLButtonElement;
+    vi.spyOn(btn, "matches").mockImplementation((sel) => sel === ":focus-visible");
+
+    // Keyboard focus opens tooltip, pointer enter + leave must NOT close it while still focused
+    fireEvent.focus(btn);
+    expect(document.body.querySelector(".tt-bubble")).not.toBeNull();
+    fireEvent.mouseEnter(host);
+    fireEvent.mouseLeave(host);
+    expect(document.body.querySelector(".tt-bubble")).not.toBeNull();
+
+    // Pointer re-enter + blur must NOT close it while still hovered
+    fireEvent.mouseEnter(host);
+    fireEvent.blur(btn);
+    expect(document.body.querySelector(".tt-bubble")).not.toBeNull();
+
+    // Leaving after blur closes it
+    fireEvent.mouseLeave(host);
+    expect(document.body.querySelector(".tt-bubble")).toBeNull();
+  });
+
   it("resets open state if disabled flips true while hovered", () => {
     const { container, rerender } = render(
       <Tooltip label="$WORD Nerd" side="top">

@@ -126,53 +126,72 @@ export function Tooltip({
 }) {
   const hostRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
-  const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [coords, setCoords] = useState<TooltipCoords | null>(null);
   const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
 
-  const active = open && !disabled && Boolean(label);
+  const active = (hovered || focused) && !dismissed && !disabled && Boolean(label);
 
-  // Reset open state if disabled or label clears while hovered, since the early return omits onMouseLeave.
+  // Reset trigger state if disabled or label clears while hovered/focused, since the early return omits handlers.
   useEffect(() => {
     if (disabled || !label) {
-      setOpen(false);
+      setHovered(false);
+      setFocused(false);
+      setDismissed(false);
       setCoords(null);
     }
   }, [disabled, label]);
 
-  const openTooltip = useCallback(() => {
-    if (disabled || !label) return;
+  const syncPortalRoot = useCallback(() => {
     const host = hostRef.current;
-    if (host) {
-      const dialog = host.closest("dialog");
-      setPortalRoot(dialog instanceof HTMLElement ? dialog : document.body);
-    }
-    setOpen(true);
-  }, [disabled, label]);
+    if (!host) return;
+    const dialog = host.closest("dialog");
+    setPortalRoot(dialog instanceof HTMLElement ? dialog : document.body);
+  }, []);
 
-  const closeTooltip = useCallback(() => {
-    setOpen(false);
+  const dismissTooltip = useCallback(() => {
+    setDismissed(true);
     setCoords(null);
   }, []);
 
   const handleMouseEnter = useCallback(() => {
-    if (hasFineHover()) openTooltip();
-  }, [openTooltip]);
+    if (!hasFineHover() || disabled || !label) return;
+    syncPortalRoot();
+    setDismissed(false);
+    setHovered(true);
+  }, [disabled, label, syncPortalRoot]);
+
+  const handleMouseLeave = useCallback(() => {
+    setHovered(false);
+    if (!focused) {
+      setDismissed(false);
+      setCoords(null);
+    }
+  }, [focused]);
 
   const handleFocusCapture = useCallback(
     (e: FocusEvent<HTMLSpanElement>) => {
-      if (isFocusVisible(e.target)) openTooltip();
+      if (!isFocusVisible(e.target) || disabled || !label) return;
+      syncPortalRoot();
+      setDismissed(false);
+      setFocused(true);
     },
-    [openTooltip],
+    [disabled, label, syncPortalRoot],
   );
 
   const handleBlurCapture = useCallback(
     (e: FocusEvent<HTMLSpanElement>) => {
       if (!hostRef.current?.contains(e.relatedTarget as Node | null)) {
-        closeTooltip();
+        setFocused(false);
+        if (!hovered) {
+          setDismissed(false);
+          setCoords(null);
+        }
       }
     },
-    [closeTooltip],
+    [hovered],
   );
 
   // Promote into top layer via popover="manual" (when supported) and measure exact viewport coords.
@@ -218,21 +237,21 @@ export function Tooltip({
     };
   }, [active, label, side, align, smAlign]);
 
-  // Close immediately on any scroll, resize, or Escape so the tooltip never drifts or lingers.
+  // Dismiss immediately on any scroll, resize, or Escape so the tooltip never drifts or lingers.
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeTooltip();
+      if (e.key === "Escape") dismissTooltip();
     };
-    window.addEventListener("scroll", closeTooltip, { capture: true, passive: true });
-    window.addEventListener("resize", closeTooltip);
+    window.addEventListener("scroll", dismissTooltip, { capture: true, passive: true });
+    window.addEventListener("resize", dismissTooltip);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("scroll", closeTooltip, true);
-      window.removeEventListener("resize", closeTooltip);
+      window.removeEventListener("scroll", dismissTooltip, true);
+      window.removeEventListener("resize", dismissTooltip);
       window.removeEventListener("keydown", onKey);
     };
-  }, [active, closeTooltip]);
+  }, [active, dismissTooltip]);
 
   if (disabled || !label) return <>{children}</>;
 
@@ -263,8 +282,8 @@ export function Tooltip({
       ref={hostRef}
       className={`tt-host relative inline-flex ${className}`}
       onMouseEnter={handleMouseEnter}
-      onMouseLeave={closeTooltip}
-      onPointerDownCapture={closeTooltip}
+      onMouseLeave={handleMouseLeave}
+      onPointerDownCapture={dismissTooltip}
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
     >
