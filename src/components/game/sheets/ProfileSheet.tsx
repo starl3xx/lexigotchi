@@ -53,10 +53,10 @@ export function ProfileSheet() {
   }, [focus, tab]);
 
   const collector = usePlayerCollector(address);
-  const wmPrefs = useWordmarkPrefs();
+  const wmPrefs = useWordmarkPrefs({ loadPrefs: false });
 
-  const handlePin = async (id: WordmarkId | null) => {
-    const ok = await wmPrefs.pinWordmark(id);
+  const handlePin = async (id: WordmarkId | null, opts?: { allowWalletPrompt?: boolean }) => {
+    const ok = await wmPrefs.pinWordmark(id, opts);
     if (ok) {
       collector.refetch();
       g.toast(id ? "Pinned to your profile" : "Wordmark unpinned", "good");
@@ -84,9 +84,10 @@ export function ProfileSheet() {
           data={collector.data}
           loading={collector.isLoading}
           error={collector.isError}
-          onPin={(id) => void handlePin(id)}
+          onPin={(id, opts) => void handlePin(id, opts)}
           pinBusy={wmPrefs.saving}
           pinError={wmPrefs.error}
+          needsWalletSignIn={wmPrefs.needsWalletSignIn}
           onOpenWord={(word) => g.openSheet({ kind: "word", word })}
           onSpellCta={() => g.nav("claim")}
         />

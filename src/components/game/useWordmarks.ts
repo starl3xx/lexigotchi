@@ -6,10 +6,12 @@
  * - `useWordmarkPrefs()`: reads/updates the player's pinned Wordmark and opt-in public social
  *   visibility (`showX`, `showFarcaster`, `showTelegram`) via `/api/profile/wordmarks`.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGame } from "./state";
 import { useProfile } from "./useProfile";
+import { useViewer } from "./useViewer";
+import { maybeAuthedFetch } from "./campaignClient";
 import { useWordSceneLookup } from "../scenes/useWordScene";
 import {
   evaluateWordmarks,
@@ -192,32 +194,90 @@ export function usePlayerCollector(address: string | null | undefined): {
   };
 }
 
-export function useWordmarkPrefs(): {
+export interface PrefsSaveOptions {
+  /**
+   * Allow triggering the one-time gasless wallet signature prompt if neither a stored wallet
+   * session nor Farcaster Quick Auth authorizes this wallet. Leave `false` on casual medallion
+   * taps so players are never ambushed with an unexplained wallet/transaction sheet.
+   */
+  allowWalletPrompt?: boolean;
+}
+
+export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   prefs: PlayerCardPrefsView | null;
   saving: boolean;
   error: string | null;
-  pinWordmark: (id: WordmarkId | null) => Promise<boolean>;
+  /**
+   * True when saving a pin or visibility switch will require a one-time free wallet signature
+   * (no 30-day wallet session yet, and Farcaster Quick Auth is unavailable or unverified for this
+   * wallet). UI uses this to explain the signature upfront instead of surprising the player.
+   */
+  needsWalletSignIn: boolean;
+  pinWordmark: (id: WordmarkId | null, opts?: PrefsSaveOptions) => Promise<boolean>;
   setSocialVisibility: (
     patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>,
+    opts?: PrefsSaveOptions,
   ) => Promise<boolean>;
 } {
+  const { loadPrefs = true } = options;
   const { state } = useGame();
   const p = useProfile();
+  const viewer = useViewer();
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const addr = p.address;
 
+  // Clear stale save errors when switching wallets.
+  useEffect(() => {
+    setError(null);
+  }, [addr]);
+
+  const qaRejectedKey = useMemo(
+    () => ["wordmark-qa-rejected", addr ?? "none", viewer.fid ?? 0] as const,
+    [addr, viewer.fid],
+  );
+  const qaRejectedQ = useQuery<boolean>({
+    queryKey: qaRejectedKey,
+    enabled: false,
+    initialData: false,
+  });
+  const qaRejected = Boolean(qaRejectedQ.data);
+
+  // Inside Farcaster (or web SIWF), Quick Auth works silently whenever ANY wallet in the player's
+  // account matches the viewer's Farcaster-linked wallets (or while linkedWallets is still loading,
+  // in which case the server verifies live).
+  const accountWallets = p.profile?.wallets?.length ? p.profile.wallets : addr ? [addr] : [];
+  const viewerLinked = viewer.linkedWallets
+    ? new Set(viewer.linkedWallets.map((w) => w.toLowerCase()))
+    : null;
+  const walletMatchesViewer =
+    viewerLinked === null || accountWallets.some((w) => viewerLinked.has(w.toLowerCase()));
+  const canUseQuickAuth = Boolean(viewer.isAuthed && addr && walletMatchesViewer && !qaRejected);
+  const needsWalletSignIn = Boolean(
+    state.chainBacked && p.enabled && addr && !p.signedIn && !canUseQuickAuth,
+  );
+  const authKey = p.sessionToken ?? (canUseQuickAuth ? `fid:${viewer.fid ?? 0}` : "none");
+
   const q = useQuery({
-    queryKey: ["wordmark-prefs", addr, p.sessionToken],
-    enabled: state.chainBacked && p.enabled && Boolean(addr) && Boolean(p.sessionToken),
+    queryKey: ["wordmark-prefs", addr, authKey],
+    enabled:
+      loadPrefs &&
+      state.chainBacked &&
+      p.enabled &&
+      Boolean(addr) &&
+      (Boolean(p.sessionToken) || canUseQuickAuth),
     staleTime: 60_000,
     queryFn: async (): Promise<PlayerCardPrefsView | null> => {
-      const r = await fetch("/api/profile/wordmarks", {
-        headers: { [HEADER]: p.sessionToken! },
-      });
+      const headers: Record<string, string> = {};
+      if (p.sessionToken) headers[HEADER] = p.sessionToken;
+      const r = await maybeAuthedFetch(
+        `/api/profile/wordmarks?address=${encodeURIComponent(addr!)}`,
+        { headers },
+      );
       if (r.status === 401) {
-        p.signOut();
+        if (p.sessionToken) p.signOut();
+        if (viewer.isAuthed) qc.setQueryData(qaRejectedKey, true);
         return null;
       }
       if (!r.ok) return null;
@@ -227,7 +287,7 @@ export function useWordmarkPrefs(): {
   });
 
   const patchPrefs = useCallback(
-    async (body: Partial<PlayerCardPrefsView>): Promise<boolean> => {
+    async (body: Partial<PlayerCardPrefsView>, opts: PrefsSaveOptions = {}): Promise<boolean> => {
       if (!state.chainBacked) {
         if ("pinnedWordmark" in body) {
           writePracticePin(body.pinnedWordmark ?? null);
@@ -236,17 +296,59 @@ export function useWordmarkPrefs(): {
         return true;
       }
       if (!p.enabled || !addr) return false;
-      setSaving(true);
-      setError(null);
-      try {
-        const token = await p.ensureToken();
-        if (!token) return false;
-        const r = await fetch("/api/profile/wordmarks", {
+
+      const allowWalletPrompt = opts.allowWalletPrompt ?? false;
+      let token = p.sessionToken;
+      let promptedFreshToken = false;
+
+      if (!token && !canUseQuickAuth) {
+        if (!allowWalletPrompt) return false;
+        setSaving(true);
+        setError(null);
+        token = await p.ensureToken();
+        promptedFreshToken = true;
+        if (!token) {
+          setSaving(false);
+          return false;
+        }
+      } else {
+        setSaving(true);
+        setError(null);
+      }
+
+      const sendPatch = async (tok: string | null) => {
+        const headers: Record<string, string> = { "content-type": "application/json" };
+        if (tok) headers[HEADER] = tok;
+        return maybeAuthedFetch("/api/profile/wordmarks", {
           method: "PATCH",
-          headers: { "content-type": "application/json", [HEADER]: token },
-          body: JSON.stringify(body),
+          headers,
+          body: JSON.stringify({ ...body, address: addr }),
         });
-        if (r.status === 401) p.signOut();
+      };
+
+      try {
+        let r = await sendPatch(token);
+        if (r.status === 401) {
+          if (token) p.signOut();
+          if (viewer.isAuthed) qc.setQueryData(qaRejectedKey, true);
+          if (allowWalletPrompt && !promptedFreshToken) {
+            // Call `p.signIn()` directly rather than `p.ensureToken()` because `ensureToken`
+            // closes over the stale render-time `token` we just signed out.
+            const signedIn = await p.signIn();
+            const fresh = signedIn
+              ? ((qc.getQueryData(["profileToken", addr]) as string | null) ?? null)
+              : null;
+            if (!fresh) return false;
+            token = fresh;
+            r = await sendPatch(fresh);
+          } else {
+            return false;
+          }
+        }
+        if (r.status === 401) {
+          if (token) p.signOut();
+          return false;
+        }
         const d = (await r.json().catch(() => ({}))) as {
           ok?: boolean;
           prefs?: PlayerCardPrefsView;
@@ -262,7 +364,9 @@ export function useWordmarkPrefs(): {
           );
         }
         bustPlayerCollector();
-        qc.setQueryData(["wordmark-prefs", addr, token], d.prefs);
+        const nextAuthKey = token ?? (canUseQuickAuth ? `fid:${viewer.fid ?? 0}` : "none");
+        qc.setQueryData(["wordmark-prefs", addr, nextAuthKey], d.prefs);
+        void qc.invalidateQueries({ queryKey: ["wordmark-prefs", addr] });
         // Optimistically update this player's cached collector card immediately (never other players' cached peek cards).
         if ("pinnedWordmark" in body) {
           qc.setQueryData<PlayerCollectorResponse>(["player-collector", addr], (old) => {
@@ -286,17 +390,19 @@ export function useWordmarkPrefs(): {
         setSaving(false);
       }
     },
-    [state.chainBacked, p, addr, qc],
+    [state.chainBacked, p, addr, canUseQuickAuth, viewer.isAuthed, viewer.fid, qc, qaRejectedKey],
   );
 
   const pinWordmark = useCallback(
-    (id: WordmarkId | null) => patchPrefs({ pinnedWordmark: id }),
+    (id: WordmarkId | null, opts?: PrefsSaveOptions) => patchPrefs({ pinnedWordmark: id }, opts),
     [patchPrefs],
   );
 
   const setSocialVisibility = useCallback(
-    (patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>) =>
-      patchPrefs(patch),
+    (
+      patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>,
+      opts?: PrefsSaveOptions,
+    ) => patchPrefs(patch, opts),
     [patchPrefs],
   );
 
@@ -304,6 +410,7 @@ export function useWordmarkPrefs(): {
     prefs: q.data ?? null,
     saving,
     error,
+    needsWalletSignIn,
     pinWordmark,
     setSocialVisibility,
   };

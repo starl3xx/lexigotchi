@@ -86,7 +86,7 @@ function ShowcaseWordCard({
         back={<CardBack word={owned} mini publicView={!isOwner} />}
       />
       <div className="flex min-w-0 flex-wrap items-center gap-1 px-0.5">
-        <Tooltip label={card.tier} side="top">
+        <Tooltip label={card.tier} side="top" align="start">
           <span className="inline-flex">
             <TierMark tier={card.tier} size={14} />
             <span className="sr-only">{card.tier}</span>
@@ -112,6 +112,7 @@ export function CollectorView({
   onPin,
   pinBusy = false,
   pinError = null,
+  needsWalletSignIn = false,
   onOpenWord,
   onSpellCta,
 }: {
@@ -119,9 +120,10 @@ export function CollectorView({
   data: PlayerCollectorResponse | null;
   loading?: boolean;
   error?: boolean;
-  onPin?: (id: WordmarkId | null) => void;
+  onPin?: (id: WordmarkId | null, opts?: { allowWalletPrompt?: boolean }) => void;
   pinBusy?: boolean;
   pinError?: string | null;
+  needsWalletSignIn?: boolean;
   onOpenWord?: (word: string) => void;
   onSpellCta?: () => void;
 }) {
@@ -187,8 +189,10 @@ export function CollectorView({
     setSelectedId((prev) => (prev === wm.id && !isOwner ? null : wm.id));
     if (!wm.unlocked) return;
     triggerPlay(wm.id);
-    if (isOwner && onPin && !pinBusy) {
-      onPin(pinnedId === wm.id ? null : wm.id);
+    // Only pin directly on tap when we can save silently (Farcaster Quick Auth or active wallet
+    // session). Otherwise select the Wordmark and show a clear "Sign in to pin" explanation below.
+    if (isOwner && onPin && !pinBusy && !needsWalletSignIn) {
+      onPin(pinnedId === wm.id ? null : wm.id, { allowWalletPrompt: false });
     }
   };
 
@@ -249,7 +253,9 @@ export function CollectorView({
           <span className="text-xs text-ink/70">
             {isOwner
               ? unlockedCount > 0
-                ? "Click any earned to pin"
+                ? needsWalletSignIn
+                  ? "Tap any earned to inspect or pin"
+                  : "Tap any earned to pin"
                 : "Earn milestones as you play"
               : unlockedCount > 0
                 ? "Hover or tap to inspect"
@@ -263,7 +269,7 @@ export function CollectorView({
           </p>
         ) : (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-            {visibleWordmarks.map((wm) => {
+            {visibleWordmarks.map((wm, idx) => {
               const def = WORDMARK_BY_ID[wm.id];
               const isPinned = pinnedId === wm.id;
               const isSelected = selectedId === wm.id;
@@ -271,6 +277,9 @@ export function CollectorView({
               const tip = wm.progress
                 ? `${label} · ${def.description} (${wm.progress.label})`
                 : `${label} · ${def.description}`;
+              // Align edge columns inward so tooltips never clip against the Sheet’s walls.
+              const col = idx % 5;
+              const tipAlign = col === 0 ? "start" : col === 4 ? "end" : "center";
 
               const slotTone = isPinned
                 ? "border-teal-ink bg-wash-teal"
@@ -281,7 +290,7 @@ export function CollectorView({
                     : "border-dashed border-ink/15 bg-paper-dark/30 hover:border-ink/40";
 
               return (
-                <Tooltip key={wm.id} label={tip} side="top" className="w-full">
+                <Tooltip key={wm.id} label={tip} side="top" align={tipAlign} className="w-full">
                   <button
                     type="button"
                     disabled={isOwner && pinBusy && wm.unlocked}
@@ -357,14 +366,31 @@ export function CollectorView({
               </div>
             </div>
             {isOwner && selectedState.unlocked && onPin && (
-              <Button
-                size="sm"
-                variant={pinnedId === selectedState.id ? "ghost" : "teal"}
-                disabled={pinBusy}
-                onClick={() => onPin(pinnedId === selectedState.id ? null : selectedState.id)}
-              >
-                {pinnedId === selectedState.id ? "Unpin" : "Pin"}
-              </Button>
+              <div className="flex flex-col items-end gap-1">
+                <Button
+                  size="sm"
+                  variant={pinnedId === selectedState.id ? "ghost" : "teal"}
+                  disabled={pinBusy}
+                  onClick={() =>
+                    onPin(pinnedId === selectedState.id ? null : selectedState.id, {
+                      allowWalletPrompt: true,
+                    })
+                  }
+                >
+                  {pinnedId === selectedState.id
+                    ? needsWalletSignIn
+                      ? "Sign in to unpin"
+                      : "Unpin"
+                    : needsWalletSignIn
+                      ? "Sign in to pin"
+                      : "Pin"}
+                </Button>
+                {needsWalletSignIn && (
+                  <span className="text-xs text-ink/70">
+                    One free signature (no gas) saves pins for 30 days.
+                  </span>
+                )}
+              </div>
             )}
           </div>
         )}
