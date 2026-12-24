@@ -151,6 +151,8 @@ export interface WorldSnapshot {
   letters: Record<string, { lower: number; upper: number }>;
   /** Distinct letter indices (0..25) currently held loose per wallet (for Grail Chaser & Pangram). */
   letterIds?: Record<string, number[]>;
+  /** Distinct UPPERCASE letter indices (0..25) currently held loose per wallet (for the Alphabet matrix). */
+  letterUpperIds?: Record<string, number[]>;
   /** Historical letter milestones per wallet derived from the full ERC-1155 transfer log. */
   letterEver?: Record<string, WalletLetterHistory>;
   /** Every distinct word each wallet has ever claimed onchain (even if later sold/dissolved). */
@@ -223,6 +225,42 @@ export function letterDistinctIds(transfers: readonly LetterTransfer[], skip: Re
     const raw = Number(id);
     if (!Number.isInteger(raw) || raw < 0 || raw >= 52) return;
     const letter = raw % 26;
+    let m = bal.get(a);
+    if (!m) {
+      m = new Map();
+      bal.set(a, m);
+    }
+    m.set(letter, (m.get(letter) ?? 0n) + delta);
+  };
+  for (const t of transfers) {
+    t.ids.forEach((id, i) => {
+      move(t.from, id, -t.values[i]);
+      move(t.to, id, t.values[i]);
+    });
+  }
+  const out: Record<string, number[]> = {};
+  for (const [a, m] of bal) {
+    const held: number[] = [];
+    for (const [letter, qty] of m) {
+      if (qty > 0n) held.push(letter);
+    }
+    if (held.length > 0) out[a] = held.sort((x, y) => x - y);
+  }
+  return out;
+}
+
+/**
+ * Distinct UPPERCASE loose letter indices (0..25) currently held per lowercase wallet.
+ * ERC-1155 IDs 26..51 represent UPPERCASE A..Z.
+ */
+export function letterUpperDistinctIds(transfers: readonly LetterTransfer[], skip: ReadonlySet<string>): Record<string, number[]> {
+  const bal = new Map<string, Map<number, bigint>>();
+  const move = (addr: string, id: bigint, delta: bigint) => {
+    const a = addr.toLowerCase();
+    if (skip.has(a)) return;
+    const raw = Number(id);
+    if (!Number.isInteger(raw) || raw < 26 || raw >= 52) return;
+    const letter = raw - 26;
     let m = bal.get(a);
     if (!m) {
       m = new Map();
@@ -452,6 +490,7 @@ export async function scanWorld(): Promise<WorldSnapshot> {
     })),
     letters: letterTotals(transfers, skip),
     letterIds: letterDistinctIds(transfers, skip),
+    letterUpperIds: letterUpperDistinctIds(transfers, skip),
     letterEver,
     claimedEver: wordsScan.claimedEver,
     launchWeekWallets,

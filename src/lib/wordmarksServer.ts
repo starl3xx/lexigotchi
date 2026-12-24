@@ -41,9 +41,13 @@ import {
   LAUNCH_WEEK_END_MS,
   MAINNET_LAUNCH_MS,
   selectTopWords,
+  SHOWCASE_SLOT_COUNT,
   WORDMARK_DICTIONARY_SIZE,
+  type AlphabetCoverage,
+  type OwnedWordSummary,
   type PlayerCollectorResponse,
   type PublicSocialLinks,
+  type RarityMix,
   type TopWordCard,
   type WordmarkFacts,
   type WordmarkId,
@@ -213,8 +217,33 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       account: canonical,
       pinnedWordmark: null,
       socials: {},
-      stats: { words: 0, dictionaryPct: 0, rank: null, awake: 0, staked: 0, wins: 0, jackpotWins: 0, bountyWins: 0, streak: 0 },
+      stats: {
+        words: 0,
+        dictionaryPct: 0,
+        claimedTotal: 0,
+        claimedSharePct: 0,
+        rank: null,
+        totalPlayers: 0,
+        awake: 0,
+        staked: 0,
+        wins: 0,
+        jackpotWins: 0,
+        bountyWins: 0,
+        streak: 0,
+        bestStreak: 0,
+        dailySharePct: 0,
+        earliestCardNumber: null,
+        spelledAllTime: 0,
+        ascendedWords: 0,
+        casedWords: 0,
+        trades: 0,
+        rarityMix: { Common: 0, Uncommon: 0, Rare: 0, Legendary: 0, Mythic: 0 },
+      },
+      alphabet: Array.from({ length: 26 }, () => 0 as const),
+      showcaseSlots: [null, null, null],
+      hasCustomShowcase: false,
       topWords: [],
+      ownedCatalog: [],
       wordmarks: [],
     };
   }
@@ -344,6 +373,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
   // when both an older wallet-keyed row and a newer account-keyed row match after wallet linking.
   const sceneByWord = new Map<string, SceneId>();
   const casedWords = new Set<string>();
+  const showcaseWordNames: (string | null)[] = Array.from({ length: SHOWCASE_SLOT_COUNT }, () => null);
   for (const pick of dbFacts.picks) {
     const w = pick.word.toUpperCase();
     if (pick.kind === "scene" && isSceneId(pick.value)) sceneByWord.set(w, pick.value);
@@ -351,39 +381,63 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       if (pick.value) casedWords.add(w);
       else casedWords.delete(w);
     }
+    if (pick.kind === "showcase" && ownedWordSet.has(w)) {
+      const slot = Number(pick.value);
+      if (Number.isInteger(slot) && slot >= 0 && slot < SHOWCASE_SLOT_COUNT) {
+        const prevSlot = showcaseWordNames.indexOf(w);
+        if (prevSlot !== -1) showcaseWordNames[prevSlot] = null;
+        showcaseWordNames[slot] = w;
+      }
+    }
   }
   const raritiesSet = new Set<string>();
+  const rarityMix: RarityMix = { Common: 0, Uncommon: 0, Rare: 0, Legendary: 0, Mythic: 0 };
+  const alphabet: AlphabetCoverage = Array.from({ length: 26 }, () => 0);
   let maxPrestige = 0;
+  let ascendedWords = 0;
   let hasMythic = false;
   let hasCollabWord = false;
   let hasUppercase = false;
   let stakedCount = 0;
   let awakeCount = 0;
+  let myWeight = 0;
+  let earliestCardNumber: number | null = null;
 
   const distinctLetters = new Set<number>();
   const cardCandidates: TopWordCard[] = [];
+  const cardByWord = new Map<string, TopWordCard>();
 
   for (const w of ownedWords) {
     const tier = tierOf(w.word);
     raritiesSet.add(tier);
+    rarityMix[tier] += 1;
     if (tier === "Mythic") hasMythic = true;
     if (collabWords.has(w.word)) hasCollabWord = true;
     const prestige = w.prestigeLevel ?? 0;
     if (prestige > maxPrestige) maxPrestige = prestige;
+    if (prestige > 0) ascendedWords += 1;
     if (w.raised > 0) hasUppercase = true;
     if (w.staked) {
       stakedCount += 1;
       if ((w.daysUnfed ?? 0) < 3) awakeCount += 1;
     }
-    for (const ch of w.word) {
-      const idx = ch.charCodeAt(0) - 65;
-      if (idx >= 0 && idx < 26) distinctLetters.add(idx);
+    myWeight += world.weights[w.word] ?? 0;
+    if (typeof w.number === "number" && w.number > 0) {
+      earliestCardNumber = earliestCardNumber === null ? w.number : Math.min(earliestCardNumber, w.number);
     }
     const upper =
       w.upper && w.upper.length === 5
         ? w.upper
         : Array.from({ length: 5 }, (_, i) => i < w.raised);
-    cardCandidates.push({
+    for (let i = 0; i < w.word.length; i++) {
+      const idx = w.word.charCodeAt(i) - 65;
+      if (idx >= 0 && idx < 26) {
+        distinctLetters.add(idx);
+        if (upper[i]) alphabet[idx] = 2;
+        else if (alphabet[idx] < 1) alphabet[idx] = 1;
+      }
+    }
+    const card: TopWordCard = {
       word: w.word,
       tier,
       upper,
@@ -393,12 +447,15 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       scene: sceneByWord.get(w.word) ?? "stock",
       cased: casedWords.has(w.word),
       number: w.number,
-    });
+    };
+    cardCandidates.push(card);
+    cardByWord.set(w.word.toUpperCase(), card);
   }
 
   let hasHistoricalGrail = false;
   let hasClaimedWordEver = ownedWords.length > 0;
   let launchWeekOnchainAction = false;
+  const spelledEverSet = new Set<string>();
 
   for (const w of allWallets) {
     const lt = world.letters[w];
@@ -407,6 +464,11 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     }
     for (const idx of world.letterIds[w] ?? []) {
       distinctLetters.add(idx);
+      if (idx >= 0 && idx < 26 && alphabet[idx] < 1) alphabet[idx] = 1;
+    }
+    for (const idx of world.letterUpperIds[w] ?? []) {
+      distinctLetters.add(idx);
+      if (idx >= 0 && idx < 26) alphabet[idx] = 2;
     }
     const hist = world.letterEver[w];
     if (hist) {
@@ -417,6 +479,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     if (everWords.length > 0) {
       hasClaimedWordEver = true;
       for (const word of everWords) {
+        spelledEverSet.add(word.toUpperCase());
         const t = tierOf(word);
         if (t === "Mythic") hasMythic = true;
         if (collabWords.has(word)) hasCollabWord = true;
@@ -566,6 +629,25 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     memberSince = new Date(earliestSeenMs).toLocaleDateString("en-US", { month: "short", year: "numeric" });
   }
 
+  const claimedTotal = world.allWords.length;
+  const claimedSharePct = claimedTotal > 0 ? Number(((ownedWords.length / claimedTotal) * 100).toFixed(2)) : 0;
+  const totalPlayers = wordsBoard.length;
+  const totalPoolWeight =
+    world.body.yieldToday?.weight ?? Object.values(world.weights).reduce((a, b) => a + b, 0);
+  const dailySharePct = totalPoolWeight > 0 ? Number(((myWeight / totalPoolWeight) * 100).toFixed(2)) : 0;
+
+  const rankedOwned = selectTopWords(cardCandidates, cardCandidates.length);
+  const topWords = rankedOwned.slice(0, SHOWCASE_SLOT_COUNT);
+  const ownedCatalog: OwnedWordSummary[] = rankedOwned.map((c) => ({
+    word: c.word,
+    tier: c.tier,
+    prestigeLevel: c.prestigeLevel,
+    cased: c.cased,
+    ...(c.number !== undefined ? { number: c.number } : {}),
+  }));
+  const showcaseSlots = showcaseWordNames.map((name) => (name ? (cardByWord.get(name) ?? null) : null));
+  const hasCustomShowcase = showcaseSlots.some((s) => s !== null);
+
   return {
     ok: true,
     live: true,
@@ -577,15 +659,30 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     stats: {
       words: ownedWords.length,
       dictionaryPct: Number(((ownedWords.length / WORDMARK_DICTIONARY_SIZE) * 100).toFixed(2)),
+      claimedTotal,
+      claimedSharePct,
       rank,
+      totalPlayers,
       awake: awakeCount,
       staked: stakedCount,
       wins: jackpotWins + bountyWins,
       jackpotWins,
       bountyWins,
       streak: currentStreak,
+      bestStreak: bestWakeStreak,
+      dailySharePct,
+      earliestCardNumber,
+      spelledAllTime: spelledEverSet.size,
+      ascendedWords,
+      casedWords: casedWords.size,
+      trades: dbFacts.marketRows.length,
+      rarityMix,
     },
-    topWords: selectTopWords(cardCandidates, 2),
+    alphabet,
+    showcaseSlots,
+    hasCustomShowcase,
+    topWords,
+    ownedCatalog,
     wordmarks,
   };
 }

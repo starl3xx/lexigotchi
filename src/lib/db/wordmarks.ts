@@ -7,13 +7,14 @@
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./client";
-import { playerCardPrefs, playerWordmarks } from "./schema";
+import { playerCardPrefs, playerWordmarks, wordPicks } from "./schema";
 import { isMissingTable } from "./profiles";
 import {
   isWordmarkId,
   type PersistedWordmark,
   type PinnedWordmarkSummary,
   type PlayerCardPrefsView,
+  type ShowcaseSlots,
   type WordmarkId,
 } from "@/lib/wordmarks";
 
@@ -201,6 +202,52 @@ export async function getPinnedWordmarksBatch(
     if (isMissingTable(err)) return {};
     throw err;
   }
+}
+
+/**
+ * Save a player's 3-slot curated Showcase words in existing `word_picks` (`kind = "showcase"`,
+ * `value = "0" | "1" | "2"`). Runs atomically inside a transaction so swapping or clearing slots
+ * never leaves duplicate slot rows, and `clearPicksOffLeftWords` automatically cleans up sold or
+ * dissolved words.
+ */
+export async function saveShowcaseWords(
+  account: string,
+  wallets: readonly string[],
+  slots: ShowcaseSlots,
+): Promise<ShowcaseSlots> {
+  const db = getDb();
+  if (!db) throw new Error("db_unconfigured");
+  const canonical = account.toLowerCase();
+  const keys = [...new Set([canonical, ...wallets.map((w) => w.toLowerCase())])];
+  const now = new Date();
+
+  const rows = slots
+    .map((word, idx) =>
+      word
+        ? {
+            profile: canonical,
+            word: word.toUpperCase(),
+            kind: "showcase" as const,
+            value: String(idx),
+            updatedAt: now,
+          }
+        : null,
+    )
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+
+  await db.transaction(async (tx) => {
+    // Serialize concurrent Showcase saves per account so interleaved delete+insert transactions
+    // can never leave duplicate or mixed slot rows.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`showcase:${canonical}`}))`);
+    await tx
+      .delete(wordPicks)
+      .where(and(inArray(wordPicks.profile, keys), eq(wordPicks.kind, "showcase")));
+    if (rows.length > 0) {
+      await tx.insert(wordPicks).values(rows);
+    }
+  });
+
+  return slots;
 }
 
 /**

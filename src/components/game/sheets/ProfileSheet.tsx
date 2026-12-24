@@ -21,7 +21,7 @@ import { Accounts } from "../profile/Accounts";
 import { Wallets } from "../profile/Wallets";
 import { Reminders } from "../profile/Reminders";
 import { ThisDevice } from "../profile/ThisDevice";
-import type { WordmarkId } from "@/lib/wordmarks";
+import type { ShowcaseSlots, WordmarkId } from "@/lib/wordmarks";
 
 type ProfileTab = "collector" | "settings";
 
@@ -58,9 +58,22 @@ export function ProfileSheet() {
   const handlePin = async (id: WordmarkId | null, opts?: { allowWalletPrompt?: boolean }) => {
     const ok = await wmPrefs.pinWordmark(id, opts);
     if (ok) {
-      collector.refetch();
+      await collector.refetch();
       g.toast(id ? "Pinned to your profile" : "Wordmark unpinned", "good");
     }
+  };
+
+  const handleSaveShowcase = async (
+    slots: ShowcaseSlots,
+    opts?: { allowWalletPrompt?: boolean },
+  ): Promise<boolean> => {
+    const ok = await wmPrefs.saveShowcase(slots, opts);
+    if (ok) {
+      await collector.refetch();
+      const count = slots.filter(Boolean).length;
+      g.toast(count > 0 ? "Showcase updated" : "Showcase cleared", "good");
+    }
+    return ok;
   };
 
   return (
@@ -85,8 +98,10 @@ export function ProfileSheet() {
           loading={collector.isLoading}
           error={collector.isError}
           onPin={(id, opts) => void handlePin(id, opts)}
+          onSaveShowcase={handleSaveShowcase}
           pinBusy={wmPrefs.saving}
-          pinError={wmPrefs.error}
+          pinError={wmPrefs.pinError}
+          showcaseError={wmPrefs.showcaseError}
           needsWalletSignIn={wmPrefs.needsWalletSignIn}
           onOpenWord={(word) => g.openSheet({ kind: "word", word })}
           onSpellCta={() => g.nav("claim")}

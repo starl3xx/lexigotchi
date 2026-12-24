@@ -505,23 +505,95 @@ export interface PublicSocialLinks {
   telegram?: string;
 }
 
+export type ShowcaseSlots = [string | null, string | null, string | null];
+
+export const SHOWCASE_SLOT_COUNT = 3;
+
+const SHOWCASE_WORD_RE = /^[A-Za-z]{5}$/;
+
+/**
+ * Normalize a 3-slot player Showcase array: uppercase 5-letter strings or `null`, deduplicated
+ * while preserving the first occurrence's slot position. Returns `null` if the input is invalid.
+ */
+export function normalizeShowcaseSlots(raw: unknown): ShowcaseSlots | null {
+  if (!Array.isArray(raw) || raw.length > SHOWCASE_SLOT_COUNT) return null;
+  const seen = new Set<string>();
+  const out: ShowcaseSlots = [null, null, null];
+  for (let i = 0; i < SHOWCASE_SLOT_COUNT; i++) {
+    const entry = i < raw.length ? raw[i] : null;
+    if (entry === null || entry === undefined || entry === "") {
+      out[i] = null;
+      continue;
+    }
+    if (typeof entry !== "string" || !SHOWCASE_WORD_RE.test(entry.trim())) return null;
+    const upper = entry.trim().toUpperCase();
+    if (seen.has(upper)) {
+      out[i] = null;
+    } else {
+      seen.add(upper);
+      out[i] = upper;
+    }
+  }
+  return out;
+}
+
 export interface PlayerCardPrefsView {
   pinnedWordmark: WordmarkId | null;
   showX: boolean;
   showFarcaster: boolean;
   showTelegram: boolean;
+  showcaseWords?: ShowcaseSlots;
+}
+
+export interface RarityMix {
+  Common: number;
+  Uncommon: number;
+  Rare: number;
+  Legendary: number;
+  Mythic: number;
+}
+
+/** 26-entry alphabet coverage (0 = A .. 25 = Z): 0 = not held, 1 = lowercase held, 2 = UPPERCASE held. */
+export type AlphabetCoverage = (0 | 1 | 2)[];
+
+export interface OwnedWordSummary {
+  word: string;
+  tier: Tier;
+  prestigeLevel: number;
+  cased: boolean;
+  number?: number;
 }
 
 export interface PlayerCollectorStats {
   words: number;
   dictionaryPct: number;
+  /** Total living claimed words across all players on this network. */
+  claimedTotal: number;
+  /** Share (%) of all currently claimed words held by this collector. */
+  claimedSharePct: number;
   rank: number | null;
+  /** Total players holding at least 1 word on the Leaderboard. */
+  totalPlayers: number;
   awake: number;
   staked: number;
   wins: number;
-  jackpotWins?: number;
-  bountyWins?: number;
+  jackpotWins: number;
+  bountyWins: number;
   streak: number;
+  bestStreak: number;
+  /** Share (%) of the live daily $WORD pool from awake staked words. */
+  dailySharePct: number;
+  /** Earliest card serial number (#1..#4382) currently owned, or null if none. */
+  earliestCardNumber: number | null;
+  /** Distinct 5-letter words spelled by this account on Base all-time. */
+  spelledAllTime: number;
+  /** Owned words ascended to Gilded 1–4 or Holographic 5. */
+  ascendedWords: number;
+  /** Owned words currently authenticated in a Collector’s Case. */
+  casedWords: number;
+  /** Completed Market trades (buys + sells). */
+  trades: number;
+  rarityMix: RarityMix;
 }
 
 export interface PlayerCollectorResponse {
@@ -533,6 +605,15 @@ export interface PlayerCollectorResponse {
   socials: PublicSocialLinks;
   memberSince?: string;
   stats: PlayerCollectorStats;
+  /** 26-letter coverage across currently held loose letters + owned words (0 = none, 1 = lower, 2 = UPPER). */
+  alphabet: AlphabetCoverage;
+  /** 3-slot player-curated Showcase (`[slot0, slot1, slot2]`, `null` for blank slots). */
+  showcaseSlots: (TopWordCard | null)[];
+  /** True when the player has explicitly chosen at least one Showcase word. */
+  hasCustomShowcase: boolean;
+  /** Up to 3 top words (by rarity, ascension, uppercase, card #) used as auto-fill & public fallback. */
   topWords: TopWordCard[];
+  /** Compact picker list of all currently owned words, ranked nicest-first. */
+  ownedCatalog?: OwnedWordSummary[];
   wordmarks: WordmarkState[];
 }

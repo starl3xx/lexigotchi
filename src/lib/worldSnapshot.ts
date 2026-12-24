@@ -95,6 +95,8 @@ export interface WorldNow {
   letters: Record<string, { lower: number; upper: number }>;
   /** Distinct loose letter indices (0..25) per wallet from `scanWorld()`. */
   letterIds: Record<string, number[]>;
+  /** Distinct loose UPPERCASE letter indices (0..25) per wallet from `scanWorld()`. */
+  letterUpperIds: Record<string, number[]>;
   /** Historical letter milestones per lowercase wallet from full transfer logs. */
   letterEver: Record<string, WalletLetterHistory>;
   /** Every distinct word each lowercase wallet has ever claimed onchain. */
@@ -223,6 +225,7 @@ async function build(): Promise<WorldNow> {
     allWords: snap.words,
     letters: snap.letters,
     letterIds: snap.letterIds ?? {},
+    letterUpperIds: snap.letterUpperIds ?? {},
     letterEver: snap.letterEver ?? {},
     claimedEver: snap.claimedEver ?? {},
     launchWeekWallets: snap.launchWeekWallets ?? {},

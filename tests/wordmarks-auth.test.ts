@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
     showFarcaster: true,
     showTelegram: false,
   },
+  showcaseWords: [null, null, null] as [string | null, string | null, string | null],
+  ownedWords: ["PUDGY", "EDIFY"] as string[],
   unlockedIds: new Set<string>(["lexi-og"]),
 }));
 
@@ -62,6 +64,10 @@ vi.mock("@/lib/db/wordmarks", () => ({
     Object.assign(mocks.prefs, patch);
     return { ...mocks.prefs };
   },
+  saveShowcaseWords: async (_acct: string, _wallets: string[], slots: [string | null, string | null, string | null]) => {
+    mocks.showcaseWords = slots;
+    return slots;
+  },
   upsertWordmarkUnlocks: async () => {},
 }));
 vi.mock("@/lib/wordmarksServer", () => ({
@@ -71,8 +77,9 @@ vi.mock("@/lib/wordmarksServer", () => ({
     account: acct,
     pinnedWordmark: null,
     socials: {},
-    stats: { words: 1, dictionaryPct: 0.02, rank: 1, awake: 1, staked: 1, wins: 0, streak: 1 },
+    stats: { words: mocks.ownedWords.length, dictionaryPct: 0.05, rank: 1, awake: 1, staked: 1, wins: 0, jackpotWins: 0, bountyWins: 0, streak: 1 },
     topWords: [],
+    ownedCatalog: mocks.ownedWords.map((word) => ({ word, tier: "Rare", prestigeLevel: 0, cased: false })),
     wordmarks: [
       { id: "lexi-og", unlocked: mocks.unlockedIds.has("lexi-og"), tier: mocks.unlockedIds.has("lexi-og") ? 1 : 0 },
     ],
@@ -90,6 +97,8 @@ beforeEach(() => {
   mocks.neynarProfile = null;
   mocks.dbFallbackRows = [];
   mocks.prefs = { pinnedWordmark: null, showX: true, showFarcaster: true, showTelegram: false };
+  mocks.showcaseWords = [null, null, null];
+  mocks.ownedWords = ["PUDGY", "EDIFY"];
   mocks.unlockedIds = new Set(["lexi-og"]);
 });
 
@@ -161,5 +170,30 @@ describe("/api/profile/wordmarks Farcaster Quick Auth & wallet session auth", ()
     });
     const res = await PATCH(req);
     expect(res.status).toBe(503);
+  });
+
+  it("saves curated 3-slot Showcase words when owned and rejects unowned words with 409", async () => {
+    mocks.authedFid = 1234;
+    mocks.neynarProfile = { linkedWallets: [ACCOUNT] };
+
+    const okRes = await PATCH(
+      new Request("https://lexigotchi.fun/api/profile/wordmarks", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address: ACCOUNT, showcaseWords: ["pudgy", null, "edify"] }),
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { ok: boolean; prefs: { showcaseWords: (string | null)[] } };
+    expect(okBody.prefs.showcaseWords).toEqual(["PUDGY", null, "EDIFY"]);
+
+    const badRes = await PATCH(
+      new Request("https://lexigotchi.fun/api/profile/wordmarks", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address: ACCOUNT, showcaseWords: ["CRANE", null, null] }),
+      }),
+    );
+    expect(badRes.status).toBe(409);
   });
 });

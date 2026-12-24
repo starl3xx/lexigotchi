@@ -77,7 +77,6 @@ export function PlayerSheet({ address }: { address: string }) {
 
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink/70">
               <span className="font-mono">{shortAddress(data?.account ?? address)}</span>
-              {data?.stats.rank ? <span>· Rank #{data.stats.rank.toLocaleString("en-US")}</span> : null}
               {data?.memberSince ? <span>· {data.memberSince}</span> : null}
             </div>
 

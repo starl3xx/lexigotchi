@@ -5,11 +5,11 @@ import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
 import { isMissingTable } from "@/lib/db/profiles";
 import { accountWalletsStrict } from "@/lib/db/walletLinks";
-import { getPlayerCardPrefs, updatePlayerCardPrefs, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
+import { getPlayerCardPrefs, saveShowcaseWords, updatePlayerCardPrefs, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { lookupProfile } from "@/lib/neynar";
 import { NETWORK } from "@/lib/onchain/network";
 import { loadPlayerCollector } from "@/lib/wordmarksServer";
-import { isWordmarkId, type PlayerCardPrefsView } from "@/lib/wordmarks";
+import { isWordmarkId, normalizeShowcaseSlots, type PlayerCardPrefsView, type ShowcaseSlots } from "@/lib/wordmarks";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -45,12 +45,12 @@ async function fidOwnsAccountWallets(fid: number, wallets: readonly string[]): P
 async function resolveAuthedAccount(
   req: Request,
   rawAddress: unknown,
-): Promise<{ account: string } | { status: 401 | 503; error: string }> {
+): Promise<{ account: string; wallets: string[] } | { status: 401 | 503; error: string }> {
   const sessionWallet = sessionAddress(req);
   if (sessionWallet) {
     try {
-      const { account } = await accountWalletsStrict(sessionWallet);
-      return { account };
+      const { account, wallets } = await accountWalletsStrict(sessionWallet);
+      return { account, wallets };
     } catch {
       return { status: 503, error: "unavailable" };
     }
@@ -74,7 +74,7 @@ async function resolveAuthedAccount(
   if (!owned) {
     return { status: 401, error: "no_session" };
   }
-  return { account };
+  return { account, wallets };
 }
 
 /** GET — the signed-in player's Collector Card preferences (pinned Wordmark + public social visibility). */
@@ -114,9 +114,15 @@ export async function PATCH(req: Request) {
 
   const auth = await resolveAuthedAccount(req, body.address);
   if ("error" in auth) return json({ ok: false, error: auth.error }, auth.status);
-  const { account } = auth;
+  const { account, wallets } = auth;
 
   const patch: Partial<PlayerCardPrefsView> = {};
+  let nextShowcase: ShowcaseSlots | undefined;
+  let cachedCollector: Awaited<ReturnType<typeof loadPlayerCollector>> | null = null;
+  const getCollector = async () => {
+    cachedCollector ??= await loadPlayerCollector(account);
+    return cachedCollector;
+  };
 
   if ("pinnedWordmark" in body) {
     const raw = body.pinnedWordmark;
@@ -125,7 +131,7 @@ export async function PATCH(req: Request) {
     } else if (isWordmarkId(raw)) {
       // Verify the player has actually unlocked this Wordmark and ensure its row is persisted
       // BEFORE saving the pin so Leaderboard batch queries immediately resolve the pinned tier.
-      const collector = await loadPlayerCollector(account);
+      const collector = await getCollector();
       const found = collector.wordmarks.find((w) => w.id === raw && w.unlocked && w.tier > 0);
       if (!found) return json({ ok: false, error: "wordmark_locked" }, 409);
       await upsertWordmarkUnlocks(NETWORK.id, account, [{ id: raw, tier: found.tier as 1 | 2 | 3 }]).catch(() => {});
@@ -133,6 +139,22 @@ export async function PATCH(req: Request) {
     } else {
       return json({ ok: false, error: "invalid_wordmark" }, 400);
     }
+  }
+
+  if ("showcaseWords" in body) {
+    const normalized = normalizeShowcaseSlots(body.showcaseWords);
+    if (!normalized) return json({ ok: false, error: "invalid_showcase" }, 400);
+    const chosen = normalized.filter((w): w is string => w !== null);
+    if (chosen.length > 0) {
+      const collector = await getCollector();
+      const ownedSet = new Set((collector.ownedCatalog ?? []).map((w) => w.word.toUpperCase()));
+      for (const w of chosen) {
+        if (!ownedSet.has(w)) {
+          return json({ ok: false, error: "word_not_owned" }, 409);
+        }
+      }
+    }
+    nextShowcase = normalized;
   }
 
   for (const key of ["showX", "showFarcaster", "showTelegram"] as const) {
@@ -143,7 +165,9 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const saved = await updatePlayerCardPrefs(account, patch);
+    const hasCardPatch = Object.keys(patch).length > 0;
+    const saved = hasCardPatch ? await updatePlayerCardPrefs(account, patch) : await getPlayerCardPrefs(account);
+    const savedShowcase = nextShowcase !== undefined ? await saveShowcaseWords(account, wallets, nextShowcase) : undefined;
     return json({
       ok: true,
       prefs: {
@@ -151,6 +175,7 @@ export async function PATCH(req: Request) {
         showX: saved.showX,
         showFarcaster: saved.showFarcaster,
         showTelegram: saved.showTelegram,
+        ...(savedShowcase !== undefined ? { showcaseWords: savedShowcase } : {}),
       } satisfies PlayerCardPrefsView,
     });
   } catch (err) {
