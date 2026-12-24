@@ -25,7 +25,8 @@ import { isMissingTable } from "@/lib/db/profiles";
 import { walletsOfAccount } from "@/lib/db/walletLinks";
 import { getPlayerCardPrefs, getPlayerWordmarks, ratchetWakeStreak, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { NETWORK } from "@/lib/onchain/network";
-import { isSuiteDeployed } from "@/lib/onchain/addresses";
+import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
+import { merkleEpochsAbi } from "@/lib/onchain/abis";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { worldNow } from "@/lib/worldSnapshot";
 import { collabNow } from "@/lib/sets/server";
@@ -113,6 +114,56 @@ async function safeDb<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
+type EpochTuple = readonly [`0x${string}`, bigint, bigint, bigint, boolean, bigint];
+
+/**
+ * Count distinct weekly bounty epochs where this account has a leaf matching the epoch's opened
+ * onchain root. Deduplicates multiple winning words in the same week and ignores rebuilt/unopened
+ * trees stored alongside the opened tree in `reward_leaves`.
+ */
+async function countLiveBountyEpochs(
+  rows: readonly { epochId: string; root: string }[],
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const rootsByEpoch = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!/^\d+$/.test(r.epochId)) continue;
+    let set = rootsByEpoch.get(r.epochId);
+    if (!set) {
+      set = new Set();
+      rootsByEpoch.set(r.epochId, set);
+    }
+    set.add(r.root.toLowerCase());
+  }
+  const epochIds = [...rootsByEpoch.keys()];
+  try {
+    const bountyAddr = addressOf("bounty");
+    const results = await getPublicClient().multicall({
+      allowFailure: true,
+      contracts: epochIds.map((id) => ({
+        address: bountyAddr,
+        abi: merkleEpochsAbi,
+        functionName: "epochs" as const,
+        args: [BigInt(id)],
+      })),
+    });
+    let wins = 0;
+    for (let i = 0; i < epochIds.length; i++) {
+      const res = results[i];
+      if (!res || res.status !== "success") continue;
+      const tuple = res.result as unknown as EpochTuple;
+      const onchainRoot = String(tuple[0] ?? "").toLowerCase();
+      const isOpen = Boolean(tuple[4]);
+      if (isOpen && rootsByEpoch.get(epochIds[i])?.has(onchainRoot)) {
+        wins += 1;
+      }
+    }
+    return wins;
+  } catch {
+    return 0;
+  }
+}
+
 export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCollectorResponse> {
   const lower = rawAddress.toLowerCase();
   const db = getDb();
@@ -166,7 +217,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
           telegramRow: null,
           sightings: [] as { firstSeenAt: Date; fid: number | null }[],
           betaRows: [] as { account: string }[],
-          bountyCount: 0,
+          bountyRows: [] as { epochId: string; root: string }[],
           marketRows: [] as { word: string | null; tier: string | null; soldAt: Date }[],
           freeClaimRows: [] as { claimedAt: Date }[],
           picks: [] as { word: string; kind: string; value: string; updatedAt: Date }[],
@@ -187,7 +238,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
           .limit(1)
           .catch(() => []),
         db
-          .select({ id: rewardLeaves.id })
+          .selectDistinct({ epochId: rewardLeaves.epochId, root: rewardLeaves.root })
           .from(rewardLeaves)
           .where(
             and(
@@ -196,7 +247,6 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
               inArray(rewardLeaves.account, allWallets),
             ),
           )
-          .limit(100)
           .catch(() => []),
         db
           .select({ word: marketSales.word, tier: marketSales.tier, soldAt: marketSales.soldAt })
@@ -227,7 +277,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
         telegramRow: tgRows[0] ?? null,
         sightings: sightingRows,
         betaRows,
-        bountyCount: bountyRows.length,
+        bountyRows,
         marketRows,
         freeClaimRows,
         picks: pickRows,
@@ -237,7 +287,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       telegramRow: null,
       sightings: [],
       betaRows: [],
-      bountyCount: 0,
+      bountyRows: [] as { epochId: string; root: string }[],
       marketRows: [],
       freeClaimRows: [],
       picks: [],
@@ -249,7 +299,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
   for (const s of dbFacts.sightings) if (s.fid) fids.add(s.fid);
   const fidList = [...fids];
 
-  const [openingNightViaCampaign, siblingWordmark] = await Promise.all([
+  const [openingNightViaCampaign, siblingWordmark, bountyWins] = await Promise.all([
     fidList.length > 0 && db
       ? safeDb(async () => {
           const [proofs, grants] = await Promise.all([
@@ -264,6 +314,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
         }, false)
       : Promise.resolve(false),
     persisted["word-nerd"] ? Promise.resolve(true) : checkWordUniverseSibling(allWallets),
+    countLiveBountyEpochs(dbFacts.bountyRows),
   ]);
 
   const collabWords = collab?.words ?? NO_COLLAB;
@@ -441,7 +492,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     bestWakeStreak,
     hasCasedWord: casedWords.size > 0,
     jackpotWins,
-    bountyWins: dbFacts.bountyCount,
+    bountyWins,
     marketTrades: dbFacts.marketRows.length,
     hasWordUniverseSibling: siblingWordmark,
   };
@@ -513,9 +564,9 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       rank,
       awake: awakeCount,
       staked: stakedCount,
-      wins: jackpotWins + dbFacts.bountyCount,
+      wins: jackpotWins + bountyWins,
       jackpotWins,
-      bountyWins: dbFacts.bountyCount,
+      bountyWins,
       streak: currentStreak,
     },
     topWords: selectTopWords(cardCandidates, 2),
