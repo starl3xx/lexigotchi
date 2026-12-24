@@ -479,9 +479,11 @@ describe("the card's art (lib/cardArt)", () => {
   // either way, never elements in the page, which is what the rule was written against.
   const APPROVED_SHAPES: Partial<Record<SceneId, number>> = {
     stage: 361,
-    bookshelf: 594, // 602 until its sides ran 116 units deep (decisions.md #129): the back's two narrow end panels went behind them
+    // 602 until its sides ran 116 units deep (decisions.md #129): the back's two narrow end panels went behind them.
+    // 594 until its books showed their tops and covers (decisions.md #145)
+    bookshelf: 894,
     spring: 488,
-    trophy: 510,
+    trophy: 542, // 510 until its prizes stood in perspective (decisions.md #145)
     marquee: 370, // 372 until the canopy's bead and reel became real shapes (decisions.md #129): a pattern is gone
     space: 215,
     seafloor: 232, // 230 until its floor light lay in perspective (decisions.md #129): three lanes for one oval
@@ -509,10 +511,10 @@ describe("the card's art (lib/cardArt)", () => {
       if (approved === undefined) expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThan(400);
       else expect(shapes(cardArt(scene, tier)), `${scene}, ${tier}`).toBeLessThanOrEqual(approved);
     }
-    // the eighteen places, and only they, are held to their own count; the largest is 600
+    // the eighteen places, and only they, are held to their own count; the largest is 894
     expect(Object.keys(APPROVED_SHAPES).sort()).toEqual(SCENE_IDS.filter((id) => !RARITY_FACES.has(id)).sort());
     expect(Object.keys(APPROVED_SHAPES)).toHaveLength(18);
-    expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(600);
+    expect(Math.max(...Object.values(APPROVED_SHAPES))).toBe(894);
     expect(Object.entries(APPROVED_SHAPES).filter(([, n]) => n >= 400).map(([id]) => id).sort()).toEqual(["bedtime", "bookshelf", "holidays2026", "spring", "trophy"]);
     // each count is the picture's own, exactly: a face that lost a shape changed too
     for (const [id, n] of Object.entries(APPROVED_SHAPES) as [SceneId, number][]) expect(shapes(cardArt(id, "Rare")), id).toBe(n);

@@ -103,7 +103,9 @@ const DRAWN: Record<number, { pictures: string; letters: string; words: string }
   //    `npm run brand:art` left all collection art files byte for byte as they were.
   //    Corrected again, from 84c1d1b7cd2e0404d1be, when CARD_LOOK went to 32 for the face audit's fixes
   //    (decisions.md #129), for the same reason: `npm run brand:art` again changed no file.
-  8: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "8894dc8f8dcab11707f3" },
+  //    Corrected a third time, from 8894dc8f8dcab11707f3, when CARD_LOOK went to 33 for the Bookshelf's and
+  //    the Trophy Case's perspective (decisions.md #145), for the same reason, and again no file changed.
+  8: { pictures: "0a66c58bf540f7ce8ea2", letters: "95ad7137e34de21a32ec", words: "ddfdc03dfb17084c53a3" },
 };
 const drawnNow = () => ({
   pictures: sha(collectionPicture("letters").svg, collectionPicture("words").svg),
