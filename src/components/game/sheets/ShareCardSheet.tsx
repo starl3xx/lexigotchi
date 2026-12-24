@@ -163,11 +163,14 @@ function ScaledCollectorPreview({
       ),
       brandLockup: <Lockup height={34} tone={config.finish === "night" ? "dark" : "paper"} />,
         renderWordCard: (card, slotW, _slotH, { ground }) => {
-          // Match wordCard's exact border-box concentric geometry so the inner 16:9 SceneFrame
-          // fits `innerW × innerH` cleanly without clipping its bottom ribbon.
-          const bw = 3;
+          // Match wordCard's exact proportional border-box concentric geometry so the inner 16:9
+          // SceneFrame aligns pixel-for-pixel with server PNGs across all layouts and ratios.
+          const bw = Math.max(1, Math.round((4 * slotW) / 1200));
           const innerW = Math.max(120, slotW - 2 * bw);
           const innerH = Math.round((innerW * 9) / 16);
+          const k = innerW / 1200;
+          const shX = Math.max(2, Math.round(7 * k));
+          const shY = Math.max(2, Math.round(9 * k));
           return (
             <div
               style={{
@@ -175,7 +178,7 @@ function ScaledCollectorPreview({
                 height: innerH + 2 * bw,
                 borderRadius: Math.round(innerW * (26 / 1200)) + bw,
                 border: `${bw}px solid ${ground === "dark" ? "#3d5669" : "#1b1714"}`,
-                boxShadow: `4px 5px 0 ${ground === "dark" ? "#091016" : "rgba(0,0,0,0.36)"}`,
+                boxShadow: `${shX}px ${shY}px 0 ${ground === "dark" ? "#091016" : "rgba(0,0,0,0.36)"}`,
                 overflow: "hidden",
                 background: "#fcf7ea",
               }}
