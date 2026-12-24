@@ -12,6 +12,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { Button, Sheet } from "../primitives";
 import { WordmarkMedallion } from "../WordmarkMedallion";
+import { SceneFrame } from "../../scenes/SceneFrame";
+import { Lockup } from "../../brand/Lockup";
+import type { Gild } from "../TileCharacter";
 import {
   CaretLeft,
   Check,
@@ -134,7 +137,36 @@ function ScaledCollectorPreview({
         : "max-w-[640px]";
 
   const cardTree = useMemo(
-    () => renderCollectorCardElement({ data, config, footerUrl, fonts: BROWSER_CARD_FONTS }),
+    () =>
+      renderCollectorCardElement({
+        data,
+        config,
+        footerUrl,
+        fonts: BROWSER_CARD_FONTS,
+        brandLockup: <Lockup height={34} tone={config.finish === "night" ? "dark" : "paper"} />,
+        renderWordCard: (card, slotW, slotH, { ground }) => (
+          <div
+            style={{
+              width: slotW,
+              height: slotH,
+              borderRadius: Math.round(slotW * 0.025) + 3,
+              border: `3px solid ${ground === "dark" ? "#3d5669" : "#1b1714"}`,
+              boxShadow: `4px 5px 0 ${ground === "dark" ? "#091016" : "rgba(0,0,0,0.36)"}`,
+              overflow: "hidden",
+              background: "#fcf7ea",
+            }}
+          >
+            <SceneFrame
+              scene={card.scene}
+              word={card.word}
+              upper={card.upper}
+              tier={card.tier}
+              number={card.number}
+              gild={card.prestigeLevel as Gild}
+            />
+          </div>
+        ),
+      }),
     [data, config, footerUrl],
   );
 
