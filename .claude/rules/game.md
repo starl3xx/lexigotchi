@@ -141,7 +141,9 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   draw or a ticket (docs/messaging.md).
 - **Today is the player's dashboard** (`screens/HomeScreen.tsx`; starl3xx, 2026-11-24): their words on
   stage (`TodayStage`) top left, their letters (`TodayLetters`: the free daily letter, loose letters
-  UPPERCASE first to a limit, Spell, Mint) top right, next steps under the letters, then **the three
+  UPPERCASE first to a limit, Spell, Mint) top right, next steps under the letters (`todaySteps.ts`: collect,
+  stake, spell, ONE word to ascend, roll, three rows before "Show more"; the ascend row skips a try
+  still to finish, which the mailbox offers), then **the three
   pots** in one row of equal tiles across both columns (decisions.md #46; `TodayPots`, rules in
   `todayPots.ts`): the jackpot, the bounty, and the Rewards Pool, each its $WORD amount, "about $X"
   (the test game: "≈$X" in "test $WORD"; neither without a live price: decisions.md #80, #120), and a line of its own; a pot not read yet is a dash

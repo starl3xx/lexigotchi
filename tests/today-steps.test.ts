@@ -1,4 +1,5 @@
-import { rollSuccessProbability } from "@/lib/params";
+import { prestigeSuccessProbability, rollSuccessProbability } from "@/lib/params";
+import { wordTier } from "@/lib/economy";
 /**
  * The Today tab's "Your next steps" (src/components/game/todaySteps.ts): what a player can do now,
  * from their own bag.
@@ -140,5 +141,35 @@ describe("a word for sale in the Market (starl3xx: Next steps shouldn't include 
     const steps = nextSteps({ ...base, words, forSale: new Set(["STORE"]) });
     expect(steps.filter((s) => s.kind === "stake").map((s) => (s as { word: string }).word)).toEqual(["FRESH"]);
     expect(steps.some((s) => "word" in s && s.word === "STORE")).toBe(false);
+  });
+});
+
+describe("a finished word's next step is the word ladder (starl3xx, 2026-12-23)", () => {
+  const up = [true, true, true, true, true];
+  const done = (w: string, o: Partial<OwnedWord> = {}) => word(w, { staked: true, upper: up, ...o });
+  const ladder = { ...base, maxPrestigeLevel: 5, prestigeProb: (level: number, pity: number) => prestigeSuccessProbability(pity, level), tierOf: wordTier };
+  const ascends = (i: Partial<Parameters<typeof nextSteps>[0]>) => nextSteps({ ...ladder, words: [], ...i }).filter((s) => s.kind === "ascend");
+
+  it("offers one word: the best odds on its next try, then the rarest", () => {
+    // 30% after no miss at Gilded 2, 40% for a plain UPPERCASE word, 45% at Gilded 1 after a miss.
+    expect(ascends({ words: [done("CRANE", { prestigeLevel: 2 }), done("STORE"), done("FRESH", { prestigeLevel: 1, prestigePity: 1 })] })).toEqual([
+      { kind: "ascend", word: "FRESH", level: 2, odds: prestigeSuccessProbability(1, 1) },
+    ]);
+    expect(ascends({ words: [done("CRANE"), done("FIZZY")] })).toMatchObject([{ word: "FIZZY", level: 1 }]);
+  });
+
+  it("only for a word that can try: staked, all UPPERCASE, below the top, this wallet's, not for sale, no try to finish", () => {
+    expect(ascends({ words: [word("CRANE", { upper: up })] })).toEqual([]);
+    expect(ascends({ words: [done("CRANE", { upper: [true, true, true, true, false] })] })).toEqual([]);
+    expect(ascends({ words: [done("CRANE", { prestigeLevel: 5 })] })).toEqual([]);
+    expect(ascends({ words: [done("CRANE", { mine: false })] })).toEqual([]);
+    expect(ascends({ words: [done("CRANE")], forSale: new Set(["CRANE"]) })).toEqual([]);
+    expect(ascends({ words: [done("CRANE")], unfinishedAscents: new Set(["CRANE"]) })).toEqual([]);
+    expect(ascends({ words: [done("CRANE")], maxPrestigeLevel: 0 })).toEqual([]); // the ladder isn't read, or is off
+  });
+
+  it("comes after staking and spelling, and before rolling", () => {
+    const steps = nextSteps({ ...ladder, lower: counts("STORE"), pool: ["STORE"], words: [word("PIXEL"), done("CRANE"), word("AGLOW", { staked: true })] });
+    expect(steps.map((s) => s.kind)).toEqual(["stake", "spell", "ascend", "roll", "roll"]);
   });
 });

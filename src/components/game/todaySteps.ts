@@ -11,12 +11,16 @@
  */
 import type { OwnedWord } from "./state";
 import { claimCase, spellableNow } from "./state";
+import type { Tier } from "@/lib/economy";
+import { rarestFirstBy } from "@/lib/market/deals";
 
 export type NextStep =
   | { kind: "rewards"; amount: number }
   | { kind: "stake"; word: string; earns: boolean }
   /** `cases`: each letter's case for the claim (claimCase: UPPERCASE first; any mix, decisions.md #17). */
   | { kind: "spell"; word: string; cases: boolean[] }
+  /** `level`: the stage a hit reaches (stageName names it); `odds`: this try's. */
+  | { kind: "ascend"; word: string; level: number; odds: number }
   | { kind: "roll"; word: string; pos: number; letter: string; odds: number }
   | { kind: "start" };
 
@@ -52,6 +56,12 @@ export interface NextStepsInput {
    * the words to claim, ahead of the ones with more UPPERCASE letters.
    */
   wished?: ReadonlySet<string> | null;
+  /** The word ladder's top stage (0 or absent: no ladder to offer), a try's odds, and the game's tiers. */
+  maxPrestigeLevel?: number;
+  prestigeProb?: (level: number, pity: number) => number;
+  tierOf?: (word: string) => Tier;
+  /** Words with a paid try to finish: the mailbox offers that ("Finish"), so no new try is offered. */
+  unfinishedAscents?: ReadonlySet<string>;
 }
 
 /** Most items per kind, so the card stays a short list and not the whole bag. */
@@ -83,6 +93,19 @@ export function nextSteps(i: NextStepsInput): NextStep[] {
     .map((word) => ({ word, cases: claimCase(word, i.upper) }))
     .sort((a, b) => wished(b.word) - wished(a.word) || raised(b.cases) - raised(a.cases)); // stable: dictionary order within a count
   for (const s of spells.slice(0, MAX.spell)) steps.push({ kind: "spell", ...s });
+
+  // One finished word to take up the ladder (starl3xx, 2026-12-23: a word left this list once it was
+  // staked and UPPERCASE, just when it can ascend): the best odds on its next try, then the rarest.
+  // It comes before the rolls, or the rows shown first would seldom reach it.
+  const { maxPrestigeLevel: top = 0, prestigeProb, tierOf } = i;
+  if (prestigeProb) {
+    const rarest = tierOf ? rarestFirstBy(tierOf) : () => 0;
+    const [best] = mine
+      .filter((w) => w.staked && w.upper.every(Boolean) && w.prestigeLevel < top && !i.unfinishedAscents?.has(w.word))
+      .map((w) => ({ word: w.word, level: w.prestigeLevel + 1, odds: prestigeProb(w.prestigeLevel, w.prestigePity) }))
+      .sort((a, b) => b.odds - a.odds || rarest(a.word, b.word));
+    if (best) steps.push({ kind: "ascend", ...best });
+  }
 
   // Letters to raise inside words: staked words first (they earn once fully UPPERCASE), then the
   // closest to done. In each word, the lowercase letter with the best odds (pity is per letter).

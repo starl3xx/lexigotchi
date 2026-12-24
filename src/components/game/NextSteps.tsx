@@ -16,6 +16,7 @@ import { useTierOf } from "./useRarity";
 import { useWishlist } from "./useWishlist";
 import { useOpenWord } from "./useDictionary";
 import { claimAction } from "@/lib/claimFee";
+import { stageName } from "@/lib/ascension";
 import { nextFaceMilestoneNudge, nextHoloMilestoneNudge } from "@/lib/nearMiss";
 
 /** Rows shown before "Show more": a list of five read as a to-do list, not a nudge. */
@@ -53,11 +54,17 @@ export function NextSteps() {
     pool,
     forSale: forSaleSet,
     wished: wishes.set,
+    maxPrestigeLevel: g.maxPrestigeLevel,
+    prestigeProb: g.prestigeProb,
+    tierOf,
+    unfinishedAscents: g.unfinishedAscents,
   }).filter((s) => !(s.kind === "stake" && s.word === stagedStake) && s.kind !== "start");
   const faceNudge = nextFaceMilestoneNudge(state.wordsSpelled);
-  const holoNudge = faceNudge ? null : nextHoloMilestoneNudge(state.words, tierOf, forSaleSet);
-  if (steps.length === 0 && !faceNudge && !holoNudge) return null;
   const visible = all ? steps : steps.slice(0, SHOWN);
+  // Not twice: when a row on screen already offers this word's try, the line under the list is left out.
+  const holo = faceNudge ? null : nextHoloMilestoneNudge(state.words, tierOf, forSaleSet);
+  const holoNudge = visible.some((s) => s.kind === "ascend" && s.word === holo?.word) ? null : holo;
+  if (steps.length === 0 && !faceNudge && !holoNudge) return null;
   const hidden = steps.length - visible.length;
 
   const roll = g.price("roll");
@@ -92,6 +99,12 @@ export function NextSteps() {
                   Get $WORD
                 </Button>
               ))}
+            {/* No price here: it spends nothing. The ascend sheet shows the cost before a try. */}
+            {s.kind === "ascend" && (
+              <Button size="sm" variant="gold" onClick={() => g.openSheet({ kind: "ascend", word: s.word })}>
+                Ascend
+              </Button>
+            )}
             {s.kind === "roll" &&
               (g.canAfford(roll) ? (
                 <Button size="sm" variant="gold" onClick={() => g.openSheet({ kind: "roll", target: { kind: "word", word: s.word, pos: s.pos } })}>
@@ -146,7 +159,7 @@ export function NextSteps() {
 
 function keyOf(s: NextStep): string {
   if (s.kind === "spell") return `spell:${s.word}`;
-  return s.kind === "stake" || s.kind === "roll" ? `${s.kind}:${s.word}` : s.kind;
+  return s.kind === "stake" || s.kind === "roll" || s.kind === "ascend" ? `${s.kind}:${s.word}` : s.kind;
 }
 
 /** One step: an icon, what to do and why, and the button that does it. */
@@ -230,6 +243,15 @@ function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => vo
           ),
       };
     }
+    case "ascend":
+      return {
+        icon: <EngravedMark kind="star" size={20} className="text-ink" />,
+        text: (
+          <>
+            Ascend {wordLink(s.word)} to {stageName(s.level)}: {Math.round(s.odds * 100)}% odds.
+          </>
+        ),
+      };
     case "roll":
       return {
         icon: <EngravedMark kind="crown" size={20} className="text-ink" />,
