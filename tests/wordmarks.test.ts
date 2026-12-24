@@ -20,6 +20,7 @@ const EMPTY_FACTS: WordmarkFacts = {
   proofreader: false,
   lexiOg: false,
   wordsOwned: 0,
+  distinctStartLetters: 0,
   hasClaimedWord: false,
   distinctLettersHeld: 0,
   hasGrailLetter: false,
@@ -73,6 +74,7 @@ describe("Wordmarks catalog & evaluator", () => {
       proofreader: true,
       lexiOg: true,
       wordsOwned: 500,
+      distinctStartLetters: 18,
       hasClaimedWord: true,
       distinctLettersHeld: 26,
       hasGrailLetter: true,
@@ -98,20 +100,46 @@ describe("Wordmarks catalog & evaluator", () => {
   });
 
   it("steps leveled Wordmarks cleanly across tiers I, II, and III", () => {
-    const at5 = evaluateWordmarks({ ...EMPTY_FACTS, wordsOwned: 5, bestWakeStreak: 7 });
+    const at5 = evaluateWordmarks({
+      ...EMPTY_FACTS,
+      wordsOwned: 5,
+      distinctStartLetters: 5,
+      bestWakeStreak: 7,
+    });
     expect(at5.find((w) => w.id === "archivist")?.tier).toBe(1);
     expect(at5.find((w) => w.id === "archivist")?.progress).toEqual({ current: 5, target: 15, label: "5/15" });
+    expect(at5.find((w) => w.id === "lexicographer")?.tier).toBe(1);
+    expect(at5.find((w) => w.id === "lexicographer")?.progress).toEqual({ current: 5, target: 10, label: "5/10" });
     expect(at5.find((w) => w.id === "clockwork")?.tier).toBe(1);
     expect(at5.find((w) => w.id === "clockwork")?.progress).toEqual({ current: 7, target: 30, label: "7/30d" });
 
-    const at44 = evaluateWordmarks({ ...EMPTY_FACTS, wordsOwned: LEXICOGRAPHER_THRESHOLDS[0], bestWakeStreak: 30 });
-    expect(at44.find((w) => w.id === "archivist")?.tier).toBe(2);
-    expect(at44.find((w) => w.id === "lexicographer")?.tier).toBe(1);
-    expect(at44.find((w) => w.id === "clockwork")?.tier).toBe(2);
+    // Owning many words starting with the same letter unlocks Archivist without unlocking Lexicographer
+    const stackedS = evaluateWordmarks({
+      ...EMPTY_FACTS,
+      wordsOwned: 50,
+      distinctStartLetters: 1,
+      bestWakeStreak: 30,
+    });
+    expect(stackedS.find((w) => w.id === "archivist")?.tier).toBe(3);
+    expect(stackedS.find((w) => w.id === "lexicographer")?.tier).toBe(0);
+    expect(stackedS.find((w) => w.id === "lexicographer")?.progress).toEqual({ current: 1, target: 5, label: "1/5" });
+    expect(stackedS.find((w) => w.id === "clockwork")?.tier).toBe(2);
 
-    const at220 = evaluateWordmarks({ ...EMPTY_FACTS, wordsOwned: LEXICOGRAPHER_THRESHOLDS[1] });
-    expect(at220.find((w) => w.id === "lexicographer")?.tier).toBe(2);
-    expect(at220.find((w) => w.id === "archivist")?.tier).toBe(3);
+    const at10 = evaluateWordmarks({
+      ...EMPTY_FACTS,
+      wordsOwned: 12,
+      distinctStartLetters: LEXICOGRAPHER_THRESHOLDS[1],
+    });
+    expect(at10.find((w) => w.id === "lexicographer")?.tier).toBe(2);
+    expect(at10.find((w) => w.id === "lexicographer")?.progress).toEqual({ current: 10, target: 18, label: "10/18" });
+
+    const at18 = evaluateWordmarks({
+      ...EMPTY_FACTS,
+      wordsOwned: 18,
+      distinctStartLetters: LEXICOGRAPHER_THRESHOLDS[2],
+    });
+    expect(at18.find((w) => w.id === "lexicographer")?.tier).toBe(3);
+    expect(at18.find((w) => w.id === "lexicographer")?.progress).toBeUndefined();
   });
 
   it("ratchets persisted unlocks monotonically and never downgrades on sell/dissolve", () => {
