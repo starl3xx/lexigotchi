@@ -76,7 +76,7 @@ export function NextSteps() {
       {visible.length > 0 && (
       <ul className="divide-y-2 divide-ink/10">
         {visible.map((s, i) => (
-          <Row key={keyOf(s)} step={s} openWord={openWord} reveal={i >= SHOWN ? i - SHOWN : undefined}>
+          <Row key={keyOf(s)} step={s} openWord={openWord} openSpell={() => g.nav("claim")} reveal={i >= SHOWN ? i - SHOWN : undefined}>
             {/* "Collect", never "Claim" (claiming is spelling a word); teal, as care and growth are */}
             {s.kind === "rewards" && (
               <Button size="sm" variant="teal" onClick={g.claimEarnings}>
@@ -166,15 +166,17 @@ function keyOf(s: NextStep): string {
 function Row({
   step,
   openWord,
+  openSpell,
   reveal,
   children,
 }: {
   step: NextStep;
   openWord: (word: string, cases?: boolean[]) => void;
+  openSpell: () => void;
   reveal?: number;
   children: ReactNode;
 }) {
-  const { icon, text } = describe(step, openWord);
+  const { icon, text } = describe(step, openWord, openSpell);
   return (
     // Rows revealed by "Show more" slide in one after another (globals.css, .row-in).
     <li
@@ -190,7 +192,7 @@ function Row({
   );
 }
 
-function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => void): { icon: ReactNode; text: ReactNode } {
+function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => void, openSpell: () => void): { icon: ReactNode; text: ReactNode } {
   const wordLink = (word: string, cases?: boolean[]) => (
     <button
       type="button"
@@ -221,26 +223,25 @@ function describe(s: NextStep, openWord: (word: string, cases?: boolean[]) => vo
         ),
       };
     case "spell": {
-      // A claim may mix cases (decisions.md #17); say how many of its letters go in raised.
-      const raised = s.cases.filter(Boolean).length;
+      const raised = s.cases.every(Boolean);
       return {
         icon: <GameIcon name="spell" size={20} />,
-        text:
-          raised === 5 ? (
-            <>
-              You can spell {wordLink(s.word, s.cases)} with your UPPERCASE letters. It earns $WORD
-              from day one once staked.
-            </>
-          ) : raised > 0 ? (
-            <>
-              You can spell {wordLink(s.word, s.cases)} with your letters, {raised} of them
-              UPPERCASE.
-            </>
-          ) : (
-            <>
-              You can spell {wordLink(s.word, s.cases)} with your letters.
-            </>
-          ),
+        text: (
+          <>
+            You can spell {wordLink(s.word, s.cases)}
+            {s.others > 0 && (
+              <>
+                {" "}
+                and{" "}
+                <button type="button" onClick={openSpell} className="font-medium text-ink underline underline-offset-2">
+                  {s.others.toLocaleString("en-US")} other {s.others === 1 ? "word" : "words"}
+                </button>
+              </>
+            )}{" "}
+            with your letters.
+            {raised && <> {s.word} would be all UPPERCASE, so it earns $WORD from day one once staked.</>}
+          </>
+        ),
       };
     }
     case "ascend":

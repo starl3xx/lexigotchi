@@ -17,8 +17,9 @@ import { rarestFirstBy } from "@/lib/market/deals";
 export type NextStep =
   | { kind: "rewards"; amount: number }
   | { kind: "stake"; word: string; earns: boolean }
-  /** `cases`: each letter's case for the claim (claimCase: UPPERCASE first; any mix, decisions.md #17). */
-  | { kind: "spell"; word: string; cases: boolean[] }
+  /** `cases`: each letter's case for the claim (claimCase: UPPERCASE first; any mix, decisions.md #17).
+   *  `others`: how many more words the letters spell, each on its own. */
+  | { kind: "spell"; word: string; cases: boolean[]; others: number }
   /** `level`: the stage a hit reaches (stageName names it); `odds`: this try's. */
   | { kind: "ascend"; word: string; level: number; odds: number }
   | { kind: "roll"; word: string; pos: number; letter: string; odds: number }
@@ -65,7 +66,7 @@ export interface NextStepsInput {
 }
 
 /** Most items per kind, so the card stays a short list and not the whole bag. */
-const MAX = { stake: 3, spell: 2, roll: 2 } as const;
+const MAX = { stake: 3, roll: 2 } as const;
 
 export function nextSteps(i: NextStepsInput): NextStep[] {
   const steps: NextStep[] = [];
@@ -92,7 +93,8 @@ export function nextSteps(i: NextStepsInput): NextStep[] {
   const spells = spellableNow(i.lower, i.upper, offered, Infinity, i.pool)
     .map((word) => ({ word, cases: claimCase(word, i.upper) }))
     .sort((a, b) => wished(b.word) - wished(a.word) || raised(b.cases) - raised(a.cases)); // stable: dictionary order within a count
-  for (const s of spells.slice(0, MAX.spell)) steps.push({ kind: "spell", ...s });
+  // One row names the best word and counts the rest (starl3xx, 2026-12-23): two rows said the same thing.
+  if (spells.length > 0) steps.push({ kind: "spell", ...spells[0], others: spells.length - 1 });
 
   // One finished word to take up the ladder (starl3xx, 2026-12-23: a word left this list once it was
   // staked and UPPERCASE, just when it can ascend): the best odds on its next try, then the rarest.
