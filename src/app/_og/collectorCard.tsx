@@ -779,9 +779,11 @@ export function renderCollectorCardElement({
 
   const theme = resolveTheme(cfg.finish, leadCard?.tier);
   const cardGround: "light" | "dark" = cfg.finish === "night" ? "dark" : "light";
-  const padX = s(isSquare ? 34 : 38);
-  const padY = s(isSquare ? 32 : isTall ? 32 : 22);
-  const innerPadX = s(isSquare ? 26 : 24);
+  const padX = s(isSquare ? 28 : 28);
+  const padY = s(isSquare ? 26 : isTall ? 24 : 18);
+  const innerPadX = s(isSquare ? 26 : isTall ? 26 : 24);
+  const innerPadTop = s(isSquare ? 22 : isTall ? 20 : 16);
+  const innerPadBottom = s(isSquare ? 18 : isTall ? 16 : 14);
   const innerW = width - padX * 2 - innerPadX * 2 - s(8);
 
   const displayName = data.face?.username ? `@${data.face.username}` : shortAddr(data.account);
@@ -817,8 +819,16 @@ export function renderCollectorCardElement({
     }
   }
 
-  const showVitals = cfg.layout === "hero" || cfg.layout === "ledger";
-  const compactLegend = isSquare || cfg.layout === "hero";
+  // Show Collector Vitals strip inside the Ledger whenever vertical space invites rich stats:
+  // always in Hero & Ledger, and in Showcase on 1.91:1 / 1:1 when the A–Z strip isn't also enabled.
+  const showVitals =
+    cfg.layout === "hero" ||
+    cfg.layout === "ledger" ||
+    (cfg.layout === "showcase" && !cfg.showAz && (cfg.ratio === "1.91:1" || isSquare || cards.length === 2));
+  const showSecondVitalRow = cfg.layout === "ledger" && (isTall || isSquare);
+  const showThirdVitalRow = cfg.layout === "ledger" && isSquare;
+  const compactLegend = isSquare || (cfg.layout === "hero" && cfg.ratio === "1.91:1");
+  const heroSideBySide = cfg.layout === "hero" && cfg.ratio === "1.91:1";
 
   const drawWordCard = (card: TopWordCard, w: number, h: number, hero: boolean) =>
     renderWordCard ? (
@@ -826,6 +836,41 @@ export function renderCollectorCardElement({
     ) : (
       <FallbackWordCard card={card} width={w} height={h} hero={hero} fonts={fonts} />
     );
+
+  const vitalRows = [
+    [
+      { val: fmtPct(data.stats.dailySharePct), lbl: "Daily $WORD share" },
+      {
+        val:
+          data.stats.bestStreak > 0
+            ? `${data.stats.bestStreak} ${data.stats.bestStreak === 1 ? "day" : "days"}`
+            : "0 days",
+        lbl: "Longest wake streak",
+      },
+      {
+        val: data.stats.earliestCardNumber ? `#${data.stats.earliestCardNumber}` : "–",
+        lbl: "Earliest card",
+      },
+    ],
+    ...(showSecondVitalRow
+      ? [
+          [
+            { val: `${data.stats.awake} / ${data.stats.staked}`, lbl: "Staked & awake" },
+            { val: data.stats.spelledAllTime.toLocaleString("en-US"), lbl: "Words spelled all-time" },
+            { val: data.stats.ascendedWords.toLocaleString("en-US"), lbl: "Gilded or Holo" },
+          ],
+        ]
+      : []),
+    ...(showThirdVitalRow
+      ? [
+          [
+            { val: data.stats.bountyWins.toLocaleString("en-US"), lbl: "Weekly bounties won" },
+            { val: data.stats.jackpotWins.toLocaleString("en-US"), lbl: "Jackpots won" },
+            { val: data.stats.casedWords.toLocaleString("en-US"), lbl: "In Collector’s Cases" },
+          ],
+        ]
+      : []),
+  ];
 
   const ledgerNode =
     cfg.showLedger || cfg.showRarity ? (
@@ -844,19 +889,19 @@ export function renderCollectorCardElement({
           <div
             style={{
               display: "flex",
-              flexDirection: cfg.layout === "hero" && !isSquare ? "column" : "row",
-              alignItems: cfg.layout === "hero" && !isSquare ? "flex-start" : "center",
+              flexDirection: heroSideBySide ? "column" : "row",
+              alignItems: heroSideBySide ? "flex-start" : "center",
               justifyContent: "space-between",
-              padding: `${s(isSquare ? 13 : 10)}px ${s(16)}px`,
+              padding: `${s(isSquare ? 15 : isTall ? 13 : 11)}px ${s(18)}px`,
               gap: s(10),
             }}
           >
-            <div style={{ display: "flex", alignItems: "baseline", gap: s(9) }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: s(10) }}>
               <span
                 style={{
                   fontFamily: fonts.serif,
                   fontWeight: 700,
-                  fontSize: s(isSquare ? 40 : 34),
+                  fontSize: s(isSquare ? 44 : isTall ? 40 : 38),
                   lineHeight: 1,
                   color: theme.ink,
                 }}
@@ -867,7 +912,7 @@ export function renderCollectorCardElement({
                 style={{
                   fontFamily: fonts.book,
                   fontWeight: 400,
-                  fontSize: s(17),
+                  fontSize: s(isSquare ? 19 : 18),
                   color: theme.muted,
                 }}
               >
@@ -883,10 +928,10 @@ export function renderCollectorCardElement({
                 background: theme.well,
                 border: `${sf(1.5)}px solid ${theme.rule}`,
                 borderRadius: s(10),
-                padding: `${s(5)}px ${s(11)}px`,
+                padding: `${s(6)}px ${s(12)}px`,
                 fontFamily: fonts.book,
                 fontWeight: 400,
-                fontSize: s(13.5),
+                fontSize: s(isSquare ? 14.5 : 14),
                 color: theme.muted,
               }}
             >
@@ -922,15 +967,15 @@ export function renderCollectorCardElement({
               display: "flex",
               flexDirection: "column",
               borderTop: cfg.showLedger ? `${sf(1.5)}px solid ${theme.rule}` : "none",
-              padding: `${s(8)}px ${s(16)}px ${s(10)}px`,
-              gap: s(7),
+              padding: `${s(isSquare ? 11 : 9)}px ${s(18)}px ${s(isSquare ? 13 : 11)}px`,
+              gap: s(8),
             }}
           >
             <div
               style={{
                 display: "flex",
                 width: "100%",
-                height: s(9),
+                height: s(isSquare ? 11 : 10),
                 borderRadius: 999,
                 overflow: "hidden",
                 background: theme.well,
@@ -959,16 +1004,16 @@ export function renderCollectorCardElement({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                fontSize: s(12.5),
+                fontSize: s(isSquare ? 14 : 13),
                 fontFamily: fonts.book,
                 fontWeight: 400,
                 color: theme.muted,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: s(compactLegend ? 11 : 15) }}>
+              <div style={{ display: "flex", alignItems: "center", gap: s(compactLegend ? 12 : 16) }}>
                 {RARITY_ORDER.map((tier) => (
-                  <div key={tier} style={{ display: "flex", alignItems: "center", gap: s(4) }}>
-                    <OgTierMark tier={tier} size={s(13)} />
+                  <div key={tier} style={{ display: "flex", alignItems: "center", gap: s(5) }}>
+                    <OgTierMark tier={tier} size={s(isSquare ? 14 : 13.5)} />
                     {!compactLegend && <span>{tier}</span>}
                     <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>
                       {rarityMix[tier]}
@@ -984,44 +1029,49 @@ export function renderCollectorCardElement({
         )}
 
         {cfg.showLedger && showVitals && (
-          <div
-            style={{
-              display: "flex",
-              borderTop: `${sf(1.5)}px solid ${theme.rule}`,
-              background: theme.well,
-            }}
-          >
-            {[
-              { val: fmtPct(data.stats.dailySharePct), lbl: "Daily $WORD share" },
-              {
-                val:
-                  data.stats.bestStreak > 0
-                    ? `${data.stats.bestStreak} ${data.stats.bestStreak === 1 ? "day" : "days"}`
-                    : "0 days",
-                lbl: "Longest wake streak",
-              },
-              {
-                val: data.stats.earliestCardNumber ? `#${data.stats.earliestCardNumber}` : "–",
-                lbl: "Earliest card",
-              },
-            ].map((v, i) => (
+          <div style={{ display: "flex", flexDirection: "column", background: theme.well }}>
+            {vitalRows.map((row, rIdx) => (
               <div
-                key={v.lbl}
+                key={rIdx}
                 style={{
                   display: "flex",
-                  flexDirection: "column",
-                  flex: 1,
-                  padding: `${s(8)}px ${s(14)}px`,
-                  borderRight: i < 2 ? `${sf(1.5)}px solid ${theme.rule}` : "none",
-                  gap: s(2),
+                  borderTop: `${sf(1.5)}px solid ${theme.rule}`,
                 }}
               >
-                <span style={{ fontFamily: fonts.bold, fontWeight: 800, fontSize: s(17), color: theme.ink }}>
-                  {v.val}
-                </span>
-                <span style={{ fontFamily: fonts.book, fontWeight: 400, fontSize: s(12), color: theme.muted }}>
-                  {v.lbl}
-                </span>
+                {row.map((v, i) => (
+                  <div
+                    key={v.lbl}
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      flex: 1,
+                      padding: `${s(isSquare ? 11 : 8)}px ${s(16)}px`,
+                      borderRight: i < 2 ? `${sf(1.5)}px solid ${theme.rule}` : "none",
+                      gap: s(2),
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: fonts.bold,
+                        fontWeight: 800,
+                        fontSize: s(isSquare ? 20 : 17.5),
+                        color: theme.ink,
+                      }}
+                    >
+                      {v.val}
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: fonts.book,
+                        fontWeight: 400,
+                        fontSize: s(isSquare ? 13.5 : 12),
+                        color: theme.muted,
+                      }}
+                    >
+                      {v.lbl}
+                    </span>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -1031,7 +1081,19 @@ export function renderCollectorCardElement({
 
   const renderAzMatrix = (singleRow: boolean) => {
     const rows = singleRow ? [alphabet] : [alphabet.slice(0, 13), alphabet.slice(13, 26)];
-    const cellH = s(singleRow ? 26 : isSquare ? 42 : isTall ? 40 : 34);
+    const cellH = s(
+      singleRow
+        ? isSquare
+          ? 34
+          : isTall
+            ? 32
+            : 28
+        : isSquare
+          ? 96
+          : isTall
+            ? 74
+            : 48,
+    );
     return (
       <div
         style={{
@@ -1040,8 +1102,8 @@ export function renderCollectorCardElement({
           background: theme.card,
           border: `${sf(2)}px solid ${theme.ruleStrong}`,
           borderRadius: s(15),
-          padding: `${s(singleRow ? 8 : 11)}px ${s(singleRow ? 13 : 15)}px`,
-          gap: s(6),
+          padding: `${s(singleRow ? 9 : isSquare ? 18 : 14)}px ${s(singleRow ? 14 : 18)}px`,
+          gap: s(singleRow ? 7 : isSquare ? 14 : 10),
           width: "100%",
         }}
       >
@@ -1050,22 +1112,22 @@ export function renderCollectorCardElement({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            fontSize: s(12.5),
+            fontSize: s(singleRow ? 13 : isSquare ? 16 : 14),
             fontFamily: fonts.book,
             fontWeight: 400,
             color: theme.muted,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: s(6) }}>
+          <div style={{ display: "flex", alignItems: "center", gap: s(7) }}>
             <span style={{ fontFamily: fonts.bold, fontWeight: 800, color: theme.ink }}>Alphabet</span>
             <RoundDot color={theme.muted} size={s(4)} />
             <span>{alphaHeld} / 26 held</span>
           </div>
           <span>{grailHeld} / 5 Grail letters (J K Q X Z)</span>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: s(5) }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: s(singleRow ? 5 : isSquare ? 9 : 7) }}>
           {rows.map((row, rIdx) => (
-            <div key={rIdx} style={{ display: "flex", gap: s(singleRow ? 3 : 5), width: "100%" }}>
+            <div key={rIdx} style={{ display: "flex", gap: s(singleRow ? 3 : isSquare ? 7 : 6), width: "100%" }}>
               {row.map((lvl, cIdx) => {
                 const idx = singleRow ? cIdx : rIdx * 13 + cIdx;
                 const ch = String.fromCharCode(65 + idx);
@@ -1080,7 +1142,7 @@ export function renderCollectorCardElement({
                       position: "relative",
                       flex: 1,
                       height: cellH,
-                      borderRadius: s(singleRow ? 6 : 8),
+                      borderRadius: s(singleRow ? 6 : isSquare ? 11 : 9),
                       border: isUpper
                         ? `${sf(1.5)}px solid #d69d2c`
                         : isHeld
@@ -1093,7 +1155,7 @@ export function renderCollectorCardElement({
                       justifyContent: "center",
                       fontFamily: fonts.bold,
                       fontWeight: 800,
-                      fontSize: s(singleRow ? 12.5 : 15.5),
+                      fontSize: s(singleRow ? 13 : isSquare ? 26 : isTall ? 22 : 17.5),
                     }}
                   >
                     <span>{isUpper ? ch : ch.toLowerCase()}</span>
@@ -1102,10 +1164,10 @@ export function renderCollectorCardElement({
                         style={{
                           display: "flex",
                           position: "absolute",
-                          top: s(3),
-                          right: s(3),
-                          width: s(singleRow ? 4 : 5),
-                          height: s(singleRow ? 4 : 5),
+                          top: s(singleRow ? 3 : 5),
+                          right: s(singleRow ? 3 : 5),
+                          width: s(singleRow ? 4 : isSquare ? 7 : 5.5),
+                          height: s(singleRow ? 4 : isSquare ? 7 : 5.5),
                           borderRadius: 999,
                           background: TIER_MARK_COLOR.Mythic,
                         }}
@@ -1117,105 +1179,221 @@ export function renderCollectorCardElement({
             </div>
           ))}
         </div>
+        {!singleRow && (isSquare || isTall) && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: s(18),
+              paddingTop: s(4),
+              fontFamily: fonts.book,
+              fontWeight: 400,
+              fontSize: s(isSquare ? 13.5 : 12.5),
+              color: theme.muted,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: s(6) }}>
+              <div
+                style={{
+                  display: "flex",
+                  width: s(13),
+                  height: s(13),
+                  borderRadius: s(4),
+                  border: `${sf(1.5)}px solid ${theme.ruleStrong}`,
+                  background: theme.card,
+                }}
+              />
+              <span>Lowercase held</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: s(6) }}>
+              <div
+                style={{
+                  display: "flex",
+                  width: s(13),
+                  height: s(13),
+                  borderRadius: s(4),
+                  border: `${sf(1.5)}px solid #d69d2c`,
+                  background: theme.goldSoft,
+                }}
+              />
+              <span>UPPERCASE held</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: s(6) }}>
+              <div
+                style={{
+                  display: "flex",
+                  width: s(8),
+                  height: s(8),
+                  borderRadius: 999,
+                  background: TIER_MARK_COLOR.Mythic,
+                }}
+              />
+              <span>Grail letter</span>
+            </div>
+          </div>
+        )}
       </div>
     );
   };
 
-  // Compute exact 16:9 Showcase card dimensions so real `wordCard` / `SceneFrame` cards sit crisply
-  const showcaseCount = Math.max(1, Math.min(3, cards.length));
-  const showcaseGap = s(14);
-  const maxCardWByRow =
-    showcaseCount === 1
-      ? Math.min(s(500), innerW)
-      : Math.floor((innerW - showcaseGap * (showcaseCount - 1)) / showcaseCount);
-  const maxShowcaseH = s(
-    cfg.ratio === "1.91:1"
-      ? cfg.showAz
-        ? 142
-        : cfg.showLedger || cfg.showRarity
-          ? 188
-          : 290
-      : isTall
-        ? cfg.showAz
-          ? 200
-          : 248
-        : 270,
-  );
-  const showcaseCardW = Math.min(maxCardWByRow, Math.floor((maxShowcaseH * 16) / 9));
-  const showcaseCardH = Math.round((showcaseCardW * 9) / 16);
-
+  const hasLedgerBlock = cfg.showLedger || cfg.showRarity;
   let centerBody: ReactNode;
+
   if (cfg.layout === "hero" && leadCard) {
-    const maxHeroW = isSquare ? Math.min(s(620), innerW) : Math.round(innerW * 0.50);
-    const maxHeroH = s(isSquare ? 340 : isTall ? 340 : 295);
-    const heroW = Math.min(maxHeroW, Math.floor((maxHeroH * 16) / 9));
-    const heroH = Math.round((heroW * 9) / 16);
+    if (heroSideBySide) {
+      // 1.91:1: Full-height 2-column magazine spread
+      const heroW = hasLedgerBlock || cfg.showAz ? Math.min(s(590), Math.round(innerW * 0.54)) : Math.min(s(680), innerW);
+      const heroH = Math.round((heroW * 9) / 16);
+      centerBody = (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: s(20),
+            width: "100%",
+          }}
+        >
+          {drawWordCard(leadCard, heroW, heroH, true)}
+          {(hasLedgerBlock || cfg.showAz) && (
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: s(12), width: "100%" }}>
+              {ledgerNode}
+              {cfg.showAz && renderAzMatrix(true)}
+            </div>
+          )}
+        </div>
+      );
+    } else {
+      // 3:2 & 1:1: Stacked editorial Hero poster filling the full vertical canvas
+      const maxHeroH = s(
+        isSquare
+          ? cfg.showAz
+            ? hasLedgerBlock
+              ? 420
+              : 540
+            : hasLedgerBlock
+              ? 510
+              : 620
+          : cfg.showAz
+            ? hasLedgerBlock
+              ? 280
+              : 400
+            : hasLedgerBlock
+              ? 352
+              : 480,
+      );
+      const heroW = Math.min(innerW - s(16), Math.floor((maxHeroH * 16) / 9));
+      const heroH = Math.round((heroW * 9) / 16);
+      centerBody = (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: s(isSquare ? 18 : 14),
+            width: "100%",
+          }}
+        >
+          {drawWordCard(leadCard, heroW, heroH, true)}
+          {ledgerNode}
+          {cfg.showAz && renderAzMatrix(true)}
+        </div>
+      );
+    }
+  } else if (cfg.layout === "ledger") {
     centerBody = (
       <div
         style={{
           display: "flex",
-          flexDirection: isSquare ? "column" : "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: s(20),
+          flexDirection: "column",
+          gap: s(isSquare ? 22 : isTall ? 18 : 14),
           width: "100%",
         }}
       >
-        {drawWordCard(leadCard, heroW, heroH, true)}
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: s(12), width: "100%" }}>
-          {ledgerNode}
-          {cfg.showAz && renderAzMatrix(true)}
-        </div>
-      </div>
-    );
-  } else if (cfg.layout === "ledger") {
-    centerBody = (
-      <div style={{ display: "flex", flexDirection: "column", gap: s(13), width: "100%" }}>
         {ledgerNode}
         {renderAzMatrix(false)}
       </div>
     );
   } else if (cfg.layout === "folio") {
-    const folioWms = chosenWms.slice(0, 8);
-    const row1 = folioWms.slice(0, 4);
-    const row2 = folioWms.slice(4, 8);
-    const medPx = s(isSquare ? 68 : isTall ? 58 : 48);
+    const maxFolioWms = isSquare && chosenWms.length > 8 ? 12 : 8;
+    const folioWms = chosenWms.slice(0, maxFolioWms);
+    const folioRows: WordmarkState[][] = [];
+    for (let i = 0; i < folioWms.length; i += 4) {
+      folioRows.push(folioWms.slice(i, i + 4));
+    }
+    const medPx = s(
+      isSquare
+        ? folioRows.length >= 3
+          ? 74
+          : 92
+        : isTall
+          ? 70
+          : 54,
+    );
     centerBody = (
-      <div style={{ display: "flex", flexDirection: "column", gap: s(12), width: "100%" }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          gap: s(isSquare ? 16 : 12),
+          width: "100%",
+          height: "100%",
+        }}
+      >
         {ledgerNode}
-        {folioWms.length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: s(10), width: "100%" }}>
-            {[row1, ...(row2.length > 0 ? [row2] : [])].map((row, rIdx) => (
-              <div key={rIdx} style={{ display: "flex", gap: s(10), width: "100%" }}>
-                {row.map((wm) => (
-                  <div
-                    key={wm.id}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      flex: 1,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: s(7),
-                      padding: `${s(isSquare ? 14 : 10)}px ${s(8)}px`,
-                      borderRadius: s(14),
-                      background: theme.card,
-                      border: `${sf(2)}px solid ${theme.ruleStrong}`,
-                    }}
-                  >
-                    <OgMedallion wm={wm} px={medPx} theme={theme} scale={scale} />
-                    <span
+        {folioRows.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: s(isSquare ? 14 : 10), width: "100%" }}>
+            {folioRows.map((row, rIdx) => (
+              <div key={rIdx} style={{ display: "flex", flex: 1, gap: s(isSquare ? 14 : 10), width: "100%" }}>
+                {row.map((wm) => {
+                  const def = WORDMARK_BY_ID[wm.id];
+                  return (
+                    <div
+                      key={wm.id}
                       style={{
-                        fontFamily: fonts.bold,
-                        fontWeight: 800,
-                        fontSize: s(isSquare ? 15 : 13),
-                        color: theme.ink,
+                        display: "flex",
+                        flexDirection: "column",
+                        flex: 1,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: s(isSquare ? 10 : 7),
+                        padding: `${s(isSquare ? 16 : 12)}px ${s(10)}px`,
+                        borderRadius: s(15),
+                        background: theme.card,
+                        border: `${sf(2)}px solid ${theme.ruleStrong}`,
                       }}
                     >
-                      {wordmarkLabel(wm.id, wm.tier)}
-                    </span>
-                  </div>
-                ))}
+                      <OgMedallion wm={wm} px={medPx} theme={theme} scale={scale} />
+                      <span
+                        style={{
+                          fontFamily: fonts.bold,
+                          fontWeight: 800,
+                          fontSize: s(isSquare ? 17 : isTall ? 15.5 : 13.5),
+                          color: theme.ink,
+                        }}
+                      >
+                        {wordmarkLabel(wm.id, wm.tier)}
+                      </span>
+                      {(isSquare || isTall) && def && (
+                        <span
+                          style={{
+                            fontFamily: fonts.book,
+                            fontWeight: 400,
+                            fontSize: s(isSquare ? 12.5 : 11.5),
+                            color: theme.muted,
+                            textAlign: "center",
+                            lineHeight: 1.25,
+                          }}
+                        >
+                          {def.description}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>
@@ -1223,6 +1401,8 @@ export function renderCollectorCardElement({
           <div
             style={{
               display: "flex",
+              flex: 1,
+              alignItems: "center",
               padding: s(24),
               borderRadius: s(14),
               border: `${sf(2)}px dashed ${theme.ruleStrong}`,
@@ -1239,42 +1419,178 @@ export function renderCollectorCardElement({
       </div>
     );
   } else {
+    // 3-Word Showcase: ratio-native geometry so every aspect ratio fills the vertical canvas
+    const showcaseGap = s(14);
+    let showcaseVisual: ReactNode;
+
+    if (cards.length === 0) {
+      showcaseVisual = (
+        <div
+          style={{
+            display: "flex",
+            padding: s(28),
+            borderRadius: s(14),
+            border: `${sf(2)}px dashed ${theme.ruleStrong}`,
+            color: theme.muted,
+            justifyContent: "center",
+            fontFamily: fonts.book,
+            fontWeight: 400,
+            fontSize: s(16),
+          }}
+        >
+          Collecting words on Base
+        </div>
+      );
+    } else if (isTall && cards.length === 3) {
+      // 3:2 Asymmetric 1+2 Spread: Giant Lead Card left + 2 stacked right cards matching exact height!
+      const vGap = s(12);
+      const hGap = s(16);
+      const maxSpreadH = s(
+        cfg.showAz
+          ? hasLedgerBlock
+            ? 306
+            : 420
+          : hasLedgerBlock
+            ? 376
+            : 490,
+      );
+      const maxByWidthH = Math.floor(((innerW - hGap - s(10)) * 9) / 24);
+      const spreadH = Math.min(maxSpreadH, maxByWidthH);
+      const leftW = Math.round((spreadH * 16) / 9);
+      const rightH = Math.floor((spreadH - vGap) / 2);
+      const rightW = Math.round((rightH * 16) / 9);
+      showcaseVisual = (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: hGap,
+            width: "100%",
+          }}
+        >
+          <div style={{ display: "flex" }}>{drawWordCard(cards[0]!, leftW, spreadH, true)}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: vGap }}>
+            <div style={{ display: "flex" }}>{drawWordCard(cards[1]!, rightW, rightH, false)}</div>
+            <div style={{ display: "flex" }}>{drawWordCard(cards[2]!, rightW, rightH, false)}</div>
+          </div>
+        </div>
+      );
+    } else if (isSquare && cards.length === 3) {
+      // 1:1 Pyramid Gallery: Giant Lead Card centered on top + 2 large cards side-by-side below!
+      const rowGap = s(16);
+      const botGap = s(16);
+      const availForCards = s(
+        cfg.showAz
+          ? hasLedgerBlock
+            ? 518
+            : 648
+          : hasLedgerBlock
+            ? 560
+            : 738,
+      );
+      const topH = Math.min(Math.round(availForCards * 0.54), Math.floor(((innerW - s(24)) * 9) / 16));
+      const topW = Math.round((topH * 16) / 9);
+      const maxBotWByRow = Math.floor((innerW - botGap - s(12)) / 2);
+      const maxBotHByBudget = availForCards - topH - rowGap;
+      const botW = Math.min(maxBotWByRow, Math.floor((maxBotHByBudget * 16) / 9));
+      const botH = Math.round((botW * 9) / 16);
+      showcaseVisual = (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: rowGap,
+            width: "100%",
+          }}
+        >
+          <div style={{ display: "flex" }}>{drawWordCard(cards[0]!, topW, topH, true)}</div>
+          <div style={{ display: "flex", justifyContent: "center", gap: botGap, width: "100%" }}>
+            <div style={{ display: "flex" }}>{drawWordCard(cards[1]!, botW, botH, false)}</div>
+            <div style={{ display: "flex" }}>{drawWordCard(cards[2]!, botW, botH, false)}</div>
+          </div>
+        </div>
+      );
+    } else if (isSquare && cards.length === 2) {
+      // 1:1 Two-Card Vertical Gallery
+      const vGap = s(18);
+      const maxEachH = s(cfg.showAz ? (hasLedgerBlock ? 255 : 320) : hasLedgerBlock ? 278 : 360);
+      const cardW = Math.min(innerW - s(24), Math.floor((maxEachH * 16) / 9));
+      const cardH = Math.round((cardW * 9) / 16);
+      showcaseVisual = (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: vGap, width: "100%" }}>
+          {cards.map((card) => (
+            <div key={card.word} style={{ display: "flex" }}>
+              {drawWordCard(card, cardW, cardH, true)}
+            </div>
+          ))}
+        </div>
+      );
+    } else {
+      // 1.91:1 (1-3 cards) or 3:2 / 1:1 with 1-2 cards: full-width proportional horizontal row
+      const count = cards.length;
+      const maxCardWByRow =
+        count === 1
+          ? innerW - s(16)
+          : Math.floor((innerW - showcaseGap * (count - 1) - s(8)) / count);
+      const maxRowH = s(
+        cfg.ratio === "1.91:1"
+          ? cfg.showAz
+            ? hasLedgerBlock
+              ? 166
+              : 262
+            : hasLedgerBlock
+              ? 194
+              : 332
+          : isTall
+            ? cfg.showAz
+              ? hasLedgerBlock
+                ? 240
+                : 340
+              : hasLedgerBlock
+                ? 310
+                : 460
+            : cfg.showAz
+              ? hasLedgerBlock
+                ? 420
+                : 540
+              : hasLedgerBlock
+                ? 500
+                : 620,
+      );
+      const cardW = Math.min(maxCardWByRow, Math.floor((maxRowH * 16) / 9));
+      const cardH = Math.round((cardW * 9) / 16);
+      showcaseVisual = (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            gap: showcaseGap,
+            width: "100%",
+          }}
+        >
+          {cards.map((card) => (
+            <div key={card.word} style={{ display: "flex" }}>
+              {drawWordCard(card, cardW, cardH, count === 1)}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     centerBody = (
-      <div style={{ display: "flex", flexDirection: "column", gap: s(12), width: "100%" }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: s(isSquare ? 16 : isTall ? 15 : 14),
+          width: "100%",
+        }}
+      >
         {ledgerNode}
-        {cards.length > 0 ? (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: showcaseGap,
-              width: "100%",
-            }}
-          >
-            {cards.map((card) => (
-              <div key={card.word} style={{ display: "flex" }}>
-                {drawWordCard(card, showcaseCardW, showcaseCardH, cards.length === 1)}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div
-            style={{
-              display: "flex",
-              padding: s(22),
-              borderRadius: s(14),
-              border: `${sf(2)}px dashed ${theme.ruleStrong}`,
-              color: theme.muted,
-              justifyContent: "center",
-              fontFamily: fonts.book,
-              fontWeight: 400,
-              fontSize: s(16),
-            }}
-          >
-            Collecting words on Base
-          </div>
-        )}
+        {showcaseVisual}
         {cfg.showAz && renderAzMatrix(true)}
       </div>
     );
@@ -1283,6 +1599,8 @@ export function renderCollectorCardElement({
   const footerVisible =
     cfg.layout === "folio" ? cfg.showUrl || cards.length > 0 : cfg.showWm || cfg.showUrl;
   const footerMaxWms = isSquare ? 5 : 6;
+  const pfpPx = s(isSquare ? 64 : isTall ? 58 : 54);
+  const footerMedPx = s(isSquare ? 60 : isTall ? 56 : 50);
 
   return (
     <div
@@ -1322,7 +1640,7 @@ export function renderCollectorCardElement({
           borderRadius: s(26),
           border: `${s(4)}px solid ${theme.border}`,
           background: theme.bg,
-          padding: `${s(isSquare ? 24 : 18)}px ${innerPadX}px ${s(isSquare ? 20 : 16)}px`,
+          padding: `${innerPadTop}px ${innerPadX}px ${innerPadBottom}px`,
           justifyContent: "space-between",
           overflow: "hidden",
         }}
@@ -1357,12 +1675,12 @@ export function renderCollectorCardElement({
               <img
                 src={safePfp}
                 alt=""
-                width={s(52)}
-                height={s(52)}
+                width={pfpPx}
+                height={pfpPx}
                 referrerPolicy="no-referrer"
                 style={{
-                  width: s(52),
-                  height: s(52),
+                  width: pfpPx,
+                  height: pfpPx,
                   borderRadius: 999,
                   border: `${s(3)}px solid ${theme.border}`,
                   objectFit: "cover",
@@ -1372,8 +1690,8 @@ export function renderCollectorCardElement({
               <div
                 style={{
                   display: "flex",
-                  width: s(52),
-                  height: s(52),
+                  width: pfpPx,
+                  height: pfpPx,
                   borderRadius: 999,
                   border: `${s(3)}px solid ${theme.border}`,
                   background: "#84b4ef",
@@ -1382,7 +1700,7 @@ export function renderCollectorCardElement({
                   justifyContent: "center",
                   fontFamily: fonts.bold,
                   fontWeight: 800,
-                  fontSize: s(19),
+                  fontSize: s(isSquare ? 23 : 20),
                 }}
               >
                 {initials}
@@ -1394,7 +1712,7 @@ export function renderCollectorCardElement({
                   style={{
                     fontFamily: fonts.bold,
                     fontWeight: 800,
-                    fontSize: s(25),
+                    fontSize: s(isSquare ? 31 : isTall ? 28 : 26),
                     color: theme.ink,
                     lineHeight: 1.1,
                   }}
@@ -1407,17 +1725,17 @@ export function renderCollectorCardElement({
                       display: "flex",
                       alignItems: "center",
                       gap: s(7),
-                      padding: `${s(3)}px ${s(11)}px ${s(3)}px ${s(5)}px`,
+                      padding: `${s(3)}px ${s(12)}px ${s(3)}px ${s(5)}px`,
                       borderRadius: 999,
                       border: `${sf(2)}px solid ${theme.ruleStrong}`,
                       background: theme.card,
                       fontFamily: fonts.bold,
                       fontWeight: 800,
-                      fontSize: s(14),
+                      fontSize: s(isSquare ? 15.5 : 14.5),
                       color: theme.ink,
                     }}
                   >
-                    <OgMedallion wm={pinnedState} px={s(23)} theme={theme} scale={scale} showPips={false} />
+                    <OgMedallion wm={pinnedState} px={s(isSquare ? 26 : 24)} theme={theme} scale={scale} showPips={false} />
                     <span>{wordmarkLabel(pinnedState.id, pinnedState.tier)}</span>
                   </div>
                 )}
@@ -1429,7 +1747,7 @@ export function renderCollectorCardElement({
                   gap: s(8),
                   fontFamily: fonts.book,
                   fontWeight: 400,
-                  fontSize: s(14.5),
+                  fontSize: s(isSquare ? 16.5 : isTall ? 15.5 : 14.5),
                   color: theme.muted,
                 }}
               >
@@ -1498,9 +1816,9 @@ export function renderCollectorCardElement({
             display: "flex",
             flex: 1,
             width: "100%",
-            alignItems: "center",
+            alignItems: cfg.layout === "folio" ? "stretch" : "center",
             justifyContent: "center",
-            padding: `${s(8)}px 0`,
+            padding: `${s(isSquare ? 12 : 10)}px 0`,
           }}
         >
           {centerBody}
@@ -1514,7 +1832,8 @@ export function renderCollectorCardElement({
               alignItems: "center",
               justifyContent: "space-between",
               width: "100%",
-              paddingTop: s(10),
+              paddingTop: s(isSquare ? 14 : 11),
+              paddingBottom: s(4),
               borderTop: `${sf(2)}px dashed ${theme.ruleStrong}`,
               gap: s(12),
             }}
@@ -1527,7 +1846,7 @@ export function renderCollectorCardElement({
                   gap: s(8),
                   fontFamily: fonts.bold,
                   fontWeight: 800,
-                  fontSize: s(14.5),
+                  fontSize: s(isSquare ? 16 : 14.5),
                   color: theme.muted,
                 }}
               >
@@ -1536,15 +1855,15 @@ export function renderCollectorCardElement({
                 )}
               </div>
             ) : cfg.showWm ? (
-              <div style={{ display: "flex", alignItems: "center", gap: s(10) }}>
+              <div style={{ display: "flex", alignItems: "center", gap: s(12) }}>
                 {chosenWms.slice(0, footerMaxWms).map((wm) => (
-                  <OgMedallion key={wm.id} wm={wm} px={s(40)} theme={theme} scale={scale} />
+                  <OgMedallion key={wm.id} wm={wm} px={footerMedPx} theme={theme} scale={scale} />
                 ))}
                 <span
                   style={{
                     fontFamily: fonts.bold,
                     fontWeight: 800,
-                    fontSize: s(14.5),
+                    fontSize: s(isSquare ? 16.5 : 15.5),
                     color: theme.muted,
                     marginLeft: s(4),
                   }}
@@ -1561,7 +1880,7 @@ export function renderCollectorCardElement({
                 style={{
                   fontFamily: fonts.bold,
                   fontWeight: 800,
-                  fontSize: s(15.5),
+                  fontSize: s(isSquare ? 17 : 16),
                   color: theme.muted,
                 }}
               >
