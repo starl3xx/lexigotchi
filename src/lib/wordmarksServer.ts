@@ -404,6 +404,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
   let earliestCardNumber: number | null = null;
 
   const distinctLetters = new Set<number>();
+  const distinctStartLetters = new Set<number>();
   const cardCandidates: TopWordCard[] = [];
   const cardByWord = new Map<string, TopWordCard>();
 
@@ -429,6 +430,8 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       w.upper && w.upper.length === 5
         ? w.upper
         : Array.from({ length: 5 }, (_, i) => i < w.raised);
+    const startIdx = w.word.toUpperCase().charCodeAt(0) - 65;
+    if (startIdx >= 0 && startIdx < 26) distinctStartLetters.add(startIdx);
     for (let i = 0; i < w.word.length; i++) {
       const idx = w.word.charCodeAt(i) - 65;
       if (idx >= 0 && idx < 26) {
@@ -560,6 +563,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
     proofreader: dbFacts.betaRows.length > 0 || seenBeforeLaunch,
     lexiOg: launchWeekOnchainAction,
     wordsOwned: ownedWords.length,
+    distinctStartLetters: distinctStartLetters.size,
     hasClaimedWord: hasClaimedWordEver,
     distinctLettersHeld: distinctLetters.size,
     hasGrailLetter,

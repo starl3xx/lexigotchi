@@ -108,6 +108,7 @@ export function usePlayerCollector(address: string | null | undefined): {
     if (state.chainBacked) return null;
     void practicePinTick;
     const distinctLetters = new Set<number>();
+    const distinctStartLetters = new Set<number>();
     const alphabet: AlphabetCoverage = Array.from({ length: 26 }, () => 0);
     let hasUpper = false;
     for (let i = 0; i < 26; i++) {
@@ -144,6 +145,8 @@ export function usePlayerCollector(address: string | null | undefined): {
           if (w.upper.length === 5 && w.upper.every(Boolean)) earningAwake += 1;
         }
       }
+      const startCi = w.word.toUpperCase().charCodeAt(0) - 65;
+      if (startCi >= 0 && startCi < 26) distinctStartLetters.add(startCi);
       for (let pos = 0; pos < w.word.length; pos++) {
         const ci = w.word.charCodeAt(pos) - 65;
         if (ci >= 0 && ci < 26) {
@@ -180,6 +183,7 @@ export function usePlayerCollector(address: string | null | undefined): {
       proofreader: false,
       lexiOg: false,
       wordsOwned: state.words.length,
+      distinctStartLetters: distinctStartLetters.size,
       hasClaimedWord: state.words.length > 0,
       distinctLettersHeld: distinctLetters.size,
       hasGrailLetter: hasGrail,

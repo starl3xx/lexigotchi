@@ -75,13 +75,10 @@ export interface WordmarkDef {
   readonly progressUnit?: string;
 }
 
-/** Dictionary size used for Lexicographer 1% / 5% / 10% thresholds (v3 pool). */
+/** Dictionary size used for Collector Dictionary % (v3 pool). */
 export const WORDMARK_DICTIONARY_SIZE = 4_382;
-export const LEXICOGRAPHER_THRESHOLDS: readonly [number, number, number] = [
-  Math.ceil(WORDMARK_DICTIONARY_SIZE * 0.01), // 44 words (1%)
-  Math.ceil(WORDMARK_DICTIONARY_SIZE * 0.05), // 220 words (5%)
-  Math.ceil(WORDMARK_DICTIONARY_SIZE * 0.1), // 439 words (10%)
-];
+/** Distinct starting-letter thresholds for Lexicographer I / II / III. */
+export const LEXICOGRAPHER_THRESHOLDS: readonly [number, number, number] = [5, 10, 18];
 
 /** Five rarest letters (0-indexed A=0..Z=25): q=16, x=23, z=25, j=9, k=10. */
 export const GRAIL_LETTER_INDICES: ReadonlySet<number> = new Set([9, 10, 16, 23, 25]);
@@ -142,9 +139,9 @@ export const WORDMARKS: readonly WordmarkDef[] = [
     category: "Collection",
     icon: "ribbon",
     color: "#2f6fe0",
-    description: "Own 1% / 5% / 10%+ of the 4,382-word Dictionary",
+    description: "Own words starting with 5 / 10 / 18 different letters",
     tiers: LEXICOGRAPHER_THRESHOLDS,
-    progressUnit: "words",
+    progressUnit: "letters",
   },
   {
     id: "grail-chaser",
@@ -319,6 +316,7 @@ export interface WordmarkFacts {
   proofreader: boolean;
   lexiOg: boolean;
   wordsOwned: number;
+  distinctStartLetters: number;
   hasClaimedWord: boolean;
   distinctLettersHeld: number;
   hasGrailLetter: boolean;
@@ -384,7 +382,7 @@ export function evaluateWordmarks(
     "lexi-og": facts.lexiOg ? 1 : 0,
     spellbound: facts.hasClaimedWord || facts.wordsOwned > 0 ? 1 : 0,
     archivist: tierForCount(facts.wordsOwned, [5, 15, 50]),
-    lexicographer: tierForCount(facts.wordsOwned, LEXICOGRAPHER_THRESHOLDS),
+    lexicographer: tierForCount(facts.distinctStartLetters, LEXICOGRAPHER_THRESHOLDS),
     "grail-chaser": facts.hasGrailLetter ? 1 : 0,
     pangram: facts.distinctLettersHeld >= 26 ? 1 : 0,
     mythicmaxxer: facts.hasMythic ? 1 : 0,
@@ -412,7 +410,7 @@ export function evaluateWordmarks(
     if (def.id === "archivist" && def.tiers) {
       progress = progressForLeveled(facts.wordsOwned, tier, def.tiers, def.progressUnit);
     } else if (def.id === "lexicographer" && def.tiers) {
-      progress = progressForLeveled(facts.wordsOwned, tier, def.tiers, def.progressUnit);
+      progress = progressForLeveled(facts.distinctStartLetters, tier, def.tiers, def.progressUnit);
     } else if (def.id === "clockwork" && def.tiers) {
       progress = progressForLeveled(facts.bestWakeStreak, tier, def.tiers, def.progressUnit);
     } else if (def.id === "pangram") {
