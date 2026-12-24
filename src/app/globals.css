@@ -3446,13 +3446,16 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   transition: transform 240ms cubic-bezier(0.34, 1.25, 0.64, 1);
 }
 
-/* #7a: Instant Collector's Tabletop tooltips */
-.tt-bubble {
-  position: absolute;
-  z-index: 60;
+/* #7a: Instant Collector's Tabletop tooltips (viewport top-layer portal, never clipped by cards/sheets) */
+.tt-bubble.tt-floating {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  z-index: 80;
   pointer-events: none;
   width: max-content;
-  max-width: min(240px, 78vw);
+  max-width: min(240px, calc(100vw - 16px));
   white-space: normal;
   text-align: center;
   padding: 5px 10px;
@@ -3466,126 +3469,74 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   box-shadow: 0 3px 0 var(--shadow-ink);
   opacity: 0;
   visibility: hidden;
-  transition:
-    opacity 130ms ease,
-    visibility 130ms ease,
-    transform 170ms cubic-bezier(0.34, 1.35, 0.64, 1);
 }
-.tt-bubble[data-side="top"] {
-  bottom: calc(100% + 8px);
+.tt-bubble.tt-floating:popover-open {
+  display: block;
 }
-.tt-bubble[data-side="top"][data-align="center"] {
-  left: 50%;
-  transform: translateX(-50%) translateY(4px) scale(0.96);
-}
-.tt-bubble[data-side="top"][data-align="start"] {
-  left: 0;
-  text-align: left;
-  transform: translateY(4px) scale(0.96);
-}
-.tt-bubble[data-side="top"][data-align="end"] {
-  right: 0;
-  text-align: left;
-  transform: translateY(4px) scale(0.96);
-}
-.tt-bubble[data-side="bottom"] {
-  top: calc(100% + 8px);
-}
-.tt-bubble[data-side="bottom"][data-align="center"] {
-  left: 50%;
-  transform: translateX(-50%) translateY(-4px) scale(0.96);
-}
-.tt-bubble[data-side="bottom"][data-align="start"] {
-  left: 0;
-  text-align: left;
-  transform: translateY(-4px) scale(0.96);
-}
-.tt-bubble[data-side="bottom"][data-align="end"] {
-  right: 0;
-  text-align: left;
-  transform: translateY(-4px) scale(0.96);
-}
-.tt-bubble[data-side="right"] {
-  left: calc(100% + 10px);
-  top: 50%;
-  text-align: left;
-  transform: translateY(-50%) translateX(-4px) scale(0.96);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .tt-host:hover > .tt-bubble[data-side="top"][data-align="center"],
-  .tt-host:hover > .tt-bubble[data-side="bottom"][data-align="center"] {
-    opacity: 1;
-    visibility: visible;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
-  .tt-host:hover > .tt-bubble[data-side="top"][data-align="start"],
-  .tt-host:hover > .tt-bubble[data-side="top"][data-align="end"],
-  .tt-host:hover > .tt-bubble[data-side="bottom"][data-align="start"],
-  .tt-host:hover > .tt-bubble[data-side="bottom"][data-align="end"] {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0) scale(1);
-  }
-  .tt-host:hover > .tt-bubble[data-side="right"] {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(-50%) translateX(0) scale(1);
+@supports not selector(:popover-open) {
+  .tt-bubble.tt-floating {
+    display: block;
   }
 }
-.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="center"],
-.tt-host:has(:focus-visible) > .tt-bubble[data-side="bottom"][data-align="center"] {
+.tt-bubble.tt-floating[data-ready="true"] {
   opacity: 1;
   visibility: visible;
-  transform: translateX(-50%) translateY(0) scale(1);
+  animation: tt-pop-top 150ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
-.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="start"],
-.tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align="end"],
-.tt-host:has(:focus-visible) > .tt-bubble[data-side="bottom"][data-align="start"],
-.tt-host:has(:focus-visible) > .tt-bubble[data-side="bottom"][data-align="end"] {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0) scale(1);
+.tt-bubble.tt-floating[data-ready="true"][data-side="bottom"] {
+  animation-name: tt-pop-bottom;
 }
-.tt-host:has(:focus-visible) > .tt-bubble[data-side="right"] {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(-50%) translateX(0) scale(1);
+.tt-bubble.tt-floating[data-ready="true"][data-side="right"] {
+  animation-name: tt-pop-right;
+  text-align: left;
 }
-@media (min-width: 640px) {
-  .tt-bubble[data-side="top"][data-align-sm="center"] {
-    left: 50%;
-    right: auto;
-    text-align: center;
-    transform: translateX(-50%) translateY(4px) scale(0.96);
-  }
-  .tt-bubble[data-side="top"][data-align-sm="start"] {
-    left: 0;
-    right: auto;
-    text-align: left;
+.tt-bubble.tt-floating[data-ready="true"][data-side="left"] {
+  animation-name: tt-pop-left;
+  text-align: left;
+}
+@keyframes tt-pop-top {
+  from {
+    opacity: 0;
     transform: translateY(4px) scale(0.96);
   }
-  .tt-bubble[data-side="top"][data-align-sm="end"] {
-    left: auto;
-    right: 0;
-    text-align: left;
-    transform: translateY(4px) scale(0.96);
-  }
-  .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align-sm="center"] {
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
-  .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align-sm="start"],
-  .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align-sm="end"] {
+  to {
+    opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
-@media (min-width: 640px) and (hover: hover) and (pointer: fine) {
-  .tt-host:hover > .tt-bubble[data-side="top"][data-align-sm="center"] {
-    transform: translateX(-50%) translateY(0) scale(1);
+@keyframes tt-pop-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
   }
-  .tt-host:hover > .tt-bubble[data-side="top"][data-align-sm="start"],
-  .tt-host:hover > .tt-bubble[data-side="top"][data-align-sm="end"] {
+  to {
+    opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+@keyframes tt-pop-right {
+  from {
+    opacity: 0;
+    transform: translateX(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+@keyframes tt-pop-left {
+  from {
+    opacity: 0;
+    transform: translateX(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-bubble.tt-floating[data-ready="true"] {
+    animation: none;
   }
 }
 
