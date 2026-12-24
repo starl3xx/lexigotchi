@@ -16,17 +16,23 @@ import { useWordSceneLookup } from "../scenes/useWordScene";
 import {
   evaluateWordmarks,
   GRAIL_LETTER_INDICES,
+  normalizeShowcaseSlots,
   selectTopWords,
+  SHOWCASE_SLOT_COUNT,
   WORDMARK_DICTIONARY_SIZE,
+  type AlphabetCoverage,
   type PinnedWordmarkSummary,
   type PlayerCardPrefsView,
   type PlayerCollectorResponse,
+  type RarityMix,
+  type ShowcaseSlots,
   type TopWordCard,
   type WordmarkId,
 } from "@/lib/wordmarks";
 
 const HEADER = "x-lexigotchi-session";
 const PRACTICE_PIN_KEY = "lexigotchi:practice:pinnedWordmark";
+const PRACTICE_SHOWCASE_KEY = "lexigotchi:practice:showcaseWords";
 
 /**
  * `/api/player/[address]` is edge-cached for public peeks; bumping this appends `?t=<ts>` so
@@ -51,6 +57,24 @@ function writePracticePin(id: WordmarkId | null): void {
   try {
     if (id) localStorage.setItem(PRACTICE_PIN_KEY, id);
     else localStorage.removeItem(PRACTICE_PIN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function readPracticeShowcase(): ShowcaseSlots {
+  try {
+    const raw = localStorage.getItem(PRACTICE_SHOWCASE_KEY);
+    if (!raw) return [null, null, null];
+    return normalizeShowcaseSlots(JSON.parse(raw)) ?? [null, null, null];
+  } catch {
+    return [null, null, null];
+  }
+}
+
+function writePracticeShowcase(slots: ShowcaseSlots): void {
+  try {
+    localStorage.setItem(PRACTICE_SHOWCASE_KEY, JSON.stringify(slots));
   } catch {
     /* ignore */
   }
@@ -84,33 +108,47 @@ export function usePlayerCollector(address: string | null | undefined): {
     if (state.chainBacked) return null;
     void practicePinTick;
     const distinctLetters = new Set<number>();
+    const alphabet: AlphabetCoverage = Array.from({ length: 26 }, () => 0);
     let hasUpper = false;
     for (let i = 0; i < 26; i++) {
-      if ((state.lower[i] ?? 0) > 0) distinctLetters.add(i);
+      if ((state.lower[i] ?? 0) > 0) {
+        distinctLetters.add(i);
+        alphabet[i] = 1;
+      }
       if ((state.upper[i] ?? 0) > 0) {
         distinctLetters.add(i);
+        alphabet[i] = 2;
         hasUpper = true;
       }
     }
     const rarities = new Set<string>();
+    const rarityMix: RarityMix = { Common: 0, Uncommon: 0, Rare: 0, Legendary: 0, Mythic: 0 };
     let maxPrestige = 0;
+    let ascendedWords = 0;
     let hasMythic = false;
     let staked = 0;
     let awake = 0;
+    const cardByWord = new Map<string, TopWordCard>();
     const cards: TopWordCard[] = state.words.map((w, idx) => {
       rarities.add(w.tier);
+      rarityMix[w.tier] += 1;
       if (w.tier === "Mythic") hasMythic = true;
       if (w.prestigeLevel > maxPrestige) maxPrestige = w.prestigeLevel;
+      if (w.prestigeLevel > 0) ascendedWords += 1;
       if (w.upper.some(Boolean)) hasUpper = true;
       if (w.staked) {
         staked += 1;
         if (w.daysUnfed < 3) awake += 1;
       }
-      for (const ch of w.word) {
-        const ci = ch.charCodeAt(0) - 65;
-        if (ci >= 0 && ci < 26) distinctLetters.add(ci);
+      for (let pos = 0; pos < w.word.length; pos++) {
+        const ci = w.word.charCodeAt(pos) - 65;
+        if (ci >= 0 && ci < 26) {
+          distinctLetters.add(ci);
+          if (w.upper[pos]) alphabet[ci] = 2;
+          else if (alphabet[ci] < 1) alphabet[ci] = 1;
+        }
       }
-      return {
+      const card: TopWordCard = {
         word: w.word,
         tier: w.tier,
         upper: w.upper,
@@ -121,6 +159,8 @@ export function usePlayerCollector(address: string | null | undefined): {
         cased: false,
         number: idx + 1,
       };
+      cardByWord.set(w.word.toUpperCase(), card);
+      return card;
     });
 
     let hasGrail = false;
@@ -157,6 +197,11 @@ export function usePlayerCollector(address: string | null | undefined): {
     const pinnedWordmark: PinnedWordmarkSummary | null =
       matched && matched.tier > 0 ? { id: matched.id, tier: matched.tier as 1 | 2 | 3 } : null;
 
+    const ranked = selectTopWords(cards, cards.length);
+    const storedSlots = readPracticeShowcase();
+    const showcaseSlots = storedSlots.map((name) => (name ? (cardByWord.get(name) ?? null) : null));
+    const hasCustomShowcase = showcaseSlots.some((s) => s !== null);
+
     return {
       ok: true,
       live: true,
@@ -166,15 +211,36 @@ export function usePlayerCollector(address: string | null | undefined): {
       stats: {
         words: state.words.length,
         dictionaryPct: Number(((state.words.length / WORDMARK_DICTIONARY_SIZE) * 100).toFixed(2)),
-        rank: null,
+        claimedTotal: state.words.length,
+        claimedSharePct: state.words.length > 0 ? 100 : 0,
+        rank: state.words.length > 0 ? 1 : null,
+        totalPlayers: state.words.length > 0 ? 1 : 0,
         awake,
         staked,
         wins: state.jackpotRevealed ? 1 : 0,
         jackpotWins: state.jackpotRevealed ? 1 : 0,
         bountyWins: 0,
         streak: state.streak,
+        bestStreak: state.streak,
+        dailySharePct: awake > 0 ? 100 : 0,
+        earliestCardNumber: state.words.length > 0 ? 1 : null,
+        spelledAllTime: state.words.length,
+        ascendedWords,
+        casedWords: 0,
+        trades: 0,
+        rarityMix,
       },
-      topWords: selectTopWords(cards, 2),
+      alphabet,
+      showcaseSlots,
+      hasCustomShowcase,
+      topWords: ranked.slice(0, SHOWCASE_SLOT_COUNT),
+      ownedCatalog: ranked.map((c) => ({
+        word: c.word,
+        tier: c.tier,
+        prestigeLevel: c.prestigeLevel,
+        cased: c.cased,
+        number: c.number,
+      })),
       wordmarks,
     };
   }, [state, sceneOf, practicePinTick]);
@@ -216,6 +282,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
    */
   needsWalletSignIn: boolean;
   pinWordmark: (id: WordmarkId | null, opts?: PrefsSaveOptions) => Promise<boolean>;
+  saveShowcase: (slots: ShowcaseSlots, opts?: PrefsSaveOptions) => Promise<boolean>;
   setSocialVisibility: (
     patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>,
     opts?: PrefsSaveOptions,
@@ -295,6 +362,10 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
           writePracticePin(body.pinnedWordmark ?? null);
           return true;
         }
+        if ("showcaseWords" in body && body.showcaseWords) {
+          writePracticeShowcase(body.showcaseWords);
+          return true;
+        }
         return true;
       }
       if (!p.enabled || !addr) return false;
@@ -360,9 +431,11 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
           throw new Error(
             d.error === "wordmark_locked"
               ? "Unlock this Wordmark before pinning it."
-              : d.error === "not_configured"
-                ? "Wordmarks aren’t ready on this server yet."
-                : "Couldn’t save that. Try again.",
+              : d.error === "word_not_owned"
+                ? "You can only showcase words you currently own."
+                : d.error === "not_configured"
+                  ? "Wordmarks aren’t ready on this server yet."
+                  : "Couldn’t save that. Try again.",
           );
         }
         bustPlayerCollector();
@@ -400,6 +473,11 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
     [patchPrefs],
   );
 
+  const saveShowcase = useCallback(
+    (slots: ShowcaseSlots, opts?: PrefsSaveOptions) => patchPrefs({ showcaseWords: slots }, opts),
+    [patchPrefs],
+  );
+
   const setSocialVisibility = useCallback(
     (
       patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>,
@@ -414,6 +492,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
     error,
     needsWalletSignIn,
     pinWordmark,
+    saveShowcase,
     setSocialVisibility,
   };
 }

@@ -5,6 +5,7 @@ import {
   GRAIL_LETTER_INDICES,
   isWordmarkId,
   LEXICOGRAPHER_THRESHOLDS,
+  normalizeShowcaseSlots,
   selectTopWords,
   tierMetal,
   tierRoman,
@@ -12,7 +13,7 @@ import {
   type TopWordCard,
   type WordmarkFacts,
 } from "@/lib/wordmarks";
-import { letterHistory } from "@/lib/world";
+import { letterHistory, letterUpperDistinctIds } from "@/lib/world";
 
 const EMPTY_FACTS: WordmarkFacts = {
   openingNight: false,
@@ -184,5 +185,28 @@ describe("Wordmarks catalog & evaluator", () => {
       current: 2,
       best: 5,
     });
+  });
+
+  it("normalizes and deduplicates 3-slot curated Showcase arrays cleanly", () => {
+    expect(normalizeShowcaseSlots(["pudgy", null, "edify"])).toEqual(["PUDGY", null, "EDIFY"]);
+    expect(normalizeShowcaseSlots(["pudgy", "PUDGY", "crane"])).toEqual(["PUDGY", null, "CRANE"]);
+    expect(normalizeShowcaseSlots([])).toEqual([null, null, null]);
+    expect(normalizeShowcaseSlots(["TOO_LONG"])).toBeNull();
+    expect(normalizeShowcaseSlots(["A", "B", "C", "D"])).toBeNull();
+  });
+
+  it("tracks distinct loose UPPERCASE letters (ids 26..51) for the Alphabet matrix", () => {
+    const ZERO = "0x0000000000000000000000000000000000000000";
+    const ALICE = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const out = letterUpperDistinctIds(
+      [
+        // lowercase 'a' (0), UPPERCASE 'A' (26), UPPERCASE 'Z' (51)
+        { from: ZERO, to: ALICE, ids: [0n, 26n, 51n], values: [1n, 1n, 2n] },
+        // spend UPPERCASE 'A' back to zero
+        { from: ALICE, to: ZERO, ids: [26n], values: [1n] },
+      ],
+      new Set([ZERO]),
+    );
+    expect(out[ALICE]).toEqual([25]);
   });
 });

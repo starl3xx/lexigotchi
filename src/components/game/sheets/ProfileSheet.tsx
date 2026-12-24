@@ -21,7 +21,7 @@ import { Accounts } from "../profile/Accounts";
 import { Wallets } from "../profile/Wallets";
 import { Reminders } from "../profile/Reminders";
 import { ThisDevice } from "../profile/ThisDevice";
-import type { WordmarkId } from "@/lib/wordmarks";
+import type { ShowcaseSlots, WordmarkId } from "@/lib/wordmarks";
 
 type ProfileTab = "collector" | "settings";
 
@@ -63,6 +63,19 @@ export function ProfileSheet() {
     }
   };
 
+  const handleSaveShowcase = async (
+    slots: ShowcaseSlots,
+    opts?: { allowWalletPrompt?: boolean },
+  ): Promise<boolean> => {
+    const ok = await wmPrefs.saveShowcase(slots, opts);
+    if (ok) {
+      collector.refetch();
+      const count = slots.filter(Boolean).length;
+      g.toast(count > 0 ? "Showcase updated" : "Showcase cleared", "good");
+    }
+    return ok;
+  };
+
   return (
     <Sheet open onClose={g.closeSheet} title="Your profile" wide>
       <You pinned={collector.data?.pinnedWordmark ?? null} />
@@ -85,6 +98,7 @@ export function ProfileSheet() {
           loading={collector.isLoading}
           error={collector.isError}
           onPin={(id, opts) => void handlePin(id, opts)}
+          onSaveShowcase={handleSaveShowcase}
           pinBusy={wmPrefs.saving}
           pinError={wmPrefs.error}
           needsWalletSignIn={wmPrefs.needsWalletSignIn}
