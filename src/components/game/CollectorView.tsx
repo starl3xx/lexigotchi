@@ -378,7 +378,7 @@ export function CollectorView({
             </span>
           </div>
 
-          <div className="grid w-full grid-cols-3 overflow-hidden rounded-xl border border-ink/15 bg-paper-dark/55 sm:w-auto sm:inline-grid">
+          <div className="grid w-full grid-cols-3 overflow-hidden rounded-xl border border-ink/15 bg-paper-dark/50 sm:w-auto sm:inline-grid">
             <div className="border-r border-ink/15 px-2.5 py-1.5 text-center sm:px-3.5 sm:text-left">
               <div className="font-display text-sm font-extrabold leading-tight tabular-nums text-ink">
                 {fmtPct(stats.dictionaryPct)}
@@ -444,7 +444,7 @@ export function CollectorView({
         </div>
 
         {/* Plain-English 3-column Collector Vitals */}
-        <div className="grid grid-cols-2 bg-paper-dark/45 sm:grid-cols-3">
+        <div className="grid grid-cols-2 bg-paper-dark/40 sm:grid-cols-3">
           <VitalCell label="Daily $WORD share" value={fmtPct(stats.dailySharePct)} />
           <VitalCell
             label="Staked & awake"
@@ -506,7 +506,7 @@ export function CollectorView({
             No Wordmarks unlocked yet.
           </p>
         ) : (
-          <div className="rounded-2xl border-2 border-ink/15 bg-paper-dark/45 p-2.5">
+          <div className="rounded-2xl border-2 border-ink/15 bg-paper-dark/40 p-2.5">
             <div className="grid auto-rows-fr grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2">
               {visibleWordmarks.map((wm, idx) => {
                 const def = WORDMARK_BY_ID[wm.id];
@@ -537,7 +537,7 @@ export function CollectorView({
                     ? "border-ink bg-card"
                     : wm.unlocked
                       ? "border-ink/15 bg-card hover:border-ink/50"
-                      : "border-dashed border-ink/20 bg-transparent hover:border-ink/45";
+                      : "border-dashed border-ink/20 bg-transparent hover:border-ink/50";
 
                 return (
                   <Tooltip
@@ -820,7 +820,7 @@ export function CollectorView({
                       className={`flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed px-3 py-4 text-center transition-colors ${
                         editingSlot === idx
                           ? "border-solid border-teal-ink bg-wash-teal text-teal-ink"
-                          : "border-ink/30 bg-paper-dark/40 text-ink/70 hover:border-teal-ink hover:bg-wash-teal/60 hover:text-teal-ink"
+                          : "border-ink/30 bg-paper-dark/40 text-ink/70 hover:border-teal-ink hover:bg-wash-teal hover:text-teal-ink"
                       }`}
                     >
                       <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-current">
