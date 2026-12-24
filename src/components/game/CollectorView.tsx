@@ -39,12 +39,28 @@ function toOwnedWord(card: TopWordCard, isOwner: boolean): OwnedWord {
   };
 }
 
-function StatCell({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border-2 border-ink/15 bg-card px-2.5 py-2 text-center">
+function StatCell({
+  label,
+  value,
+  tip,
+  tipAlign = "center",
+}: {
+  label: string;
+  value: string;
+  tip?: string;
+  tipAlign?: "center" | "start" | "end";
+}) {
+  const card = (
+    <div className="w-full rounded-xl border-2 border-ink/15 bg-card px-2.5 py-2 text-center">
       <div className="fig text-lg leading-tight tabular-nums">{value}</div>
       <div className="mt-0.5 text-xs text-ink/70">{label}</div>
     </div>
+  );
+  if (!tip) return card;
+  return (
+    <Tooltip label={tip} side="top" align={tipAlign} className="w-full">
+      {card}
+    </Tooltip>
   );
 }
 
@@ -161,12 +177,47 @@ export function CollectorView({
   const visibleWordmarks = isOwner ? wordmarks : wordmarks.filter((w) => w.unlocked);
   const pinnedId = pinnedWordmark?.id ?? null;
 
+  const jackpotWins = stats.jackpotWins ?? 0;
+  const bountyWins = stats.bountyWins ?? 0;
   const fourthStat =
-    stats.wins > 0
-      ? { label: stats.wins === 1 ? "Win" : "Wins", value: stats.wins.toLocaleString("en-US") }
-      : stats.streak > 0
-        ? { label: "Streak", value: `${stats.streak}d` }
-        : { label: "Awake", value: stats.staked > 0 ? `${stats.awake}/${stats.staked}` : "0" };
+    jackpotWins > 0 && bountyWins === 0
+      ? {
+          label: jackpotWins === 1 ? "Jackpot" : "Jackpots",
+          value: jackpotWins.toLocaleString("en-US"),
+          tip: `Daily secret word ${jackpotWins === 1 ? "jackpot" : "jackpots"} won`,
+        }
+      : bountyWins > 0 && jackpotWins === 0
+        ? {
+            label: bountyWins === 1 ? "Bounty" : "Bounties",
+            value: bountyWins.toLocaleString("en-US"),
+            tip: `Weekly theme ${bountyWins === 1 ? "bounty" : "bounties"} won`,
+          }
+        : jackpotWins > 0 && bountyWins > 0
+          ? {
+              label: "Prizes",
+              value: (jackpotWins + bountyWins).toLocaleString("en-US"),
+              tip: `${jackpotWins} ${jackpotWins === 1 ? "Jackpot" : "Jackpots"} · ${bountyWins} ${bountyWins === 1 ? "Bounty" : "Bounties"}`,
+            }
+          : stats.wins > 0
+            ? {
+                label: stats.wins === 1 ? "Prize" : "Prizes",
+                value: stats.wins.toLocaleString("en-US"),
+                tip: "Jackpot & bounty prizes won",
+              }
+            : stats.streak > 0
+              ? {
+                  label: "Wake streak",
+                  value: `${stats.streak}d`,
+                  tip: "Consecutive days waking staked words",
+                }
+              : {
+                  label: "Awake",
+                  value: stats.staked > 0 ? `${stats.awake}/${stats.staked}` : "0",
+                  tip:
+                    stats.staked > 0
+                      ? `${stats.awake} of ${stats.staked} staked words awake`
+                      : "No staked words yet",
+                };
 
   const dictStr =
     stats.words === 0
@@ -203,7 +254,7 @@ export function CollectorView({
         <StatCell label={stats.words === 1 ? "Word" : "Words"} value={stats.words.toLocaleString("en-US")} />
         <StatCell label="Dictionary" value={dictStr} />
         <StatCell label="Rank" value={stats.rank ? `#${stats.rank.toLocaleString("en-US")}` : "–"} />
-        <StatCell label={fourthStat.label} value={fourthStat.value} />
+        <StatCell label={fourthStat.label} value={fourthStat.value} tip={fourthStat.tip} tipAlign="end" />
       </div>
 
       {/* Top 2 motion-responsive Word Cards */}
@@ -268,7 +319,7 @@ export function CollectorView({
             No Wordmarks unlocked yet.
           </p>
         ) : (
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+          <div className="grid auto-rows-fr grid-cols-4 gap-2 sm:grid-cols-5">
             {visibleWordmarks.map((wm, idx) => {
               const def = WORDMARK_BY_ID[wm.id];
               const isPinned = pinnedId === wm.id;
@@ -283,6 +334,9 @@ export function CollectorView({
               const tipAlign = colMobile === 0 ? "start" : colMobile === 3 ? "end" : "center";
               const colSm = idx % 5;
               const tipSmAlign = colSm === 0 ? "start" : colSm === 4 ? "end" : "center";
+              const progressPct = wm.progress
+                ? Math.min(100, Math.round((wm.progress.current / Math.max(1, wm.progress.target)) * 100))
+                : 0;
 
               const slotTone = isPinned
                 ? "border-teal-ink bg-wash-teal"
@@ -299,7 +353,7 @@ export function CollectorView({
                   side="top"
                   align={tipAlign}
                   smAlign={tipSmAlign}
-                  className="w-full"
+                  className="h-full w-full"
                 >
                   <button
                     type="button"
@@ -307,7 +361,7 @@ export function CollectorView({
                     onClick={() => handleMedallionClick(wm)}
                     aria-label={tip}
                     aria-pressed={isOwner && wm.unlocked ? isPinned : undefined}
-                    className={`wm-host group relative flex w-full flex-col items-center rounded-xl border-2 px-1.5 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${slotTone}`}
+                    className={`wm-host group relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-xl border-2 px-1.5 py-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${slotTone}`}
                   >
                     {isPinned && (
                       <span
@@ -329,20 +383,17 @@ export function CollectorView({
                     >
                       {def.name}
                     </span>
+                    {/* Flush bottom-edge progress meter keeps every tile uniform in height. */}
                     {wm.progress && (
-                      <div className="mt-1 w-full max-w-[54px]">
-                        <div className="h-1 w-full overflow-hidden rounded-full bg-ink/15">
-                          <div
-                            className="h-full rounded-full bg-teal-ink"
-                            style={{
-                              width: `${Math.min(100, Math.round((wm.progress.current / Math.max(1, wm.progress.target)) * 100))}%`,
-                            }}
-                          />
-                        </div>
-                        <span className="mt-0.5 block text-xs leading-none text-ink/70 tabular-nums">
-                          {wm.progress.label}
-                        </span>
-                      </div>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-ink/10"
+                      >
+                        <span
+                          className="block h-full bg-teal-ink transition-[width] duration-300"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </span>
                     )}
                   </button>
                 </Tooltip>
@@ -369,10 +420,22 @@ export function CollectorView({
                     <span className="ml-1.5 font-normal text-ink/70">· Locked</span>
                   )}
                 </div>
-                <p className="text-ink/70">
-                  {selectedDef.description}
-                  {selectedState.progress ? ` (${selectedState.progress.label})` : ""}
-                </p>
+                <p className="text-ink/70">{selectedDef.description}</p>
+                {selectedState.progress && (
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="h-1.5 w-24 overflow-hidden rounded-full bg-ink/15">
+                      <div
+                        className="h-full rounded-full bg-teal-ink"
+                        style={{
+                          width: `${Math.min(100, Math.round((selectedState.progress.current / Math.max(1, selectedState.progress.target)) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-xs font-medium text-ink/70 tabular-nums">
+                      {selectedState.progress.label}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
             {isOwner && selectedState.unlocked && onPin && (
