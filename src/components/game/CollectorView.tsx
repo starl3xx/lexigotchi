@@ -277,9 +277,12 @@ export function CollectorView({
               const tip = wm.progress
                 ? `${label} · ${def.description} (${wm.progress.label})`
                 : `${label} · ${def.description}`;
-              // Align edge columns inward so tooltips never clip against the Sheet’s walls.
-              const col = idx % 5;
-              const tipAlign = col === 0 ? "start" : col === 4 ? "end" : "center";
+              // Align outer columns inward at both grid widths (4-col mobile, 5-col sm+) so
+              // tooltips never clip against the Sheet’s walls.
+              const colMobile = idx % 4;
+              const tipAlign = colMobile === 0 ? "start" : colMobile === 3 ? "end" : "center";
+              const colSm = idx % 5;
+              const tipSmAlign = colSm === 0 ? "start" : colSm === 4 ? "end" : "center";
 
               const slotTone = isPinned
                 ? "border-teal-ink bg-wash-teal"
@@ -290,7 +293,14 @@ export function CollectorView({
                     : "border-dashed border-ink/15 bg-paper-dark/30 hover:border-ink/40";
 
               return (
-                <Tooltip key={wm.id} label={tip} side="top" align={tipAlign} className="w-full">
+                <Tooltip
+                  key={wm.id}
+                  label={tip}
+                  side="top"
+                  align={tipAlign}
+                  smAlign={tipSmAlign}
+                  className="w-full"
+                >
                   <button
                     type="button"
                     disabled={isOwner && pinBusy && wm.unlocked}

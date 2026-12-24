@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
 import { getAuthedFid } from "@/lib/auth/quickAuth";
 import { profilesEnabled, sessionAddress } from "@/lib/profile/session";
 import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
-import { getDb, isCampaignConfigured } from "@/lib/db/client";
 import { isMissingTable } from "@/lib/db/profiles";
-import { walletLinks } from "@/lib/db/schema";
 import { accountWalletsStrict } from "@/lib/db/walletLinks";
 import { getPlayerCardPrefs, updatePlayerCardPrefs, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
 import { lookupProfile } from "@/lib/neynar";
@@ -23,25 +20,17 @@ const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 /**
- * Confirm that a cryptographically verified Farcaster FID owns at least one wallet in this
- * account. Prefers live Neynar verification; falls back to synced `wallet_links.fid` rows ONLY
- * when Neynar is unreachable so a wallet unlinked on Farcaster can never reuse a stale link row.
+ * Confirm that a cryptographically verified Farcaster FID currently owns at least one wallet in
+ * this account via live Neynar verification. Fails closed (returns false) if Neynar is unavailable
+ * or returns no profile so stale `wallet_links.fid` rows can never authorize writes after a wallet
+ * is unlinked on Farcaster; the client cleanly falls back to wallet sign-in.
  */
 async function fidOwnsAccountWallets(fid: number, wallets: readonly string[]): Promise<boolean> {
   if (!fid || fid <= 0 || wallets.length === 0) return false;
-  const set = new Set(wallets.map((w) => w.toLowerCase()));
   const profile = await lookupProfile(fid).catch(() => null);
-  if (profile) {
-    return profile.linkedWallets.some((w) => set.has(w.toLowerCase()));
-  }
-  if (!isCampaignConfigured()) return false;
-  const rows = await getDb()
-    .select({ fid: walletLinks.fid })
-    .from(walletLinks)
-    .where(and(inArray(walletLinks.address, [...set]), eq(walletLinks.fid, fid)))
-    .limit(1)
-    .catch(() => []);
-  return rows.length > 0;
+  if (!profile) return false;
+  const set = new Set(wallets.map((w) => w.toLowerCase()));
+  return profile.linkedWallets.some((w) => set.has(w.toLowerCase()));
 }
 
 /**

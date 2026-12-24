@@ -136,7 +136,7 @@ describe("/api/profile/wordmarks Farcaster Quick Auth & wallet session auth", ()
     expect(res.status).toBe(401);
   });
 
-  it("falls back to wallet_links.fid when Neynar is unavailable", async () => {
+  it("fails closed with 401 when Neynar lookup returns null instead of trusting stale link rows", async () => {
     mocks.authedFid = 1234;
     mocks.neynarProfile = null;
     mocks.dbFallbackRows = [{ fid: 1234 }];
@@ -147,9 +147,7 @@ describe("/api/profile/wordmarks Farcaster Quick Auth & wallet session auth", ()
       body: JSON.stringify({ address: ACCOUNT, showTelegram: true }),
     });
     const res = await PATCH(req);
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { ok: boolean; prefs: { showTelegram: boolean } };
-    expect(body.prefs.showTelegram).toBe(true);
+    expect(res.status).toBe(401);
   });
 
   it("fails closed with 503 when strict wallet-link resolution errors instead of splitting prefs", async () => {

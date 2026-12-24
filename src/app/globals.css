@@ -3543,6 +3543,42 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   visibility: visible;
   transform: translateY(-50%) translateX(0) scale(1);
 }
+@media (min-width: 640px) {
+  .tt-bubble[data-side="top"][data-align-sm="center"] {
+    left: 50%;
+    right: auto;
+    text-align: center;
+    transform: translateX(-50%) translateY(4px) scale(0.96);
+  }
+  .tt-bubble[data-side="top"][data-align-sm="start"] {
+    left: 0;
+    right: auto;
+    text-align: left;
+    transform: translateY(4px) scale(0.96);
+  }
+  .tt-bubble[data-side="top"][data-align-sm="end"] {
+    left: auto;
+    right: 0;
+    text-align: left;
+    transform: translateY(4px) scale(0.96);
+  }
+  .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align-sm="center"] {
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align-sm="start"],
+  .tt-host:has(:focus-visible) > .tt-bubble[data-side="top"][data-align-sm="end"] {
+    transform: translateY(0) scale(1);
+  }
+}
+@media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align-sm="center"] {
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align-sm="start"],
+  .tt-host:hover > .tt-bubble[data-side="top"][data-align-sm="end"] {
+    transform: translateY(0) scale(1);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .nav-dock-thumb,

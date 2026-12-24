@@ -13,6 +13,7 @@ export function Tooltip({
   label,
   side = "top",
   align = "center",
+  smAlign,
   disabled = false,
   className = "",
   children,
@@ -20,6 +21,8 @@ export function Tooltip({
   label: string;
   side?: "top" | "right" | "bottom";
   align?: "center" | "start" | "end";
+  /** Optional alignment override at Tailwind's `sm` breakpoint (`>= 640px`), e.g. for grids that change column counts. */
+  smAlign?: "center" | "start" | "end";
   disabled?: boolean;
   className?: string;
   children: ReactNode;
@@ -29,7 +32,13 @@ export function Tooltip({
     <span className={`tt-host relative inline-flex ${className}`}>
       {children}
       {/* Purely visual caption for icon controls that already carry their own aria-label. */}
-      <span aria-hidden="true" data-side={side} data-align={align} className="tt-bubble">
+      <span
+        aria-hidden="true"
+        data-side={side}
+        data-align={align}
+        data-align-sm={smAlign}
+        className="tt-bubble"
+      >
         {label}
       </span>
     </span>
