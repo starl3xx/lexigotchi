@@ -5,8 +5,8 @@
  *
  * What it shows before a send, so nothing is sent to a surprise: every target's FULL address, marked
  * when it is not the committed registry's (a browser override from the Deployments tab), and the
- * sending wallet. A connected wallet that can't send it is said at once, with a button that changes
- * wallets and keeps the console up (walletSwitch). It refuses outright when the registry is for another chain than the build sends on.
+ * sending wallet. When only another wallet, the owner's, can send it, a button changes to that one and
+ * keeps the console up (walletSwitch): after the check refuses, or at once with `early`. It refuses outright when the registry is for another chain than the build sends on.
  */
 import { useEffect, useRef } from "react";
 import { NETWORK } from "@/lib/onchain/network";
@@ -51,6 +51,7 @@ export function ExecuteButton({
   ready,
   confirmPhrase,
   label = "Execute in wallet",
+  early = false,
   onSettled,
 }: {
   intents: readonly TxIntent[];
@@ -59,11 +60,13 @@ export function ExecuteButton({
   /** Typed to confirm before the wallet opens (a seed, a role change). */
   confirmPhrase?: string;
   label?: string;
+  /** Say a wrong wallet before the send is tried. For a form filled in to be sent now, not one that is always on show. */
+  early?: boolean;
   /** Called once a send's fate is known (landed, failed, or unsure), with it. */
   onSettled?: (step: ExecRecord["step"]) => void;
 }) {
   const d = useDeployments();
-  const x = useAdminExecute(intents, ready);
+  const x = useAdminExecute(intents, early && ready);
   const switchWallet = useSwitchWallet();
   const { record, lockedBy } = x;
   const settledRef = useRef<ExecRecord | null>(null);

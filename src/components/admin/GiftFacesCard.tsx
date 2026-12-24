@@ -267,7 +267,7 @@ export function GiftFacesCard({ items, loading, reload }: { items: readonly Gift
               )}
             </div>
           )}
-          {shown && <ExecuteButton intents={[shown]} ready confirmPhrase="gift" label="Send it in wallet" onSettled={settled} />}
+          {shown && <ExecuteButton intents={[shown]} ready early confirmPhrase="gift" label="Send it in wallet" onSettled={settled} />}
         </div>
       )}
     </AdminCard>

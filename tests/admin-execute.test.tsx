@@ -214,7 +214,7 @@ describe("Execute in wallet", () => {
 
   it("names the right wallet at once, before a phrase, and offers to change to it", async () => {
     roleHolder = OTHER;
-    const button = () => <ExecuteButton intents={[keeperIntent(LETTERS)]} ready confirmPhrase="gift" />;
+    const button = () => <ExecuteButton intents={[keeperIntent(LETTERS)]} ready early confirmPhrase="gift" />;
     const { rerender } = render(button());
     await screen.findByText(new RegExp(`Only Letters's owner can send this: ${OTHER}`));
     expect(screen.queryByRole("button", { name: /Execute in wallet/ })).toBeNull();
@@ -227,12 +227,14 @@ describe("Execute in wallet", () => {
     expect(sends()).toHaveLength(0);
   });
 
-  it("still checks at the send: a role that moved since sends nothing, and the note is that wallet's alone", async () => {
+  it("says nothing before a send on a form that is always on show, then names the wallet, and only for the wrong one", async () => {
+    roleHolder = OTHER;
     const button = () => <ExecuteButton intents={[keeperIntent(LETTERS)]} ready />;
     const { rerender } = render(button());
     await act(async () => {});
-    roleHolder = OTHER;
+    expect(client.readContract).not.toHaveBeenCalled();
     await click(/Execute in wallet/);
+    await screen.findByRole("button", { name: /Connect that wallet/ });
     await screen.findByText(new RegExp(`Only Letters's owner can send this: ${OTHER}`));
     expect(sends()).toHaveLength(0);
     account = { address: OTHER, isConnected: true };
@@ -242,9 +244,19 @@ describe("Execute in wallet", () => {
 
   it("offers the send when the owner couldn't be read ahead: the check at the send decides", async () => {
     client.readContract.mockRejectedValueOnce(new Error("rpc down"));
-    render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready />);
+    render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready early />);
     await act(async () => {});
     expect(screen.getByRole("button", { name: /Execute in wallet/ })).toHaveProperty("disabled", false);
+  });
+
+  it("never offers to change to a keeper's wallet: that key is the server's", async () => {
+    roleHolder = OTHER;
+    const def = CONTRACT_BY_KEY.letters;
+    const repeg = buildIntent(def, def.fns.find((f) => f.fn === "repegPrices")!, LETTERS, { newPackPriceWord: "1", newRollFeeWord: "1", newDailyFeeWord: "1" });
+    render(<ExecuteButton intents={[{ ...repeg, args: repeg.args.map((a) => ({ ...a, value: "1" })) }]} ready early />);
+    await click(/Execute in wallet/);
+    await screen.findByText(/price keeper can send this/);
+    expect(screen.queryByRole("button", { name: /Connect that wallet/ })).toBeNull();
   });
 
   it("sends nothing when the dry run reverts", async () => {
@@ -380,7 +392,7 @@ describe("Execute in wallet", () => {
   it("asks for the typed phrase before the wallet opens", async () => {
     render(<ExecuteButton intents={[keeperIntent(LETTERS)]} ready confirmPhrase="seed" />);
     await click(/Execute in wallet/);
-    expect(client.call).not.toHaveBeenCalled();
+    expect(client.readContract).not.toHaveBeenCalled();
     // The phrase is shown in full as text, not only as a placeholder a narrow field can cut off.
     expect(screen.getByText("seed", { selector: "code" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Type seed to confirm"), { target: { value: "seed" } });

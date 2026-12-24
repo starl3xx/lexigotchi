@@ -55,9 +55,10 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   opens it reads the contract's `owner()` (or `keeper()`, or `pendingOwner()` for
   `acceptOwnership`) and names the right wallet when the connected one isn't it, and dry-runs each
   call from that wallet (`eth_call`); a call after an approve in the same batch is not dry-run and
-  the button says so. **The wrong wallet is said at once** (`useWrongWallet`, a role read when the form is ready;
-  the check at the send still decides), with "Connect that wallet" (`walletSwitch.ts`): it disconnects, opens the
-  wallet list, and AdminGate keeps the console and its forms up meanwhile. It shows every target's FULL address, marked when it isn't the committed
+  the button says so. **When only the owner's wallet can send it, "Connect that wallet" changes to it** (`useWrongWallet`,
+  `walletSwitch.ts`): it disconnects, opens the wallet list, and AdminGate keeps the console and its forms up
+  meanwhile. It shows after the check refuses; `early` (the gift card alone) shows it before. Never `early` on a form
+  that is always on show (a whole tab turned red), and never for a keeper's role, whose key is the server's. It shows every target's FULL address, marked when it isn't the committed
   registry's, and refuses when the registry is for another chain. **One send at a time for the
   whole console, and nothing more after a send that may still land** (pending, unseen, nobody could
   say: `verdictOf` "unsure") until the page is reloaded; "Check again" asks the chain and sends

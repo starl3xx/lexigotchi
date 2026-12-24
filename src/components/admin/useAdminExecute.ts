@@ -75,7 +75,6 @@ export function useConsoleBusy(): boolean {
 /** For tests: forget every record. */
 export function resetExecuteStore() {
   records.clear();
-  roles.clear();
   version++;
   for (const l of listeners) l();
 }
@@ -179,23 +178,10 @@ export function encodeBatch(intents: readonly TxIntent[]): { calls: EncodedCall[
   }
 }
 
-/** Role reads a few buttons share: a tab may show many forms of one contract. Short, since a role can move. */
-const roles = new Map<string, { at: number; holder: Promise<string> }>();
-const ROLE_FRESH_MS = 15_000;
-function roleHolder(to: `0x${string}`, view: RoleView): Promise<string> {
-  const k = `${to.toLowerCase()}:${view}`;
-  const hit = roles.get(k);
-  if (hit && Date.now() - hit.at < ROLE_FRESH_MS) return hit.holder;
-  const holder = reader().role(to, view);
-  roles.set(k, { at: Date.now(), holder });
-  holder.catch(() => roles.delete(k));
-  return holder;
-}
-
 /**
- * Whether the connected wallet is the wrong one for this batch, said BEFORE a phrase is typed: the
- * sentence that names the right wallet, or null. Null also while it is read and when it can't be:
- * `run` checks again and is the one that decides.
+ * Whether another wallet of the operator's must send this batch: the sentence that names it, or null.
+ * Null also while it is read and when it can't be: `run` checks again and is the one that decides.
+ * Only an owner's role: a keeper's key is the server's, so there is no wallet to change to.
  */
 function useWrongWallet(intents: readonly TxIntent[], key: string | null, address: string | undefined, ask: boolean): string | null {
   const [found, setFound] = useState<{ key: string; address: string; note: string } | null>(null);
@@ -205,8 +191,8 @@ function useWrongWallet(intents: readonly TxIntent[], key: string | null, addres
     void Promise.all(
       intents.map(async (intent) => {
         const view = roleOf(intent);
-        if (!view) return null;
-        const holder = await roleHolder(intent.address as `0x${string}`, view).catch(() => null);
+        if (view !== "owner" && view !== "pendingOwner") return null;
+        const holder = await reader().role(intent.address as `0x${string}`, view).catch(() => null);
         return holder && holder.toLowerCase() !== address.toLowerCase() ? senderNote(intent, view, holder) : null;
       }),
     ).then((notes) => {
@@ -222,7 +208,7 @@ function useWrongWallet(intents: readonly TxIntent[], key: string | null, addres
   return found && found.key === key && found.address === address ? found.note : null;
 }
 
-export function useAdminExecute(intents: readonly TxIntent[], ready = true) {
+export function useAdminExecute(intents: readonly TxIntent[], early = false) {
   const { address, connector, isConnected } = useAccount();
   const { openConnectModal } = useConnectModal();
   useSyncExternalStore(subscribe, () => version, () => 0);
@@ -235,7 +221,7 @@ export function useAdminExecute(intents: readonly TxIntent[], ready = true) {
   /** Another batch holds the send slot. */
   const lockedBy = busy && busy !== key ? records.get(busy)! : null;
 
-  const wrongWallet = useWrongWallet(intents, key, address, ready);
+  const wrongWallet = useWrongWallet(intents, key, address, early || record?.step === "blocked");
 
   const run = useCallback(async () => {
     if (!("key" in batch) || busyKey() || !address) return;
