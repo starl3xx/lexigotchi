@@ -519,6 +519,8 @@ export interface PlayerCollectorStats {
   awake: number;
   staked: number;
   wins: number;
+  jackpotWins?: number;
+  bountyWins?: number;
   streak: number;
 }
 

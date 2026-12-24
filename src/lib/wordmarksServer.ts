@@ -146,7 +146,7 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       account: canonical,
       pinnedWordmark: null,
       socials: {},
-      stats: { words: 0, dictionaryPct: 0, rank: null, awake: 0, staked: 0, wins: 0, streak: 0 },
+      stats: { words: 0, dictionaryPct: 0, rank: null, awake: 0, staked: 0, wins: 0, jackpotWins: 0, bountyWins: 0, streak: 0 },
       topWords: [],
       wordmarks: [],
     };
@@ -514,6 +514,8 @@ export async function loadPlayerCollector(rawAddress: string): Promise<PlayerCol
       awake: awakeCount,
       staked: stakedCount,
       wins: jackpotWins + dbFacts.bountyCount,
+      jackpotWins,
+      bountyWins: dbFacts.bountyCount,
       streak: currentStreak,
     },
     topWords: selectTopWords(cardCandidates, 2),

@@ -170,6 +170,8 @@ export function usePlayerCollector(address: string | null | undefined): {
         awake,
         staked,
         wins: state.jackpotRevealed ? 1 : 0,
+        jackpotWins: state.jackpotRevealed ? 1 : 0,
+        bountyWins: 0,
         streak: state.streak,
       },
       topWords: selectTopWords(cards, 2),
