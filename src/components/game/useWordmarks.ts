@@ -14,9 +14,11 @@ import { useViewer } from "./useViewer";
 import { maybeAuthedFetch } from "./campaignClient";
 import { useWordSceneLookup } from "../scenes/useWordScene";
 import {
+  DEFAULT_SHARE_CARD_CONFIG,
   evaluateWordmarks,
   GRAIL_LETTER_INDICES,
   normalizeShowcaseSlots,
+  parseShareCardConfig,
   selectTopWords,
   SHOWCASE_SLOT_COUNT,
   WORDMARK_DICTIONARY_SIZE,
@@ -25,6 +27,7 @@ import {
   type PlayerCardPrefsView,
   type PlayerCollectorResponse,
   type RarityMix,
+  type ShareCardConfig,
   type ShowcaseSlots,
   type TopWordCard,
   type WordmarkId,
@@ -33,6 +36,7 @@ import {
 const HEADER = "x-lexigotchi-session";
 const PRACTICE_PIN_KEY = "lexigotchi:practice:pinnedWordmark";
 const PRACTICE_SHOWCASE_KEY = "lexigotchi:practice:showcaseWords";
+const PRACTICE_SHARE_CARD_KEY = "lexigotchi:practice:shareCard";
 
 /**
  * `/api/player/[address]` is edge-cached for public peeks; bumping this appends `?t=<ts>` so
@@ -75,6 +79,22 @@ function readPracticeShowcase(): ShowcaseSlots {
 function writePracticeShowcase(slots: ShowcaseSlots): void {
   try {
     localStorage.setItem(PRACTICE_SHOWCASE_KEY, JSON.stringify(slots));
+  } catch {
+    /* ignore */
+  }
+}
+
+function readPracticeShareCard(): ShareCardConfig {
+  try {
+    return parseShareCardConfig(localStorage.getItem(PRACTICE_SHARE_CARD_KEY));
+  } catch {
+    return { ...DEFAULT_SHARE_CARD_CONFIG, featuredWordmarks: [] };
+  }
+}
+
+function writePracticeShareCard(config: ShareCardConfig): void {
+  try {
+    localStorage.setItem(PRACTICE_SHARE_CARD_KEY, JSON.stringify(config));
   } catch {
     /* ignore */
   }
@@ -249,6 +269,7 @@ export function usePlayerCollector(address: string | null | undefined): {
         cased: c.cased,
         number: c.number,
       })),
+      shareCard: readPracticeShareCard(),
       wordmarks,
     };
   }, [state, sceneOf, practicePinTick]);
@@ -285,6 +306,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   error: string | null;
   pinError: string | null;
   showcaseError: string | null;
+  shareCardError: string | null;
   /**
    * True when saving a pin or visibility switch will require a one-time free wallet signature
    * (no 30-day wallet session yet, and Farcaster Quick Auth is unavailable or unverified for this
@@ -293,6 +315,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   needsWalletSignIn: boolean;
   pinWordmark: (id: WordmarkId | null, opts?: PrefsSaveOptions) => Promise<boolean>;
   saveShowcase: (slots: ShowcaseSlots, opts?: PrefsSaveOptions) => Promise<boolean>;
+  saveShareCard: (config: ShareCardConfig, opts?: PrefsSaveOptions) => Promise<boolean>;
   setSocialVisibility: (
     patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>,
     opts?: PrefsSaveOptions,
@@ -304,7 +327,10 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   const viewer = useViewer();
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const [errorState, setErrorState] = useState<{ scope: "pin" | "showcase" | "socials"; message: string } | null>(null);
+  const [errorState, setErrorState] = useState<{
+    scope: "pin" | "showcase" | "socials" | "shareCard";
+    message: string;
+  } | null>(null);
   const addr = p.address;
 
   // Clear stale save errors when switching wallets.
@@ -368,7 +394,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
   const patchPrefs = useCallback(
     async (
       body: Partial<PlayerCardPrefsView>,
-      scope: "pin" | "showcase" | "socials",
+      scope: "pin" | "showcase" | "socials" | "shareCard",
       opts: PrefsSaveOptions = {},
     ): Promise<boolean> => {
       if (!state.chainBacked) {
@@ -378,6 +404,10 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
         }
         if ("showcaseWords" in body && body.showcaseWords) {
           writePracticeShowcase(body.showcaseWords);
+          return true;
+        }
+        if ("shareCard" in body && body.shareCard) {
+          writePracticeShareCard(body.shareCard);
           return true;
         }
         return true;
@@ -468,7 +498,7 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
             };
           });
         }
-        if ("showcaseWords" in body) {
+        if ("showcaseWords" in body || "shareCard" in body) {
           await qc.refetchQueries({ queryKey: ["player-collector", addr] });
         }
         void qc.invalidateQueries({ queryKey: ["player-collector"] });
@@ -495,6 +525,11 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
     [patchPrefs],
   );
 
+  const saveShareCard = useCallback(
+    (config: ShareCardConfig, opts?: PrefsSaveOptions) => patchPrefs({ shareCard: config }, "shareCard", opts),
+    [patchPrefs],
+  );
+
   const setSocialVisibility = useCallback(
     (
       patch: Partial<Pick<PlayerCardPrefsView, "showX" | "showFarcaster" | "showTelegram">>,
@@ -509,9 +544,11 @@ export function useWordmarkPrefs(options: { loadPrefs?: boolean } = {}): {
     error: errorState?.scope === "socials" ? errorState.message : null,
     pinError: errorState?.scope === "pin" ? errorState.message : null,
     showcaseError: errorState?.scope === "showcase" ? errorState.message : null,
+    shareCardError: errorState?.scope === "shareCard" ? errorState.message : null,
     needsWalletSignIn,
     pinWordmark,
     saveShowcase,
+    saveShareCard,
     setSocialVisibility,
   };
 }

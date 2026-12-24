@@ -5,11 +5,24 @@ import { clientIp } from "@/lib/auth/clientIp";
 import { allow } from "@/lib/ratelimit";
 import { isMissingTable } from "@/lib/db/profiles";
 import { accountWalletsStrict } from "@/lib/db/walletLinks";
-import { getPlayerCardPrefs, saveShowcaseWords, updatePlayerCardPrefs, upsertWordmarkUnlocks } from "@/lib/db/wordmarks";
+import {
+  getPlayerCardPrefs,
+  saveShareCardConfig,
+  saveShowcaseWords,
+  updatePlayerCardPrefs,
+  upsertWordmarkUnlocks,
+} from "@/lib/db/wordmarks";
 import { lookupProfile } from "@/lib/neynar";
 import { NETWORK } from "@/lib/onchain/network";
 import { loadPlayerCollector } from "@/lib/wordmarksServer";
-import { isWordmarkId, normalizeShowcaseSlots, type PlayerCardPrefsView, type ShowcaseSlots } from "@/lib/wordmarks";
+import {
+  isWordmarkId,
+  normalizeShareCardConfig,
+  normalizeShowcaseSlots,
+  type PlayerCardPrefsView,
+  type ShareCardConfig,
+  type ShowcaseSlots,
+} from "@/lib/wordmarks";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -118,6 +131,7 @@ export async function PATCH(req: Request) {
 
   const patch: Partial<PlayerCardPrefsView> = {};
   let nextShowcase: ShowcaseSlots | undefined;
+  let nextShareCard: ShareCardConfig | undefined;
   let cachedCollector: Awaited<ReturnType<typeof loadPlayerCollector>> | null = null;
   const getCollector = async () => {
     cachedCollector ??= await loadPlayerCollector(account);
@@ -157,6 +171,23 @@ export async function PATCH(req: Request) {
     nextShowcase = normalized;
   }
 
+  if ("shareCard" in body) {
+    const normalized = normalizeShareCardConfig(body.shareCard);
+    if (!normalized) return json({ ok: false, error: "invalid_share_card" }, 400);
+    if (normalized.featuredWordmarks.length > 0) {
+      const collector = await getCollector();
+      const unlockedSet = new Set(
+        collector.wordmarks.filter((w) => w.unlocked && w.tier > 0).map((w) => w.id),
+      );
+      for (const id of normalized.featuredWordmarks) {
+        if (!unlockedSet.has(id)) {
+          return json({ ok: false, error: "wordmark_locked" }, 409);
+        }
+      }
+    }
+    nextShareCard = normalized;
+  }
+
   for (const key of ["showX", "showFarcaster", "showTelegram"] as const) {
     if (key in body) {
       if (typeof body[key] !== "boolean") return json({ ok: false, error: "bad_request" }, 400);
@@ -168,6 +199,7 @@ export async function PATCH(req: Request) {
     const hasCardPatch = Object.keys(patch).length > 0;
     const saved = hasCardPatch ? await updatePlayerCardPrefs(account, patch) : await getPlayerCardPrefs(account);
     const savedShowcase = nextShowcase !== undefined ? await saveShowcaseWords(account, wallets, nextShowcase) : undefined;
+    const savedShareCard = nextShareCard !== undefined ? await saveShareCardConfig(account, wallets, nextShareCard) : undefined;
     return json({
       ok: true,
       prefs: {
@@ -176,6 +208,7 @@ export async function PATCH(req: Request) {
         showFarcaster: saved.showFarcaster,
         showTelegram: saved.showTelegram,
         ...(savedShowcase !== undefined ? { showcaseWords: savedShowcase } : {}),
+        ...(savedShareCard !== undefined ? { shareCard: savedShareCard } : {}),
       } satisfies PlayerCardPrefsView,
     });
   } catch (err) {

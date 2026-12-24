@@ -14,9 +14,13 @@ import {
   type PersistedWordmark,
   type PinnedWordmarkSummary,
   type PlayerCardPrefsView,
+  type ShareCardConfig,
   type ShowcaseSlots,
   type WordmarkId,
 } from "@/lib/wordmarks";
+
+export const SHARE_CARD_PICK_WORD = "__SHARE_CARD__";
+export const SHARE_CARD_PICK_KIND = "share_card";
 
 export const DEFAULT_CARD_PREFS: PlayerCardPrefsView = {
   pinnedWordmark: null,
@@ -248,6 +252,40 @@ export async function saveShowcaseWords(
   });
 
   return slots;
+}
+
+/**
+ * Save a player's Share Card Studio preferences in existing `word_picks`
+ * (`word = "__SHARE_CARD__"`, `kind = "share_card"`, JSON payload) — zero DB migration needed,
+ * serialized per account with a transactional advisory lock.
+ */
+export async function saveShareCardConfig(
+  account: string,
+  wallets: readonly string[],
+  config: ShareCardConfig,
+): Promise<ShareCardConfig> {
+  const db = getDb();
+  if (!db) throw new Error("db_unconfigured");
+  const canonical = account.toLowerCase();
+  const keys = [...new Set([canonical, ...wallets.map((w) => w.toLowerCase())])];
+  const now = new Date();
+  const serialized = JSON.stringify(config);
+
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`share_card:${canonical}`}))`);
+    await tx
+      .delete(wordPicks)
+      .where(and(inArray(wordPicks.profile, keys), eq(wordPicks.kind, SHARE_CARD_PICK_KIND)));
+    await tx.insert(wordPicks).values({
+      profile: canonical,
+      word: SHARE_CARD_PICK_WORD,
+      kind: SHARE_CARD_PICK_KIND,
+      value: serialized,
+      updatedAt: now,
+    });
+  });
+
+  return config;
 }
 
 /**

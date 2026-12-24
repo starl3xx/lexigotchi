@@ -7,7 +7,7 @@
  * maps wallets to profiles on the way in and out. Until migration 0016 runs, it falls back to the
  * wallet-keyed `word_scenes` (lib/db/wordScenes.ts), so the code works before and after.
  */
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { wordPicks } from "./schema";
 import { isMissingTable } from "./profiles";
@@ -169,7 +169,10 @@ export async function clearPicksOffLeftWords(
   const db = getDb();
   let rows: { profile: string; word: string }[];
   try {
-    rows = await db.select({ profile: wordPicks.profile, word: wordPicks.word }).from(wordPicks);
+    rows = await db
+      .select({ profile: wordPicks.profile, word: wordPicks.word })
+      .from(wordPicks)
+      .where(ne(wordPicks.kind, "share_card"));
   } catch (err) {
     if (isMissingTable(err)) return 0;
     throw err;
@@ -182,7 +185,7 @@ export async function clearPicksOffLeftWords(
   for (const [profile, words] of byProfile) {
     const res = await db
       .delete(wordPicks)
-      .where(and(eq(wordPicks.profile, profile), inArray(wordPicks.word, words)))
+      .where(and(eq(wordPicks.profile, profile), inArray(wordPicks.word, words), ne(wordPicks.kind, "share_card")))
       .returning({ word: wordPicks.word });
     cleared += res.length;
   }

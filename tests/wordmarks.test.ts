@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   computeWakeStreak,
+  DEFAULT_SHARE_CARD_CONFIG,
   evaluateWordmarks,
   GRAIL_LETTER_INDICES,
   isWordmarkId,
   LEXICOGRAPHER_THRESHOLDS,
+  normalizeShareCardConfig,
   normalizeShowcaseSlots,
+  parseShareCardConfig,
   selectTopWords,
   tierMetal,
   tierRoman,
@@ -236,5 +239,26 @@ describe("Wordmarks catalog & evaluator", () => {
       new Set([ZERO]),
     );
     expect(out[ALICE]).toEqual([25]);
+  });
+
+  it("normalizes and parses ShareCardConfig safely with defaults and bounds", () => {
+    const clean = normalizeShareCardConfig({
+      layout: "ledger",
+      finish: "night",
+      ratio: "3:2",
+      featuredWordmarks: ["lexi-og", "archivist", "lexi-og"],
+      showAz: true,
+    });
+    expect(clean).toEqual({
+      ...DEFAULT_SHARE_CARD_CONFIG,
+      layout: "ledger",
+      finish: "night",
+      ratio: "3:2",
+      featuredWordmarks: ["lexi-og", "archivist"],
+      showAz: true,
+    });
+    expect(normalizeShareCardConfig({ layout: "invalid" })).toBeNull();
+    expect(normalizeShareCardConfig({ featuredWordmarks: ["not-a-wordmark"] })).toBeNull();
+    expect(parseShareCardConfig("{bad json")).toEqual(DEFAULT_SHARE_CARD_CONFIG);
   });
 });
