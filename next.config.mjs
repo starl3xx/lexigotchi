@@ -10,7 +10,13 @@ const nextConfig = {
   // Sound is dark without its files (src/lib/sound.ts, decisions.md #49 part 4, #124): the switch
   // shows only where the sound banks are in this build, or NEXT_PUBLIC_SOUND_BASE names the root
   // URL serving the bank folders (mail/, roll/, ascend/, word/).
-  env: { NEXT_PUBLIC_SOUND_READY: process.env.NEXT_PUBLIC_SOUND_BASE || existsSync(join(here, "public/sfx/mail/drop.mp3")) ? "1" : "" },
+  // NEXT_PUBLIC_BUILD_ID pins a deterministic build stamp on Vercel deploys (empty in local dev)
+  // so long-lived tabs and Farcaster mini-app sessions can gently prompt players to refresh after
+  // a new version ships.
+  env: {
+    NEXT_PUBLIC_SOUND_READY: process.env.NEXT_PUBLIC_SOUND_BASE || existsSync(join(here, "public/sfx/mail/drop.mp3")) ? "1" : "",
+    NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || "",
+  },
   // tree-shake the Phosphor icon barrel so we don't bundle the whole set
   experimental: { optimizePackageImports: ["@phosphor-icons/react"] },
   // **A link's preview tags are in the page's <head>, for every visitor.** Next streams a page's
