@@ -78,14 +78,16 @@ export function ShopTab() {
   const [countTeam, setCountTeam] = useState(false);
   const api = useAdminApi<ShopPlayersPayload>("/api/admin/shop/players");
   // Kept once read: another wallet, connected to send, may not have signed in.
-  const [players, setPlayers] = useState<ShopPlayersPayload | null>(null);
+  const [kept, setKept] = useState<ShopPlayersPayload | null>(null);
   useEffect(() => {
-    if (api.data) setPlayers(api.data);
+    if (api.data) setKept(api.data);
   }, [api.data]);
-  const teamSales = players?.teamSales ?? 0;
+  const split = api.data ?? kept;
+  const teamSales = split ? split.all.sales - split.players.sales : 0;
   /** Neither answer yet: no number is shown that would change a moment later. */
-  const reading = !players && api.loading;
-  const own = countTeam ? null : players;
+  const reading = !split && api.loading;
+  // Both sides of the toggle from the one read, so they can never disagree.
+  const own = split && (countTeam ? split.all : split.players);
   const sales = reading ? null : (own ?? data?.totals);
   const teamToo = teamSales > 0 && !countTeam ? ", the team’s too" : "";
   const testnet = NETWORK.isTestnet;
@@ -131,7 +133,7 @@ export function ShopTab() {
         </AdminCard>
       ) : (
         <>
-          {!players && !api.loading && (
+          {!split && !api.loading && (
             <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
               The sales below count everyone&rsquo;s, the team&rsquo;s too.{" "}
               {api.refusal ? `Leaving the team out needs an operator’s sign-in: ${api.refusal.hint}` : "The team’s purchases couldn’t be told apart."}{" "}
@@ -207,8 +209,9 @@ export function ShopTab() {
                   </thead>
                   <tbody>
                     {data.items!.map((it) => {
-                      const theirs = own && (own.items[it.id] ?? { sold: 0, revenueUsdc: "0" });
-                      const shown = theirs ?? it;
+                      const none = { sold: 0, revenueUsdc: "0" };
+                      const shown = own ? (own.items[it.id] ?? none) : it;
+                      const inAll = split ? (split.all.items[it.id] ?? none).sold : it.sold;
                       return (
                       <tr key={it.id} className="border-t-2 border-ink/10">
                         <td className="py-1 pr-3 font-mono">{it.id}</td>
@@ -217,7 +220,7 @@ export function ShopTab() {
                         <td className="py-1 pr-3">
                           {reading ? "–" : shown.sold}
                           {/* A limited edition runs out by every sale, whoever bought. */}
-                          {it.maxSupply ? (theirs && theirs.sold !== it.sold ? ` (${it.sold} / ${it.maxSupply} in all)` : ` / ${it.maxSupply}`) : ""}
+                          {it.maxSupply ? (shown.sold !== inAll ? ` (${inAll} / ${it.maxSupply} in all)` : ` / ${it.maxSupply}`) : ""}
                         </td>
                         <td className="py-1 pr-3">{usdc(reading ? undefined : shown.revenueUsdc, testnet)}</td>
                         <td className="py-1 pr-3">

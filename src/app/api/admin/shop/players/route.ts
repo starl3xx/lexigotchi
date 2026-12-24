@@ -25,15 +25,19 @@ export const runtime = "nodejs";
 const PURCHASED = getAbiItem({ abi: shopAbi, name: "Purchased" });
 const NO_STORE = { "cache-control": "no-store" };
 
-export interface ShopPlayersPayload {
-  ok: true;
-  /** Players' sales alone. */
+export interface ShopSales {
   sales: number;
   grossUsdc: string;
   revenueUsdc: string;
+  /** By item id; an item nobody bought has no row. */
   items: Record<number, { sold: number; revenueUsdc: string }>;
-  /** How many purchases were the team's. */
-  teamSales: number;
+}
+export interface ShopPlayersPayload {
+  ok: true;
+  /** Every purchase, from the same read as `players`: /api/admin/shop is edge-cached and can be behind. */
+  all: ShopSales;
+  /** Without the team's. */
+  players: ShopSales;
 }
 
 export async function GET(req: Request) {
@@ -49,25 +53,25 @@ export async function GET(req: Request) {
       }),
     ]);
     const isTeam = teamWallet(links);
-    const theirs = logs.filter((l) => !isTeam(l.args.buyer!));
-    const t = shopTotals(
-      theirs.map((l) => ({
-        itemId: Number(l.args.itemId),
-        priceUsdc: l.args.priceUsdc!,
-        toStudio: l.args.toStudio!,
-        wordToPool: l.args.wordToPool!,
-        deferredUsdc: l.args.deferredUsdc!,
-      })),
-      [],
-    );
-    const body: ShopPlayersPayload = {
-      ok: true,
-      sales: t.sales,
-      grossUsdc: t.grossUsdc.toString(),
-      revenueUsdc: t.revenueUsdc.toString(),
-      items: Object.fromEntries([...t.perItem].map(([id, i]) => [id, { sold: i.sales, revenueUsdc: i.revenueUsdc.toString() }])),
-      teamSales: logs.length - theirs.length,
+    const sum = (bought: typeof logs): ShopSales => {
+      const t = shopTotals(
+        bought.map((l) => ({
+          itemId: Number(l.args.itemId),
+          priceUsdc: l.args.priceUsdc!,
+          toStudio: l.args.toStudio!,
+          wordToPool: l.args.wordToPool!,
+          deferredUsdc: l.args.deferredUsdc!,
+        })),
+        [],
+      );
+      return {
+        sales: t.sales,
+        grossUsdc: t.grossUsdc.toString(),
+        revenueUsdc: t.revenueUsdc.toString(),
+        items: Object.fromEntries([...t.perItem].map(([id, i]) => [id, { sold: i.sales, revenueUsdc: i.revenueUsdc.toString() }])),
+      };
     };
+    const body: ShopPlayersPayload = { ok: true, all: sum(logs), players: sum(logs.filter((l) => !isTeam(l.args.buyer!))) };
     return NextResponse.json(body, { headers: NO_STORE });
   } catch (err) {
     console.error("[admin/shop/players] failed:", String((err as Error)?.message ?? err).slice(0, 160));

@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { linkMapFrom } from "@/lib/db/walletLinks";
 import { teamWallet } from "@/lib/admin/playersData";
 
@@ -35,7 +36,12 @@ const SHOP = {
   totals: { sales: 5, grossUsdc: "25000000", revenueUsdc: "20000000", wordToPool: "0", deferredEverUsdc: "0", sweptUsdc: "0" },
   items: [item(1, "Sea Floor", 3), item(2, "Limited", 2, 25)],
 };
-const PLAYERS = { ok: true, sales: 1, grossUsdc: "5000000", revenueUsdc: "4000000", items: { 1: { sold: 1, revenueUsdc: "4000000" } }, teamSales: 4 };
+/** One sale ahead of SHOP, whose answer is edge-cached: a player just bought Sea Floor. */
+const SPLIT = {
+  ok: true,
+  all: { sales: 6, grossUsdc: "30000000", revenueUsdc: "24000000", items: { 1: { sold: 4, revenueUsdc: "16000000" }, 2: { sold: 2, revenueUsdc: "8000000" } } },
+  players: { sales: 1, grossUsdc: "5000000", revenueUsdc: "4000000", items: { 1: { sold: 1, revenueUsdc: "4000000" } } },
+};
 const cells = (name: string) => [...screen.getByText(name).closest("tr")!.children].map((c) => c.textContent);
 afterEach(cleanup);
 
@@ -47,7 +53,9 @@ describe("the team's purchases", () => {
   });
 
   it("are left out until the toggle counts them, and the shared amounts say they hold them", () => {
-    api = { data: PLAYERS, loading: false, refusal: null };
+    api = { data: SPLIT, loading: false, refusal: null };
+    // The first paint already has them: no moment of "couldn't be told apart".
+    expect(renderToString(<ShopTab />)).not.toMatch(/count everyone/);
     const { rerender } = render(<ShopTab />);
     screen.getByText(/^1 sale ·/);
     expect(cells("Sea Floor")[3]).toBe("1");
@@ -57,9 +65,9 @@ describe("the team's purchases", () => {
     api = { data: null, loading: false, refusal: { error: "sign_in", hint: "" } };
     rerender(<ShopTab />);
     screen.getByText(/^1 sale ·/);
-    fireEvent.click(screen.getByRole("button", { name: /Count the team’s purchases \(4\)/ }));
-    screen.getByText(/^5 sales/);
-    expect(cells("Sea Floor")[3]).toBe("3");
+    fireEvent.click(screen.getByRole("button", { name: /Count the team’s purchases \(5\)/ }));
+    screen.getByText(/^6 sales/);
+    expect(cells("Sea Floor")[3]).toBe("4");
     expect(cells("Limited")[3]).toBe("2 / 25");
     expect(screen.queryByText(/the team’s too/)).toBeNull();
   });
@@ -91,7 +99,11 @@ describe("GET /api/admin/shop/players", () => {
   it("counts by who paid, linked wallets included, and is never cached", async () => {
     const res = await get();
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, sales: 1, grossUsdc: "5000000", revenueUsdc: "4000000", items: { 1: { sold: 1, revenueUsdc: "4000000" } }, teamSales: 2 });
+    expect(await res.json()).toEqual({
+      ok: true,
+      all: { sales: 3, grossUsdc: "15000000", revenueUsdc: "12000000", items: { 1: { sold: 3, revenueUsdc: "12000000" } } },
+      players: { sales: 1, grossUsdc: "5000000", revenueUsdc: "4000000", items: { 1: { sold: 1, revenueUsdc: "4000000" } } },
+    });
   });
 
   it("answers nobody but an operator, and never with links it couldn't read", async () => {
@@ -100,6 +112,6 @@ describe("GET /api/admin/shop/players", () => {
     checkAdmin.mockResolvedValue({ ok: false, status: 401, error: "sign_in" });
     const res = await get();
     expect(res.status).toBe(401);
-    expect(await res.json()).not.toHaveProperty("sales");
+    expect(await res.json()).not.toHaveProperty("players");
   });
 });
