@@ -51,6 +51,7 @@ import { useWishlistSync } from "./useWishlist";
 import { AddAppHost } from "./AddAppHost";
 import { WebRemindersHost } from "./WebRemindersHost";
 import { WordmarkUnlockToast } from "./WordmarkUnlockToast";
+import { UpdateNotice } from "./UpdateNotice";
 import { WalletNetworkNotice } from "./WalletNetworkNotice";
 import { CaretDoubleLeft, CaretDoubleRight, DotsThree, IconContext, Lock, MagnifyingGlass, SkipForward, TelegramLogo, XLogo } from "./ui/icons";
 import { focusConnectDoor, isSignedOut, isWalletOnlyView } from "./signedOut";
@@ -380,6 +381,7 @@ function Frame({ onboarded, onFinishOnboarding }: { onboarded: boolean; onFinish
         <AddAppHost />
         <WebRemindersHost />
         <WordmarkUnlockToast />
+        <UpdateNotice hidden={!onboarded || sheetActive} />
         {/* Sign In With Farcaster for web players. Listens for the event useViewer().signIn()
             fires — no hidden button to synthetically click, which mobile popup blockers defeated. */}
         <WebSignInHost />

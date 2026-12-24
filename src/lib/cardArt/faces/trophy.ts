@@ -20,6 +20,12 @@
  * deep (its far edge 8 units forward, still clear of the shoes, whose tops are at y 435) and the
  * underside 10.7, about the least that shows the lamps. They are set in it straight over the
  * letters, and are drawn as flat as a disc there is.
+ *
+ * The prizes and the bay they stand in run to that point too (the owner, 2026-12-23, after the
+ * Bookshelf's books: "trophy case probably needs the same fix"). The case's side walls go on up
+ * behind them. They are over the eye's height, so a round thing's near side bows up (`eyeOf`: a
+ * cup's lip, girdle, flutes, and foot), and a square plinth, the shield's board, and its stand show
+ * the side that faces the middle. The row is drawn in a little, so its ends stand clear of the corners.
  */
 import { hatch, n1 } from "../engrave";
 import { CARD_PAPER, FEET_Y, WINDOW as WIN } from "../looks";
@@ -124,10 +130,46 @@ const poly = (pts: readonly Pt[]) => pts.map((p) => `${n1(p[0])},${n1(p[1])}`).j
  */
 const widths = (k: number) => (v: number) => o2(v / k);
 
+/** How far the eye stands from the prizes. Farther than `F`: at 600 a plinth's side came out nearly half
+ *  as wide as its front, and the owner read it as "rotated too far ... overcompensated" (2026-12-23).
+ *  Everything still runs to the one point; a prize only shows less of its side and bows less. */
+const EYE = 1200;
+
+/**
+ * The eye, in a prize's own units. A prize stands at (x, b) on the card, drawn k times its size, and
+ * every one is over the eye's height, so it is seen from a little below. `up(y)` is how far a level
+ * circle of radius 1 at height y rises in the middle of its near side (always negative: up), and
+ * `back(u, v, z)` is the point z behind (u, v). `side` is the side that faces the middle of the case,
+ * the one we see: 1 right, -1 left, 0 neither (the cup in the middle).
+ */
+function eyeOf(x: number, b: number, k: number) {
+  const up = (y: number) => (b + k * y - VY) / EYE;
+  const back = (u: number, v: number, z: number): Pt => {
+    const q = EYE / (EYE + z * k);
+    return [(CX + (x + k * u - CX) * q - x) / k, (VY + (b + k * v - VY) * q - b) / k];
+  };
+  const side = x < CX - 1 ? 1 : x > CX + 1 ? -1 : 0;
+  /** The side of a square-cut block of half width w, from height y0 to y1 and z deep. */
+  const flank = (w: number, y0: number, y1: number, z: number, fill: string, sw: number) => {
+    if (!side) return "";
+    const d = `${pathD([[side * w, y0], back(side * w, y0, z), back(side * w, y1, z), [side * w, y1]])}Z`;
+    // the light is from the left: a side that faces right is in shade
+    return `<path d="${d}" fill="${side > 0 ? mix(fill, ink, 0.34) : fill}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  };
+  /** A turned disc seen from below: its upper edge bows up, and what it stands on hides its foot. */
+  const disc = (w: number, y0: number, y1: number, sw: number) =>
+    `<path d="M${-w} ${y1}V${y0}A${w} ${n1(-w * up(y0))} 0 0 1 ${w} ${y0}V${y1}Z" fill="${gold}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  /** What stands on a square block stands over its middle, `z` behind its front, so it is seen nearer the middle of the case. */
+  const over = (z: number, y: number, svg: string) => (side ? `<g transform="translate(${n1(back(0, y, z)[0])} 0)">${svg}</g>` : svg);
+  return { up, back, side, flank, disc, over };
+}
+type Eye = ReturnType<typeof eyeOf>;
+
 /** A prize's wooden plinth, `hw` half as wide: a cap, a body with its shaded side, a base, and (where `plate`) a small brass plate. */
-function plinth(hw: number, s: (v: number) => number, plate: boolean): string {
+function plinth(hw: number, s: (v: number) => number, plate: boolean, e: Eye): string {
   const b = hw - 2;
-  return `<rect x="${-b}" y="-19" width="${b * 2}" height="15.5" fill="${woodDark}" stroke="${ink}" stroke-width="${s(2)}"/>
+  return `${e.flank(b, -19, -3.5, b * 2, woodDark, s(1.8))}${e.flank(hw, -22, -18.4, hw * 2, wood, s(1.6))}${e.flank(hw, -4.2, 0, hw * 2, wood, s(1.6))}
+    <rect x="${-b}" y="-19" width="${b * 2}" height="15.5" fill="${woodDark}" stroke="${ink}" stroke-width="${s(2)}"/>
     <rect x="${n1(b * 0.3)}" y="-19" width="${n1(b * 0.7)}" height="15.5" fill="url(#shade)"/><path d="M${n1(-b + 2.2)} -15.4V-6.6" stroke="${wood}" stroke-width="${s(1.4)}" opacity="0.75"/>
     <rect x="${-hw}" y="-22" width="${hw * 2}" height="3.6" rx="1.2" fill="${wood}" stroke="${ink}" stroke-width="${s(1.8)}"/><rect x="${-hw}" y="-4.2" width="${hw * 2}" height="4.2" rx="1.2" fill="${wood}" stroke="${ink}" stroke-width="${s(1.8)}"/>
     <path d="M${-hw + 2} -20.6H${n1(hw * 0.3)}M${-hw + 2} -2.8H${n1(hw * 0.3)}" stroke="${lite}" stroke-width="${s(0.9)}" opacity="0.7"/>
@@ -143,6 +185,7 @@ function plinth(hw: number, s: (v: number) => number, plate: boolean): string {
  */
 function cup(x: number, b: number, k: number, big: boolean): string {
   const s = widths(k);
+  const e = eyeOf(x, b, k);
   const prof = join(cubic([23.4, -89.6], [23.8, -76], [22, -64], [14, -56], 8), cubic([14, -56], [10, -52.2], [6.5, -50], [4, -49], 4));
   const hw = (y: number) => {
     let i = 1;
@@ -150,9 +193,13 @@ function cup(x: number, b: number, k: number, big: boolean): string {
     const [p, q] = [prof[i - 1], prof[i]];
     return p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1] || 1);
   };
-  const run = (f: number, y0: number, y1: number): Pt[] => [[hw(y0) * f, y0], ...prof.filter((p) => p[1] > y0 + 0.5 && p[1] < y1 - 0.5).map((p) => [p[0] * f, p[1]] as Pt), [hw(y1) * f, y1]];
+  // the near side of the bowl, a share f of the way out, is over its own edge: the bowl is round, and seen from below
+  const on = (f: number, y: number): Pt => [hw(y) * f, y + hw(y) * e.up(y) * Math.sqrt(1 - f * f)];
+  const run = (f: number, y0: number, y1: number): Pt[] => [on(f, y0), ...prof.filter((p) => p[1] > y0 + 0.5 && p[1] < y1 - 0.5).map((p) => on(f, p[1])), on(f, y1)];
+  /** The near side of a level ring of half width w at height y, from its left edge to its right. */
+  const arc = (w: number, y: number, back = false) => `A${n1(w)} ${n1(-w * e.up(y))} 0 0 ${back ? 0 : 1} ${n1(back ? -w : w)} ${y}`;
   const strip = (f0: number, f1: number, y0: number, y1: number) => `${pathD(run(f0, y0, y1))}${pathD([...run(f1, y0, y1)].reverse(), "L")}Z`;
-  const bowl = "M-23.4 -89.6H23.4C23.8 -76 22 -64 14 -56C10 -52.2 6.5 -50 4 -49H-4C-6.5 -50 -10 -52.2 -14 -56C-22 -64 -23.8 -76 -23.4 -89.6Z";
+  const bowl = `M-23.4 -89.6${arc(23.4, -89.6)}C23.8 -76 22 -64 14 -56C10 -52.2 6.5 -50 4 -49H-4C-6.5 -50 -10 -52.2 -14 -56C-22 -64 -23.8 -76 -23.4 -89.6Z`;
 
   // the lobes (gadroons or flutes) between two heights: lit on the left, in shade on the right
   const lobes = (F: number[], yt: number, yl: number) => {
@@ -160,21 +207,25 @@ function cup(x: number, b: number, k: number, big: boolean): string {
     let tops = "";
     for (let i = 0; i < F.length - 1; i++) {
       if (i) lines += pathD(run(F[i], yt, yl));
-      tops += `M${n1(hw(yt) * F[i])} ${yt}Q${n1((hw(yt - 3) * (F[i] + F[i + 1])) / 2)} ${n1(yt - 3.6)} ${n1(hw(yt) * F[i + 1])} ${yt}`;
+      const [p, m, q] = [on(F[i], yt), on((F[i] + F[i + 1]) / 2, yt - 3.6), on(F[i + 1], yt)];
+      tops += `M${n1(p[0])} ${n1(p[1])}Q${n1(m[0])} ${n1(m[1])} ${n1(q[0])} ${n1(q[1])}`;
     }
     const n = F.length;
     return `<path d="${strip(F[2], F[3], yt, yl)}" fill="${lite}" opacity="0.9"/><path d="${strip(F[3], F[4], yt, yl)}" fill="${lite}" opacity="0.42"/>
       <path d="${strip(F[n - 4], F[n - 3], yt, yl)}" fill="${goldDeep}" opacity="0.32"/><path d="${strip(F[n - 3], F[n - 2], yt, yl)}" fill="${goldDeep}" opacity="0.7"/><path d="${strip(F[n - 2], 1, yt, yl)}" fill="${goldDeep}" opacity="0.92"/><path d="${strip(F[n - 3], 1, yt, yl)}" fill="url(#shade)" opacity="0.55"/>
       <path d="${lines}" fill="none" stroke="${ink}" stroke-width="${s(0.9)}" opacity="0.5"/><path d="${tops}" fill="none" stroke="${ink}" stroke-width="${s(0.9)}" opacity="0.55"/>`;
   };
-  const band = (y0: number, y1: number) => `<path d="M${n1(-hw(y0))} ${y0}Q0 ${n1(y0 - 1.4)} ${n1(hw(y0))} ${y0}L${n1(hw(y1))} ${y1}Q0 ${n1(y1 - 1.4)} ${n1(-hw(y1))} ${y1}Z" fill="${lite}" stroke="${ink}" stroke-width="${s(1)}" stroke-linejoin="round"/>`;
+  const band = (y0: number, y1: number) => `<path d="M${n1(-hw(y0))} ${y0}${arc(hw(y0), y0)}L${n1(hw(y1))} ${y1}${arc(hw(y1), y1, true)}Z" fill="${lite}" stroke="${ink}" stroke-width="${s(1)}" stroke-linejoin="round"/>`;
+
+  /** A stretch of the lip's near side, from a share f0 of the way out to f1. */
+  const lip = (f0: number, f1: number, y: number): Pt[] => Array.from({ length: 9 }, (_, i) => f0 + ((f1 - f0) * i) / 8).map((f) => [25 * f, y + 25 * e.up(y) * Math.sqrt(1 - f * f)]);
 
   let dress = "";
   if (big) {
     let ruled = "";
     for (const f of [0.64, 0.75, 0.84, 0.905, 0.95]) ruled += pathD(run(f, -88.4, -69.4));
     // the laurel: two sprays that leave a knot at the foot of the wreath and nearly meet at its head
-    const [wx, wy, R] = [0, -78.8, 6.4];
+    const [wx, wy, R] = [0, on(0, -78.8)[1], 6.4];
     let leaves = "";
     for (const side of [1, -1])
       for (const deg of [78, 50, 22, -6, -34, -60]) {
@@ -196,8 +247,8 @@ function cup(x: number, b: number, k: number, big: boolean): string {
       ${lobes([-1, -0.94, -0.766, -0.5, -0.174, 0.174, 0.5, 0.766, 0.94, 1], -62.2, -49.6)}${band(-68.6, -65.6)}`;
   } else {
     dress = `${lobes([-1, -0.97, -0.83, -0.56, -0.2, 0.2, 0.56, 0.83, 0.97, 1], -81.6, -50)}
-      <path d="${strip(0.6, 1, -89.6, -85.4)}" fill="${goldDeep}" opacity="0.6"/><path d="M-19 -87.6H-6" stroke="${lite}" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M${n1(-hw(-85.2))} -85.2Q0 -86.6 ${n1(hw(-85.2))} -85.2" fill="none" stroke="${ink}" stroke-width="${s(1)}" opacity="0.75"/>`;
+      <path d="${strip(0.6, 1, -89.6, -85.4)}" fill="${goldDeep}" opacity="0.6"/><path d="${pathD([-0.84, -0.7, -0.55, -0.4, -0.26].map((f) => on(f, -87.4)))}" fill="none" stroke="${lite}" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M${n1(-hw(-85.2))} -85.2${arc(hw(-85.2), -85.2)}" fill="none" stroke="${ink}" stroke-width="${s(1)}" opacity="0.75"/>`;
   }
 
   // a handle: a band that tapers as it comes round, and curls where it meets the bowl again
@@ -211,22 +262,22 @@ function cup(x: number, b: number, k: number, big: boolean): string {
     `<path d="${hd}" fill="${gold}" stroke="${ink}" stroke-width="${s(1.8)}" stroke-linejoin="round"/>${lit ? `<path d="${pathD(offset(upper, -1).p.slice(2))}" fill="none" stroke="${lite}" stroke-width="1.2" stroke-linecap="round"/>` : `<path d="${hd}" fill="${goldDeep}" opacity="0.5"/>`}
      <path d="${ticksD(lower, 2.3, -0.2, 1.5, 0, 2)}" fill="none" stroke="${ink}" stroke-width="${s(0.8)}" opacity="0.55"/>`;
 
-  return `<g transform="translate(${x} ${b}) scale(${k})">
-    <g transform="scale(-1 1)">${handle(true)}</g>${handle(false)}
+  return `<g transform="translate(${x} ${b}) scale(${k})">${e.over(23, -22, `<g transform="scale(-1 1)">${handle(true)}</g>${handle(false)}
     <path d="M-3 -42.5L-3.4 -36.5C-4.4 -30.5 -13.5 -31.5 -17.4 -26.4H17.4C13.5 -31.5 4.4 -30.5 3.4 -36.5L3 -42.5Z" fill="${gold}" stroke="${ink}" stroke-width="${s(1.8)}" stroke-linejoin="round"/>
     <path d="M1.2 -42.5L1.5 -36.5C2.4 -31.5 9 -31.6 12.6 -26.4H17.4C13.5 -31.5 4.4 -30.5 3.4 -36.5L3 -42.5Z" fill="${goldDeep}" opacity="0.75"/>
     <path d="M-1.6 -35C-2.6 -31.6 -8 -30.6 -11.6 -27.6M0.2 -34.6C0.3 -31.4 3 -30 5 -27.6" fill="none" stroke="${ink}" stroke-width="${s(0.8)}" opacity="0.5"/><path d="M-2.4 -40V-36.4C-3.2 -32.6 -7.4 -31.8 -10 -30" fill="none" stroke="${lite}" stroke-width="1.1" stroke-linecap="round"/>
-    <rect x="-17.4" y="-26.6" width="34.8" height="4.6" rx="2" fill="${gold}" stroke="${ink}" stroke-width="${s(1.8)}"/><path d="M-14.6 -25H-2" stroke="${lite}" stroke-width="1" stroke-linecap="round"/><rect x="6" y="-25.6" width="10.4" height="2.8" rx="1.2" fill="${goldDeep}" opacity="0.75"/>
+    ${e.disc(17.4, -26.2, -20, s(1.8))}<path d="M-14.6 -25.6Q-9 -27 -2 -27.2" fill="none" stroke="${lite}" stroke-width="1" stroke-linecap="round"/><path d="M6 -26.8Q12 -26.4 16.2 -24.8V-22.8H6Z" fill="${goldDeep}" opacity="0.75"/>
     <ellipse cx="0" cy="-45.4" rx="6.4" ry="3.6" fill="${gold}" stroke="${ink}" stroke-width="${s(1.6)}"/><path d="M1.6 -48.6A6.4 3.6 0 0 1 1.6 -42.2A9 3.6 0 0 0 1.6 -48.6Z" fill="${goldDeep}" opacity="0.8"/><path d="M-4.2 -46.2Q-2.6 -47.6 -0.6 -47.6" fill="none" stroke="${lite}" stroke-width="1" stroke-linecap="round"/>
     <path d="${bowl}" fill="${gold}" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/>${dress}<path d="${bowl}" fill="none" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/>
     ${curl}<g transform="scale(-1 1)">${curl}</g><path d="${dot(-21.2, -60.2, 0.9)}${dot(-26.4, -85.9, 0.8)}${dot(19.6, -60.2, 0.8)}${dot(24.8, -85.9, 0.7)}" fill="${lite}"/>
-    <rect x="-25" y="-94" width="50" height="4.8" rx="2.3" fill="${gold}" stroke="${ink}" stroke-width="${s(2)}"/><path d="M-21.6 -92.4H3" stroke="${lite}" stroke-width="1.1" stroke-linecap="round"/><rect x="11" y="-93" width="12.6" height="2.9" rx="1.3" fill="${goldDeep}" opacity="0.75"/>
-    ${plinth(23, s, true)}</g>`;
+    <path d="M-25 -93.4${arc(25, -93.4)}V-89.4${arc(25, -89.4, true)}Z" fill="${gold}" stroke="${ink}" stroke-width="${s(2)}" stroke-linejoin="round"/><path d="${pathD(lip(-0.88, 0.1, -91.9))}" fill="none" stroke="${lite}" stroke-width="1.1" stroke-linecap="round"/><path d="${pathD(lip(0.46, 0.93, -91.3))}" fill="none" stroke="${goldDeep}" stroke-width="2.6" opacity="0.75"/>`)}
+    ${plinth(23, s, true, e)}</g>`;
 }
 
 /** The star: cut in facets, each point with a side to the light and a side away from it, on a turned post. */
 function starCup(x: number, b: number): string {
   const s = widths(1);
+  const e = eyeOf(x, b, 1);
   const [cy, R, r] = [-66, 28, 12];
   const pts = starPts(0, cy, R, r);
   const LIGHT = [-0.6, -0.8];
@@ -253,35 +304,39 @@ function starCup(x: number, b: number): string {
   }
   let valleys = "";
   for (let i = 0; i < 5; i++) valleys += `M0 ${cy}L${n1(pts[i * 2 + 1][0])} ${n1(pts[i * 2 + 1][1])}`;
-  return `<g transform="translate(${x} ${b})">
-    <path d="M-2.7 -56V-44.6H2.7V-56Z" fill="${gold}" stroke="${ink}" stroke-width="${s(1.6)}"/><path d="M0.8 -55V-44.6H2.7V-55Z" fill="${goldDeep}" opacity="0.8"/>
+  return `<g transform="translate(${x} ${b})">${e.over(21, -22, `<path d="M-2.7 -56V-44.6H2.7V-56Z" fill="${gold}" stroke="${ink}" stroke-width="${s(1.6)}"/><path d="M0.8 -55V-44.6H2.7V-55Z" fill="${goldDeep}" opacity="0.8"/>
     <path d="M-2.7 -39C-3 -34 -5.4 -31 -6.6 -26.6H6.6C5.4 -31 3 -34 2.7 -39Z" fill="${gold}" stroke="${ink}" stroke-width="${s(1.6)}" stroke-linejoin="round"/><path d="M0.8 -39C1 -34 2.6 -31 3.4 -26.6H6.6C5.4 -31 3 -34 2.7 -39Z" fill="${goldDeep}" opacity="0.8"/>
     <ellipse cx="0" cy="-41.8" rx="5.8" ry="3.3" fill="${gold}" stroke="${ink}" stroke-width="${s(1.5)}"/><path d="M1.4 -44.8A5.8 3.3 0 0 1 1.4 -38.8A8 3.3 0 0 0 1.4 -44.8Z" fill="${goldDeep}" opacity="0.8"/><path d="M-3.8 -42.6Q-2.4 -43.9 -0.6 -43.9" fill="none" stroke="${lite}" stroke-width="1" stroke-linecap="round"/>
-    <rect x="-10.4" y="-27" width="20.8" height="5" rx="2.2" fill="${gold}" stroke="${ink}" stroke-width="${s(1.7)}"/><path d="M-8 -25.2H-1" stroke="${lite}" stroke-width="1" stroke-linecap="round"/><rect x="3.4" y="-26" width="6" height="3" rx="1.3" fill="${goldDeep}" opacity="0.75"/>
+    ${e.disc(10.4, -26.2, -20, s(1.7))}<path d="M-8 -25.4L-1 -26" stroke="${lite}" stroke-width="1" stroke-linecap="round"/><rect x="3.4" y="-26" width="6" height="3" rx="1.3" fill="${goldDeep}" opacity="0.75"/>
     <polygon points="${poly(pts)}" fill="${gold}" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/>
     <path d="${lit}" fill="${lite}"/><path d="${dim}" fill="${goldDeep}" opacity="0.4"/><path d="${dark}" fill="${goldDeep}"/><path d="${ruled}" fill="none" stroke="${ink}" stroke-width="${s(0.8)}" opacity="0.4"/>
     <path d="${ridges}" fill="none" stroke="${ink}" stroke-width="${s(1.1)}" opacity="0.8" stroke-linejoin="round"/><path d="${valleys}" fill="none" stroke="${ink}" stroke-width="${s(0.8)}" opacity="0.55"/>
-    <polygon points="${poly(pts)}" fill="none" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/>
-    ${plinth(21, s, false)}</g>`;
+    <polygon points="${poly(pts)}" fill="none" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/>`)}
+    ${plinth(21, s, false, e)}</g>`;
 }
 
 /** The shield: a bevelled board with a gilt escutcheon screwed to it (a ruled chief, a chevron, and a star; its far side ruled), held in a moulded stand. */
 function shield(x: number, b: number): string {
   const s = widths(1);
+  const e = eyeOf(x, b, 1);
   const y = -58;
   const right = (w: number, t: number) => `V${n1(y + t * 0.2)}C${w} ${n1(y + t * 0.8)} ${n1(w * 0.4)} ${n1(y + t * 1.15)} 0 ${n1(y + t * 1.3)}`;
   const left = (w: number, t: number) => `C${n1(-w * 0.4)} ${n1(y + t * 1.15)} ${-w} ${n1(y + t * 0.8)} ${-w} ${n1(y + t * 0.2)}`;
   const sh = (w: number, t: number) => `M${-w} ${n1(y - t)}H${w}${right(w, t)}${left(w, t)}Z`;
   let ruled = "";
   for (let i = 0; i < 6; i++) ruled += `M${n1(2.6 + i * 2.7)} -82V-26`;
-  return `<g transform="translate(${x} ${b})">
+  // the board's thickness and the stand's depth: the side that faces the middle of the case
+  const p = (u: number, v: number, z: number) => e.back(u, v, z).map(n1).join(" ");
+  const run = (z: number, a: Pt, c1: Pt, c2: Pt, c: Pt) => `M${p(...a, 0)}C${p(...c1, 0)} ${p(...c2, 0)} ${p(...c, 0)}L${p(...c, z)}C${p(...c2, z)} ${p(...c1, z)} ${p(...a, z)}Z`;
+  const m = e.side;
+  const edge = `M${p(m * 27, y - 34, 0)}L${p(m * 27, y - 34, 9)}L${p(m * 27, y + 6.8, 9)}C${p(m * 27, y + 27.2, 9)} ${p(m * 10.8, y + 39.1, 9)} ${p(0, y + 44.2, 9)}L${p(0, y + 44.2, 0)}C${p(m * 10.8, y + 39.1, 0)} ${p(m * 27, y + 27.2, 0)} ${p(m * 27, y + 6.8, 0)}Z`;
+  const D2 = 26; // the stand's depth: the board is held in the middle of it
+  const depth = `${e.flank(20, -3.6, 0, D2 + 4, wood, s(1.6))}<path d="${run(D2, [m * 17, -3.6], [m * 16.4, -9], [m * 11.6, -10.6], [m * 10, -16.4])}" fill="${mix(woodDark, ink, m > 0 ? 0.34 : 0)}" stroke="${ink}" stroke-width="${s(1.8)}" stroke-linejoin="round"/>`;
+  const board = `<path d="${edge}" fill="${mix(woodDark, ink, m > 0 ? 0.4 : 0)}" stroke="${ink}" stroke-width="${s(1.8)}" stroke-linejoin="round"/>
     <path d="${sh(27, 34)}" fill="${woodDark}" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/><path d="${sh(27, 34)}" fill="url(#grainv)"/>
     <path d="M-24.6 ${n1(y + 6)}V${n1(y - 31.4)}H24.6" fill="none" stroke="${wood}" stroke-width="2" opacity="0.9"/>
     <path d="M24.6 ${n1(y - 31.4)}${right(24.6, 31.4)}${left(24.6, 31.4)}" fill="none" stroke="${ink}" stroke-width="2" opacity="0.32"/>
     <path d="${sh(22.6, 29.2)}" fill="none" stroke="${ink}" stroke-width="${s(0.9)}" opacity="0.55"/>
-    <path d="M-20 0H20V-3.6H-20Z" fill="${wood}" stroke="${ink}" stroke-width="${s(1.8)}" stroke-linejoin="round"/>
-    <path d="M-17 -3.6C-16.4 -9 -11.6 -10.6 -10 -16.4H10C11.6 -10.6 16.4 -9 17 -3.6Z" fill="${woodDark}" stroke="${ink}" stroke-width="${s(2)}" stroke-linejoin="round"/>
-    <path d="M3 -16.4C4 -10.6 8 -9 9 -3.6H17C16.4 -9 11.6 -10.6 10 -16.4Z" fill="url(#shade)"/><path d="M-14.4 -6.4C-12.6 -10 -9.6 -11.4 -8.4 -14.6" fill="none" stroke="${wood}" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/><path d="M-18 -2.2H2" stroke="${lite}" stroke-width="0.9" opacity="0.7"/>
     <path d="${sh(18, 24)}" fill="${gold}" stroke="${ink}" stroke-width="${s(1.6)}" stroke-linejoin="round"/>
     <g clip-path="url(#esc)"><rect x="0" y="-84" width="20" height="60" fill="${goldDeep}" opacity="0.45"/><path d="${ruled}" fill="none" stroke="${ink}" stroke-width="${s(0.8)}" opacity="0.42"/></g>
     <path d="M-15.6 -79.6V${n1(y + 3)}" stroke="${lite}" stroke-width="1.8" stroke-linecap="round"/>
@@ -290,7 +345,11 @@ function shield(x: number, b: number): string {
     <path d="M-11.2 -54.6L0 -65.2L11.2 -54.6V-49.4L0 -60L-11.2 -49.4Z" fill="${lite}" stroke="${ink}" stroke-width="${s(1)}" stroke-linejoin="round"/>
     <polygon points="${poly(starPts(0, -43, 5, 2.1))}" fill="${lite}" stroke="${ink}" stroke-width="${s(0.9)}" stroke-linejoin="round"/>
     <path d="${dot(-22.6, -87.4, 1.5)}${dot(22.6, -87.4, 1.5)}" fill="${gold}" stroke="${ink}" stroke-width="${s(0.8)}"/>
-    <path d="${sh(27, 34)}" fill="none" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/></g>`;
+    <path d="${sh(27, 34)}" fill="none" stroke="${ink}" stroke-width="${s(2.2)}" stroke-linejoin="round"/>`;
+  return `<g transform="translate(${x} ${b})">${e.over(D2 / 2 - 4, -16, board)}${depth}
+    <path d="M-20 0H20V-3.6H-20Z" fill="${wood}" stroke="${ink}" stroke-width="${s(1.8)}" stroke-linejoin="round"/>
+    <path d="M-17 -3.6C-16.4 -9 -11.6 -10.6 -10 -16.4H10C11.6 -10.6 16.4 -9 17 -3.6Z" fill="${woodDark}" stroke="${ink}" stroke-width="${s(2)}" stroke-linejoin="round"/>
+    <path d="M3 -16.4C4 -10.6 8 -9 9 -3.6H17C16.4 -9 11.6 -10.6 10 -16.4Z" fill="url(#shade)"/><path d="M-14.4 -6.4C-12.6 -10 -9.6 -11.4 -8.4 -14.6" fill="none" stroke="${wood}" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/><path d="M-18 -2.2H2" stroke="${lite}" stroke-width="0.9" opacity="0.7"/></g>`;
 }
 
 /**
@@ -301,6 +360,7 @@ function shield(x: number, b: number): string {
  */
 function rosette(x: number, b: number, k: number, fill: string, star: boolean): string {
   const s = widths(k);
+  const e = eyeOf(x, b, k);
   const deep = mix(fill, ink, 0.36);
   const pale = mix(fill, "#ffffff", 0.34);
   const cy = -72;
@@ -335,8 +395,8 @@ function rosette(x: number, b: number, k: number, fill: string, star: boolean): 
     <ellipse cx="0" cy="-23" rx="4.2" ry="2.3" fill="${gold}" stroke="${ink}" stroke-width="${s(1.2)}"/><path d="M-2.6 -23.6Q-1.4 -24.6 0 -24.6" fill="none" stroke="${lite}" stroke-width="0.8" stroke-linecap="round"/>
     <path d="M-16.4 -3.8C-15.6 -8.2 -8.6 -8.4 -6.8 -12.2H6.8C8.6 -8.4 15.6 -8.2 16.4 -3.8Z" fill="${woodDark}" stroke="${ink}" stroke-width="${s(1.8)}" stroke-linejoin="round"/>
     <path d="M2 -12.2C2.6 -8.4 5 -8.2 5.6 -3.8H16.4C15.6 -8.2 8.6 -8.4 6.8 -12.2Z" fill="url(#shade)"/><path d="M-13.4 -5.4C-11.6 -7.8 -8.4 -8.4 -6.8 -10.6" fill="none" stroke="${wood}" stroke-width="1.3" stroke-linecap="round" opacity="0.85"/>
-    <rect x="-5.6" y="-15" width="11.2" height="3.4" rx="1.5" fill="${gold}" stroke="${ink}" stroke-width="${s(1.3)}"/><path d="M-3.8 -13.8H0" stroke="${lite}" stroke-width="0.9" stroke-linecap="round"/>
-    <rect x="-19" y="-3.8" width="38" height="3.8" rx="1.2" fill="${wood}" stroke="${ink}" stroke-width="${s(1.8)}"/><path d="M-17 -2.5H2" stroke="${lite}" stroke-width="${s(0.9)}" opacity="0.7"/>`;
+    ${e.disc(5.6, -14.6, -11.6, s(1.3))}<path d="M-3.8 -13.8H0" stroke="${lite}" stroke-width="0.9" stroke-linecap="round"/>
+    ${e.disc(19, -3.4, 0, s(1.8)).replace(`fill="${gold}"`, `fill="${wood}"`)}<path d="M-17 -2.6Q-9 -4.2 2 -4.2" fill="none" stroke="${lite}" stroke-width="${s(0.9)}" opacity="0.7"/>`;
   const tails = [-1, 1]
     .map(
       (m) => `<g${m < 0 ? ' transform="scale(-1 1)"' : ""}><path d="${tail}" fill="${fill}" stroke="${ink}" stroke-width="${s(2)}" stroke-linejoin="round"/>
@@ -367,8 +427,9 @@ export function trophy(): string {
   const yf = YF;
   const dy = DY;
 
-  // ---- the prizes, each where the shipped face has it ----
-  const prizes = `${shield(196, topY)}${cup(338, topY, 0.86, false)}${starCup(468, topY)}${cup(600, topY, 1.18, true)}${rosette(736, topY, 0.92, "#6d8fc0", true)}${cup(868, topY, 0.86, false)}${rosette(1004, topY, 0.92, "#b97a72", false)}`;
+  // ---- the prizes: the shipped face's row, drawn in a little (0.96) so the two end ones stand clear
+  // of the case's corners ----
+  const prizes = `${shield(215, topY)}${cup(348, topY, 0.86, false)}${starCup(473, topY)}${cup(600, topY, 1.18, true)}${rosette(731, topY, 0.92, "#6d8fc0", true)}${cup(857, topY, 0.86, false)}${rosette(984, topY, 0.92, "#b97a72", false)}`;
 
   // ---- the overhead shelf: a moulded front edge (a fillet, a bead and reel in its channel, a fillet), and its underside ----
   const wallTop = n1(toV(topY + 16, X0 + d)); // the underside's back edge, where the back wall shows from
@@ -407,20 +468,25 @@ export function trophy(): string {
   const pools = LETTERS.map((x) => `<ellipse cx="${x}" cy="${FEET_Y + 5}" rx="60" ry="13" fill="url(#ppool)"/>`).join("");
 
   // ---- the side walls: the left one is turned from the light ----
-  const sideD = `M${X0} ${topY + 16}L${X0 + d} ${wallTop}V${yb}L${X0} ${yf}Z`;
+  // (the same wall behind the word and behind the prizes, each from its top to its foot at the case's front)
+  const wallOf = (y0: number, y1: number) => `M${X0} ${n1(y0)}L${X0 + d} ${n1(toV(y0, X0 + d))}V${n1(toV(y1, X0 + d))}L${X0} ${n1(y1)}Z`;
   // a panel on the wall, `m` in from each of its four edges (front and back by depth, so the far
   // stile is drawn narrower), its top and foot running to the vanishing point
-  const sideAt = (m: number) => {
+  const sideAt = (m: number, y0: number, y1: number) => {
     const [xa, xb] = [n1(wallX(m)), n1(wallX(DEPTH - m))];
-    const top = (x: number) => n1(toV(topY + 16 + m, x));
-    const foot = (x: number) => n1(toV(yf - m * 1.15, x));
+    const top = (x: number) => n1(toV(y0 + m, x));
+    const foot = (x: number) => n1(toV(y1 - m * 1.15, x));
     return `M${xa} ${top(xa)}L${xb} ${top(xb)}V${foot(xb)}L${xa} ${foot(xa)}Z`;
   };
-  const sideWall = (shade: boolean) =>
-    `<path d="${sideD}" fill="${woodDark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="${sideD}" fill="url(#grainv)"/><path d="${sideD}" fill="url(#back)"/>${shade ? `<path d="${sideD}" fill="url(#sideh)"/>` : ""}
-     <path d="${sideAt(13)}" fill="${ink}" opacity="0.1"/><path d="${sideAt(13)}" fill="none" stroke="${ink}" stroke-width="1.3" opacity="0.6" stroke-linejoin="round"/>
-     <path d="${sideAt(17.4)}" fill="none" stroke="${shade ? wood : lite}" stroke-width="1.1" opacity="${shade ? 0.5 : 0.4}" stroke-linejoin="round"/>
+  const sideWall = (shade: boolean, y0: number, y1: number) => {
+    const sideD = wallOf(y0, y1);
+    return `<path d="${sideD}" fill="${woodDark}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="${sideD}" fill="url(#grainv)"/><path d="${sideD}" fill="url(#back)"/>${shade ? `<path d="${sideD}" fill="url(#sideh)"/>` : ""}
+     <path d="${sideAt(13, y0, y1)}" fill="${ink}" opacity="0.1"/><path d="${sideAt(13, y0, y1)}" fill="none" stroke="${ink}" stroke-width="1.3" opacity="0.6" stroke-linejoin="round"/>
+     <path d="${sideAt(17.4, y0, y1)}" fill="none" stroke="${shade ? wood : lite}" stroke-width="1.1" opacity="${shade ? 0.5 : 0.4}" stroke-linejoin="round"/>
      <path d="${sideD}" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
+  };
+  /** Both walls of one bay of the case. The bay overhead runs up past the card, as tall as the word's. */
+  const walls = (y0: number, y1: number) => `${sideWall(true, y0, y1)}<g transform="translate(${W} 0) scale(-1 1)">${sideWall(false, y0, y1)}</g>`;
 
   // ---- the shadows the case lays on its own wall: under the overhead shelf, and beside the left
   // wall. The wall is farther off than it was drawn, so each is ruled at FAR of its old spacing. ----
@@ -438,9 +504,9 @@ export function trophy(): string {
     cast += `M${n1(x)} ${y}H${X1 - d}`;
   }
   let castL = "";
-  for (const o of [3, 6.2, 10, 14.6, 20.2]) castL += `M${n1(X0 + d + o * FAR)} ${wallTop}V${yb}`;
+  for (const o of [3, 6.2, 10, 14.6, 20.2]) castL += `M${n1(X0 + d + o * FAR)} ${wallTop}V${yb}M${n1(X0 + d + o * FAR)} ${Y0}V${topY}`;
   let castR = "";
-  for (const o of [3, 6.4, 10.6]) castR += `M${n1(X1 - d - o * FAR)} ${wallTop}V${yb}`;
+  for (const o of [3, 6.4, 10.6]) castR += `M${n1(X1 - d - o * FAR)} ${wallTop}V${yb}M${n1(X1 - d - o * FAR)} ${Y0}V${topY}`;
 
   // ---- the velvet top: its nap ruled to the shelf's own vanishing point, darker at the back, a pool of light under the word ----
   const topD = `M${X0 + d} ${yb}H${X1 - d}L${X1} ${yf}H${X0}Z`;
@@ -537,9 +603,9 @@ export function trophy(): string {
     <rect x="${X0}" y="${topY}" width="${WIN.w}" height="${yb - topY}" fill="url(#wglow)"/>
     <rect x="${X0}" y="${topY}" width="${WIN.w}" height="${yb - topY}" fill="url(#vig)"/>
     <path d="${cast}" fill="none" stroke="url(#castg)" stroke-width="1.1"/><path d="${castL}" fill="none" stroke="url(#castl)" stroke-width="1.1"/><path d="${castR}" fill="none" stroke="${ink}" stroke-width="1" opacity="0.2"/>
-    ${prizes}${over}
+    ${walls(topY - (yf - topY - 16), topY)}${prizes}${over}
     ${cones}<path d="${rays}" fill="none" stroke="url(#rayg)" stroke-width="1"/>${pucks}
-    ${sideWall(true)}<g transform="translate(${W} 0) scale(-1 1)">${sideWall(false)}</g>
+    ${walls(topY + 16, yf)}
     ${shelfTop}
     <rect x="${X0}" y="${dy - 8}" width="${WIN.w}" height="${Y1 - dy + 8}" fill="${woodDark}"/><rect x="${X0}" y="${dy - 8}" width="${WIN.w}" height="9" fill="url(#rule)"/>
     ${front}

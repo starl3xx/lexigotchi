@@ -36,14 +36,20 @@ const APPROVED: Partial<Record<SceneId, { sha256: string; length: number }>> = {
   // back edge 8 units forward, the wide back panel where it was (call A: "Shelves: option 2 (116 and 124 deep)"; he
   // had found 200 and 160 "way too deep" and asked to keep "the original design of the back wall"). The picture
   // before the audit was 4b030b6788fd9770a787b86e1dd0c6e0fd194a36f96edb6b471d767105bec64e.
-  bookshelf: { sha256: "14f18db1a48ec447f5e9dc826300aa1e205775c62a0dc9c1cc76940cb0c0c973", length: 72404 },
+  // Both rows in the case's perspective, set back from the shelves' edges, and the top row taller, with the globe's
+  // top past the frame (the owner, 2026-12-23: "lock in both and ship them"; decisions.md #145). The picture before
+  // that was 14f18db1a48ec447f5e9dc826300aa1e205775c62a0dc9c1cc76940cb0c0c973.
+  bookshelf: { sha256: "4795e32246fdef0deb2d44928598e85faf006c24043b36568ccb2fd80157fa7c", length: 133813 },
   // The audit: one grass tuft turns the other way, so its seed head no longer ends on a daisy (#4). The picture
   // before the audit was 8ee7e1ed75cc9a7ffad2d4ce37eb945073af03b39a2f7cc1d89197ed2bb9d819.
   spring: { sha256: "1e710c59f42358a8219ebdd3aa303f98345b1081118449c3db6d268cfa64666f", length: 85964 },
   // The audit: the sides are 124 deep to one vanishing point, the velvet's far edge 8 units forward (call A, option
   // 2), and the wall is a darker green ("I want the green wall to be a darker green"; he picked the middle of
   // three). The picture before the audit was d015b80b11f901a122af9da1044be513a3a19c029e409141eaa80dcb92201fe7.
-  trophy: { sha256: "fb526f784444c331fb8089ac9ac37f7593ff5959a11282100f51ecd4cac82db4", length: 75533 },
+  // The prizes and their bay in the case's perspective, each prize over the middle of its base (the owner, 2026-12-23:
+  // "lock in both and ship them"; decisions.md #145). The picture before that was
+  // fb526f784444c331fb8089ac9ac37f7593ff5959a11282100f51ecd4cac82db4.
+  trophy: { sha256: "379a7357eb12a664c344ed8c23c4c6b8b67159090f8a66fa2338e6d2ecf455c5", length: 80201 },
   // The Marquee's frame in a truer red (the owner, 2026-11-29, choosing one of three: "N2-A is much better, yeah";
   // decisions.md #82). Three colour uses changed and nothing else, so the length is what it was. The picture he
   // locked on 2026-11-28 was 347e1018d241a2b347461bfdc3cf11501057fc112337903364eb7bcd48e2e84a.

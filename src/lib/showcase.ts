@@ -237,8 +237,10 @@ export function showcaseUrl(text: string, scene?: SceneId, stage?: number | null
  *     small details, the Bookshelf's and the Trophy Case's sides run 116 and 124 units deep to one
  *     vanishing point (and the Trophy Case's wall is a darker green), and Night Rooftop's and the Sea
  *     Floor's floor light lies in perspective. The letters, the ribbon, and the back did not change.
+ * 33: the Bookshelf's books and the Trophy Case's prizes stand in their cases' own perspective, and the
+ *     Bookshelf's top row is taller (decisions.md #145; the owner, 2026-12-23). Nothing else changed.
  */
-export const CARD_LOOK = 32;
+export const CARD_LOOK = 33;
 
 /** The card picture. X: 1200×630 (1.91:1). Farcaster: 1200×800 (3:2, the embed spec). */
 export function showcaseCardUrl(text: string, ratio: "x" | "fc" = "x", scene?: SceneId, saved = false, stage?: number | null, mark?: string | null, caseDay?: string | null): string {
