@@ -220,6 +220,15 @@ export function operatorWallets(): Set<string> {
   return out;
 }
 
+/**
+ * Is this wallet the team's: one of theirs, or linked into an account with one of theirs (the same
+ * line `groupPlayers` draws)? Give it the link table read strictly, or a linked wallet is missed.
+ */
+export function teamWallet(links: LinkMap, team: ReadonlySet<string> = operatorWallets()): (address: string) => boolean {
+  const accounts = new Set([...team].map((w) => links.accountOf(w)));
+  return (address) => team.has(address.toLowerCase()) || accounts.has(links.accountOf(address));
+}
+
 export async function loadPlayers(): Promise<PlayersPayload> {
   const live = isSuiteDeployed();
   const db = isCampaignConfigured();

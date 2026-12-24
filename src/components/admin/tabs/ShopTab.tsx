@@ -5,6 +5,9 @@
  * the transaction builders (add, update, on/off sale, revenue wallet, split, pause, the route), and
  * the card that gifts a face to players by name or wallet (GiftFacesCard).
  *
+ * Sales and revenue leave out what the team bought until the toggle counts it (the owner, 2026-12-23).
+ * The $WORD to the pool and the USDC waiting are always everyone's: a sweep mixes them.
+ *
  * Adding an item takes two steps: `addItem` here, then its row in the `shop_items` table (name, kind,
  * art; a card face is still kind "scene" in the table). The game shows nothing without that row, except a plain "Test item" card on a test network.
  * Never add an item on mainnet before its row exists.
@@ -14,7 +17,7 @@ import { CONTRACT_BY_KEY } from "@/lib/admin/contracts";
 import { shortAddr } from "@/lib/admin/format";
 import { fmtUsdc } from "@/lib/shop/rules";
 import { useDeployments } from "../useDeployments";
-import { AdminCard, Banner, ErrorState, KeyVal, MetricCard, SectionLabel, Spinner, useFetch } from "../ui";
+import { AdminCard, Banner, ErrorState, KeyVal, MetricCard, SectionLabel, Spinner, Toggle, useFetch } from "../ui";
 import { OperationForm } from "../TxPlan";
 import { GiftFacesCard } from "../GiftFacesCard";
 import { Coins, CurrencyDollar, Info, Storefront, Warning } from "../icons";
@@ -41,6 +44,8 @@ interface ShopPayload {
   pendingRoute?: { adapter: string; pegSource: string; pegPackUsdc: string; readyAt: number } | null;
   pendingUsdc?: string;
   totals?: { sales: number; grossUsdc: string; revenueUsdc: string; wordToPool: string; deferredEverUsdc: string; sweptUsdc: string };
+  /** Players' sales, the team's left out. Null: which are the team's couldn't be read. */
+  players?: { sales: number; grossUsdc: string; revenueUsdc: string } | null;
   metaKnown?: boolean;
   items?: {
     id: number;
@@ -55,6 +60,7 @@ interface ShopPayload {
     active: boolean;
     grossUsdc: string;
     revenueUsdc: string;
+    players: { sold: number; revenueUsdc: string } | null;
   }[];
 }
 
@@ -69,6 +75,9 @@ export function ShopTab() {
   const d = useDeployments();
   const { data, loading, error, reload } = useFetch<ShopPayload>("/api/admin/shop");
   const contract = CONTRACT_BY_KEY.shop;
+  const [countTeam, setCountTeam] = useState(false);
+  const teamSales = data?.totals && data.players ? data.totals.sales - data.players.sales : 0;
+  const sales = countTeam ? data?.totals : (data?.players ?? data?.totals);
   const testnet = NETWORK.isTestnet;
   const groups = useMemo(() => {
     const m = new Map<string, typeof contract.fns>();
@@ -88,6 +97,11 @@ export function ShopTab() {
       <div className="flex items-center gap-2">
         <Storefront weight="bold" size={18} />
         <h2 className="font-display text-lg font-extrabold">Shop</h2>
+        {teamSales > 0 && (
+          <div className="ml-auto">
+            <Toggle checked={countTeam} onChange={setCountTeam} label={`Count the team’s purchases (${teamSales})`} />
+          </div>
+        )}
       </div>
 
       <Banner tone="ok" icon={<Info weight="bold" size={14} />}>
@@ -107,9 +121,14 @@ export function ShopTab() {
         </AdminCard>
       ) : (
         <>
+          {data.players === null && (
+            <Banner tone="warning" icon={<Warning weight="bold" size={14} />}>
+              The team&rsquo;s purchases couldn&rsquo;t be told apart, so the sales below count everyone&rsquo;s.
+            </Banner>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard icon={<CurrencyDollar weight="bold" />} label="Revenue to date" value={usdc(data.totals?.revenueUsdc, testnet)} sub={`${data.totals?.sales ?? 0} sales · ${usdc(data.totals?.grossUsdc, testnet)} paid`} />
-            <MetricCard icon={<Coins weight="bold" />} label="$WORD to the pool" value={wordWhole(data.totals?.wordToPool)} sub="at purchase and by sweeps (bounty carve included)" />
+            <MetricCard icon={<CurrencyDollar weight="bold" />} label="Revenue to date" value={usdc(sales?.revenueUsdc, testnet)} sub={`${sales?.sales ?? 0} ${sales?.sales === 1 ? "sale" : "sales"} · ${usdc(sales?.grossUsdc, testnet)} paid`} />
+            <MetricCard icon={<Coins weight="bold" />} label="$WORD to the pool" value={wordWhole(data.totals?.wordToPool)} sub={`at purchase and by sweeps (bounty carve included)${teamSales > 0 && !countTeam ? ", the team’s too" : ""}`} />
             <MetricCard
               icon={<Warning weight="bold" />}
               label="USDC waiting"
@@ -164,16 +183,19 @@ export function ShopTab() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items!.map((it) => (
+                    {data.items!.map((it) => {
+                      const own = countTeam ? null : it.players;
+                      return (
                       <tr key={it.id} className="border-t-2 border-ink/10">
                         <td className="py-1 pr-3 font-mono">{it.id}</td>
                         <td className="py-1 pr-3">{it.name ?? <span className="text-ink/45">no metadata{testnet ? " (Test item)" : ": hidden"}</span>}</td>
                         <td className="py-1 pr-3">{usdc(it.priceUsdc, testnet)}</td>
                         <td className="py-1 pr-3">
-                          {it.sold}
-                          {it.maxSupply ? ` / ${it.maxSupply}` : ""}
+                          {own ? own.sold : it.sold}
+                          {/* A limited edition runs out by every sale, whoever bought. */}
+                          {it.maxSupply ? (own && own.sold !== it.sold ? ` (${it.sold} / ${it.maxSupply} in all)` : ` / ${it.maxSupply}`) : ""}
                         </td>
-                        <td className="py-1 pr-3">{usdc(it.revenueUsdc, testnet)}</td>
+                        <td className="py-1 pr-3">{usdc((own ?? it).revenueUsdc, testnet)}</td>
                         <td className="py-1 pr-3">
                           {whenSec(it.start)} → {it.end ? whenSec(it.end) : "open"}
                         </td>
@@ -190,7 +212,8 @@ export function ShopTab() {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

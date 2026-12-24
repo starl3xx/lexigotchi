@@ -3,6 +3,10 @@
  * sent to the pool, USDC waiting now, sales per item, and the live settings (split, floor, sweep size,
  * pause, the route and any pending change). Public chain data and public metadata, like
  * /api/admin/live, so it's open and edge-cached; nothing about any player.
+ *
+ * Sales come twice: everyone's, and players' alone, with whatever the TEAM bought left out (the owner,
+ * 2026-12-23; the Players tab's line, `teamWallet`, by who paid). `players` is null when the linked
+ * wallets couldn't be read, since a team wallet could then pass for a player's.
  */
 import { NextResponse } from "next/server";
 import { getAbiItem } from "viem";
@@ -14,6 +18,9 @@ import { NETWORK } from "@/lib/onchain/network";
 import { readShop } from "@/lib/shop/registry";
 import { itemMetadata } from "@/lib/db/shop";
 import { shopTotals } from "@/lib/admin/shopStats";
+import { teamWallet } from "@/lib/admin/playersData";
+import { linkMapFrom, loadLinkMapStrict } from "@/lib/db/walletLinks";
+import { isMissingTable } from "@/lib/db/profiles";
 import { shopEnabled } from "@/lib/shop/config";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +33,7 @@ export async function GET() {
   if (!shop) return NextResponse.json({ ok: true, deployed: false, network: NETWORK.name });
   const client = getPublicClient();
   const from = shopDeployBlock();
-  const [state, purchases, sweeps, settings, meta] = await Promise.all([
+  const [state, purchases, sweeps, settings, meta, isTeam] = await Promise.all([
     readShop(),
     // The public Base RPCs refuse a getLogs past 200 blocks; this halves its span until accepted.
     getLogsAdaptive(client, { address: shop, event: PURCHASED, fromBlock: from }),
@@ -45,18 +52,28 @@ export async function GET() {
       ],
     }),
     itemMetadata(NETWORK.id, shop).catch(() => null),
+    loadLinkMapStrict()
+      .catch((err) => {
+        if (isMissingTable(err)) return linkMapFrom([]); // before migration 0008: nobody linked a wallet
+        throw err;
+      })
+      .then((links) => teamWallet(links))
+      .catch(() => null),
   ]);
   const floor1 = await client
     .readContract({ address: shop, abi: shopAbi, functionName: "floorFor", args: [1_000_000n] })
     .catch(() => null);
+  const bought = purchases.map((l) => ({
+    buyer: l.args.buyer!,
+    itemId: Number(l.args.itemId),
+    priceUsdc: l.args.priceUsdc!,
+    toStudio: l.args.toStudio!,
+    wordToPool: l.args.wordToPool!,
+    deferredUsdc: l.args.deferredUsdc!,
+  }));
+  const players = isTeam && shopTotals(bought.filter((p) => !isTeam(p.buyer)), []);
   const totals = shopTotals(
-    purchases.map((l) => ({
-      itemId: Number(l.args.itemId),
-      priceUsdc: l.args.priceUsdc!,
-      toStudio: l.args.toStudio!,
-      wordToPool: l.args.wordToPool!,
-      deferredUsdc: l.args.deferredUsdc!,
-    })),
+    bought,
     sweeps.map((l) => ({ usdcIn: l.args.usdcIn!, wordOut: l.args.wordOut!, strayWord: l.args.strayWord! })),
   );
   const [revenueWallet, maxSlippageBps, maxSweepUsdc, adapter, pegSource, pegPackUsdc, pendingRaw, owner] = settings as unknown as [
@@ -104,6 +121,7 @@ export async function GET() {
         deferredEverUsdc: s(totals.deferredEverUsdc),
         sweptUsdc: s(totals.sweptUsdc),
       },
+      players: players && { sales: players.sales, grossUsdc: s(players.grossUsdc), revenueUsdc: s(players.revenueUsdc) },
       // false: the database couldn't say what the items are, so a null name is "not known".
       metaKnown: meta !== null,
       items: state?.items.map((it) => {
@@ -121,6 +139,7 @@ export async function GET() {
           active: it.active,
           grossUsdc: s(t?.grossUsdc ?? 0n),
           revenueUsdc: s(t?.revenueUsdc ?? 0n),
+          players: players && { sold: players.perItem.get(it.id)?.sales ?? 0, revenueUsdc: s(players.perItem.get(it.id)?.revenueUsdc ?? 0n) },
         };
       }),
     },
