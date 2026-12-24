@@ -11,7 +11,7 @@
  * Sends go through `sendCallsAttributed` (the builder suffix, the chain guard), never sponsored:
  * the paymaster policy covers player actions, not owner calls.
  */
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { getPublicClient } from "@/lib/onchain/reads";
@@ -20,12 +20,13 @@ import { ensureChain, sendCallsAttributed, WrongChainError, type Eip1193Provider
 import { orThrowAfter, settleSend, withTimeout, type SendTrace, type TraceDeps } from "@/lib/onchain/traceSend";
 import { encodeIntent, type EncodedCall } from "@/lib/admin/encode";
 import { ABI_BY_KEY } from "@/lib/admin/abiByKey";
-import { batchKey, checkSteps, verdictOf, type CheckReader, type RoleView, type StepCheck } from "@/lib/admin/execute";
+import { batchKey, checkSteps, roleOf, senderNote, verdictOf, type CheckReader, type RoleView, type StepCheck } from "@/lib/admin/execute";
 import type { TxIntent } from "@/lib/admin/tx";
 
 export type ExecRecord =
   | { step: "checking" }
-  | { step: "blocked"; checks: StepCheck[] }
+  /** `from`: the wallet the checks were for. Another wallet has its own answer. */
+  | { step: "blocked"; checks: StepCheck[]; from: string }
   | { step: "wallet"; checks: StepCheck[] }
   | {
       step: "waiting" | "done" | "failed" | "unsure";
@@ -177,17 +178,50 @@ export function encodeBatch(intents: readonly TxIntent[]): { calls: EncodedCall[
   }
 }
 
-export function useAdminExecute(intents: readonly TxIntent[]) {
+/**
+ * Whether another wallet of the operator's must send this batch: the sentence that names it, or null.
+ * Null also while it is read and when it can't be: `run` checks again and is the one that decides.
+ * Only an owner's role: a keeper's key is the server's, so there is no wallet to change to.
+ */
+function useWrongWallet(intents: readonly TxIntent[], key: string | null, address: string | undefined, ask: boolean): string | null {
+  const [found, setFound] = useState<{ key: string; address: string; note: string } | null>(null);
+  useEffect(() => {
+    if (!ask || !key || !address) return;
+    let live = true;
+    void Promise.all(
+      intents.map(async (intent) => {
+        const view = roleOf(intent);
+        if (view !== "owner" && view !== "pendingOwner") return null;
+        const holder = await reader().role(intent.address as `0x${string}`, view).catch(() => null);
+        return holder && holder.toLowerCase() !== address.toLowerCase() ? senderNote(intent, view, holder) : null;
+      }),
+    ).then((notes) => {
+      const note = notes.find((x) => x !== null);
+      if (live) setFound(note ? { key, address, note } : null);
+    });
+    return () => {
+      live = false;
+    };
+    // `key` is the exact calls, so the intents behind it are the same ones.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask, key, address]);
+  return found && found.key === key && found.address === address ? found.note : null;
+}
+
+export function useAdminExecute(intents: readonly TxIntent[], early = false) {
   const { address, connector, isConnected } = useAccount();
   const { openConnectModal } = useConnectModal();
   useSyncExternalStore(subscribe, () => version, () => 0);
 
   const batch = encodeBatch(intents);
   const key = "key" in batch ? batch.key : null;
-  const record = key ? (records.get(key) ?? null) : null;
+  const kept = key ? (records.get(key) ?? null) : null;
+  const record = kept?.step === "blocked" && kept.from !== address ? null : kept;
   const busy = busyKey();
   /** Another batch holds the send slot. */
   const lockedBy = busy && busy !== key ? records.get(busy)! : null;
+
+  const wrongWallet = useWrongWallet(intents, key, address, early || record?.step === "blocked");
 
   const run = useCallback(async () => {
     if (!("key" in batch) || busyKey() || !address) return;
@@ -205,7 +239,7 @@ export function useAdminExecute(intents: readonly TxIntent[]) {
       return;
     }
     if (checks.some((c) => c.status === "problem")) {
-      put(k, { step: "blocked", checks });
+      put(k, { step: "blocked", checks, from: address });
       return;
     }
     put(k, { step: "wallet", checks });
@@ -265,6 +299,8 @@ export function useAdminExecute(intents: readonly TxIntent[]) {
     batch,
     record,
     lockedBy,
+    /** Names the wallet that can send this, when the connected one can't. */
+    wrongWallet,
     address: address ?? null,
     connected: isConnected && Boolean(address),
     connect: openConnectModal,

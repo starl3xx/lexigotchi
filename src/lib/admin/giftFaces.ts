@@ -10,6 +10,10 @@
  * `mintGift` checks nothing: it mints a second copy to a wallet that has one, and ONE wallet that
  * can't take the token (a contract with no ERC-1155 receiver) reverts everyone's. So a list is
  * checked first (`checkGift`), and only a wallet with a clean answer is sent anything.
+ *
+ * A list may name players too (the owner, 2026-12-23: "so much nicer if I could just type a player's
+ * name"): `resolveRecipients` turns each name into the wallet that player plays from. A gift can't be
+ * taken back, so a name is used only when it is exactly one player's; nothing is guessed.
  */
 import { BaseError, encodeFunctionData, ExecutionRevertedError, isAddress, zeroAddress } from "viem";
 import { cosmeticsAbi } from "@/lib/onchain/abis";
@@ -17,6 +21,7 @@ import { GIFT_COSMETICS } from "@/lib/cosmeticMetadata";
 import { sceneOfItem } from "@/lib/shop/scenes";
 import type { ItemMeta } from "@/lib/shop/rules";
 import { CONTRACT_BY_KEY } from "./contracts";
+import type { PlayerGroup } from "./playerRows";
 import { buildIntent, type TxIntent } from "./tx";
 
 /** Wallets in one transaction (the run sheet's batch size, rehearsed on a fork). */
@@ -54,13 +59,17 @@ export function giftChoices(items: readonly GiftItem[]): GiftChoice[] {
   ];
 }
 
+/** What stands between two entries of a list. */
+const BETWEEN = /[\s,;"'[\]]/;
+const partsOf = (text: string) => text.split(BETWEEN).filter(Boolean);
+
 /**
  * The wallets in a paste: one a line, or separated by commas or spaces, or a JSON list. Lowercase,
  * each once. `bad` holds what isn't a wallet address, including one whose capitals don't match its
  * checksum (a mistyped character) and the zero address.
  */
 export function parseRecipients(text: string): { wallets: `0x${string}`[]; repeats: number; bad: string[] } {
-  const parts = text.split(/[\s,;"'[\]]+/).filter(Boolean);
+  const parts = partsOf(text);
   const wallets = new Set<`0x${string}`>();
   const bad: string[] = [];
   let repeats = 0;
@@ -73,11 +82,94 @@ export function parseRecipients(text: string): { wallets: `0x${string}`[]; repea
   return { wallets: [...wallets], repeats, bad };
 }
 
+/** A player as a name search needs one (the Players route's rows). */
+export type GiftPlayer = Pick<PlayerGroup, "address" | "name" | "nameSource" | "xUsername" | "pfpUrl" | "mainWallet" | "wallets">;
+
+const bare = (typed: string) => typed.replace(/^@/, "").toLowerCase();
+const namesOf = (p: GiftPlayer) => [p.name, p.xUsername].filter((x): x is string => !!x).map((x) => x.toLowerCase());
+
+/** Every player who goes by exactly this name: the one the game shows, or their linked X account. */
+export function playersNamed(players: readonly GiftPlayer[], typed: string): GiftPlayer[] {
+  const name = bare(typed);
+  return name ? players.filter((p) => namesOf(p).includes(name)) : [];
+}
+
+/** Players to offer for a name being typed: the exact name, then names that start with it, then the rest. "@" alone offers the latest. */
+export function suggestPlayers(players: readonly GiftPlayer[], typed: string, max = 6): GiftPlayer[] {
+  const name = bare(typed);
+  if (!name && typed !== "@") return [];
+  const rank = (p: GiftPlayer) => Math.min(...namesOf(p).map((x) => (x === name ? 0 : x.startsWith(name) ? 1 : x.includes(name) ? 2 : 9)));
+  return players
+    .map((p) => ({ p, at: rank(p) }))
+    .filter((x) => x.at < 9)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, max)
+    .map((x) => x.p);
+}
+
+/** The entry of a list the caret is in or at the end of, with where it starts and ends. */
+export function entryAt(text: string, caret: number): { typed: string; start: number; end: number } {
+  let start = caret;
+  let end = caret;
+  while (start > 0 && !BETWEEN.test(text[start - 1])) start--;
+  while (end < text.length && !BETWEEN.test(text[end])) end++;
+  return { typed: text.slice(start, end), start, end };
+}
+
+/** One wallet a gift would go to, and whose it is when that is known. */
+export interface Recipient {
+  wallet: `0x${string}`;
+  player: GiftPlayer | null;
+}
+
+export interface Recipients {
+  to: Recipient[];
+  repeats: number;
+  /** Not a wallet address, and nothing a player could be called. */
+  bad: string[];
+  /** Names that can't be used: nobody's, or more than one player's. */
+  nobody: string[];
+  several: { typed: string; players: GiftPlayer[] }[];
+  /** Names, while the players aren't known (`players` null): not looked up, never "nobody". */
+  unread: string[];
+}
+
+/**
+ * The people in a list that holds wallets, names, or both, each PLAYER once: two wallets of one
+ * player, or a name and a wallet of theirs, are one gift. A name (any case, "@" or not) goes to that
+ * player's main wallet; a pasted wallet is used as it is. Anything as long as a mistyped address
+ * stays a bad address, never a name.
+ */
+export function resolveRecipients(text: string, players: readonly GiftPlayer[] | null): Recipients {
+  const out: Recipients = { to: [], repeats: 0, bad: [], nobody: [], several: [], unread: [] };
+  const ownerOf = new Map((players ?? []).flatMap((p) => p.wallets.map((w) => [w.address, p] as const)));
+  const seen = new Set<string>();
+  const add = (wallet: `0x${string}`, player: GiftPlayer | null) => {
+    const who = player?.address ?? wallet;
+    if (seen.has(who)) return void out.repeats++;
+    seen.add(who);
+    out.to.push({ wallet, player });
+  };
+  for (const typed of partsOf(text)) {
+    const [wallet] = parseRecipients(typed).wallets;
+    if (wallet) add(wallet, ownerOf.get(wallet) ?? null);
+    else if (/^0x[0-9a-f]{20,}$/i.test(typed) || !bare(typed)) out.bad.push(typed);
+    else if (!players) out.unread.push(typed);
+    else {
+      const who = playersNamed(players, typed);
+      if (who.length === 1) add(who[0].mainWallet as `0x${string}`, who[0]);
+      else if (who.length > 1) out.several.push({ typed, players: who });
+      else (/^0x/i.test(typed) ? out.bad : out.nobody).push(typed);
+    }
+  }
+  return out;
+}
+
 const chunks = <T>(list: readonly T[], n: number): T[][] =>
   Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
 export interface GiftCheck {
-  /** Holds the face already: sent nothing. */
+  /** Holds the face already, or a player whose other linked wallet does: sent nothing. */
   held: string[];
   /** Can't take the token (its contract refuses it): sent nothing. */
   refuses: string[];
@@ -99,14 +191,18 @@ function isRevert(err: unknown): boolean {
 /**
  * Who on the list has the face, and who can't take it. THROWS when a read fails (never "nobody has
  * it": that would send second copies). Each batch is dry-run from the contract's owner, whoever is
- * connected; only a batch that reverts is asked again wallet by wallet.
+ * connected; only a batch that reverts is asked again wallet by wallet. `alsoOf` gives a known
+ * player's other wallets: the game counts a face in any linked wallet as theirs, so one there is enough.
  */
-export async function checkGift(client: GiftReader, a: { cosmetics: `0x${string}`; id: number; wallets: readonly `0x${string}`[] }): Promise<GiftCheck> {
+export async function checkGift(
+  client: GiftReader,
+  a: { cosmetics: `0x${string}`; id: number; wallets: readonly `0x${string}`[]; alsoOf?: ReadonlyMap<string, readonly `0x${string}`[]> },
+): Promise<GiftCheck> {
   const { cosmetics, id } = a;
   const owner = (await client.readContract({ address: cosmetics, abi: cosmeticsAbi, functionName: "owner" })) as `0x${string}`;
-  const held: string[] = [];
-  const open: `0x${string}`[] = [];
-  for (const part of chunks(a.wallets, GIFT_BATCH)) {
+  const also = (w: string) => a.alsoOf?.get(w) ?? [];
+  const has = new Set<string>();
+  for (const part of chunks([...new Set(a.wallets.flatMap((w) => [w, ...also(w)]))], GIFT_BATCH)) {
     const balances = (await client.readContract({
       address: cosmetics,
       abi: cosmeticsAbi,
@@ -114,8 +210,11 @@ export async function checkGift(client: GiftReader, a: { cosmetics: `0x${string}
       args: [part, part.map(() => BigInt(id))],
     })) as readonly bigint[];
     if (balances.length !== part.length) throw new Error("The balances came back incomplete.");
-    part.forEach((w, i) => (balances[i] > 0n ? held : open).push(w));
+    part.forEach((w, i) => balances[i] > 0n && has.add(w));
   }
+  const holds = (w: string) => [w, ...also(w)].some((x) => has.has(x));
+  const held = a.wallets.filter(holds);
+  const open = a.wallets.filter((w) => !holds(w));
   const takes = async (wallets: readonly `0x${string}`[]): Promise<boolean> => {
     try {
       await client.call({ account: owner, to: cosmetics, data: encodeFunctionData({ abi: cosmeticsAbi, functionName: "mintGift", args: [wallets, BigInt(id)] }) });

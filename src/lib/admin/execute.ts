@@ -42,6 +42,11 @@ export function roleOf(intent: TxIntent): RoleView | null {
 
 const ROLE_NAME: Record<RoleView, string> = { owner: "owner", keeper: "keeper", priceKeeper: "price keeper", pendingOwner: "pending owner" };
 
+/** The sentence that names the one wallet that can send a call. */
+export function senderNote(intent: TxIntent, view: RoleView, holder: string): string {
+  return `Only ${intent.contractName}'s ${ROLE_NAME[view]} can send this: ${holder}.`;
+}
+
 /** Reads the checks need: injected, so the rules run without a chain. */
 export interface CheckReader {
   /** The address a role view returns. Throws when it can't be read. */
@@ -101,7 +106,7 @@ export async function checkSteps(
         continue;
       }
       if (holder.toLowerCase() !== from.toLowerCase()) {
-        out.push({ label, status: "problem", note: `Only ${intent.contractName}'s ${ROLE_NAME[view]} can send this: ${holder}. Connect that wallet.` });
+        out.push({ label, status: "problem", note: `${senderNote(intent, view, holder)} Connect that wallet.` });
         afterApprove ||= intent.fn === "approve";
         continue;
       }

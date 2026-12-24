@@ -1,8 +1,12 @@
 "use client";
 /**
- * Gift a card face to a list of wallets (the Shop tab; rules in lib/admin/giftFaces). Pick any face
- * that is a token (a bonus one such as Holidays 2026, or any Shop face), paste the wallets, check
- * them on the chain, and send `Cosmetics.mintGift` from the owner's wallet.
+ * Gift a card face to a list of players (the Shop tab; rules in lib/admin/giftFaces). Pick any face
+ * that is a token (a bonus one such as Holidays 2026, or any Shop face), type players' names or paste
+ * wallets, check them on the chain, and send `Cosmetics.mintGift` from the owner's wallet.
+ *
+ * Names come from the gated Players route. Until it answers (or when it refuses), a wallet still
+ * works and a name waits: it is never read as nobody's. The players stay once read, since changing to
+ * the owner's wallet to send asks the route again, as a wallet that may not have signed in.
  *
  * The check comes first because the contract makes none: a wallet that has the face is left out, and
  * so is one that can't take the token, which would revert the whole send. Changing the face or the
@@ -10,14 +14,17 @@
  * transaction goes at a time, the list is locked while any send may still land, and a wallet this page
  * sent the face to counts as having it even if the next read is a moment behind the chain.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getPublicClient } from "@/lib/onchain/reads";
 import { withTimeout } from "@/lib/onchain/traceSend";
-import { GIFT_BATCH, GIFT_MAX, checkGift, giftChoices, giftIntent, parseRecipients, type GiftCheck, type GiftItem, type GiftReader } from "@/lib/admin/giftFaces";
-import { isAddress } from "@/lib/admin/format";
+import { GIFT_BATCH, GIFT_MAX, checkGift, giftChoices, giftIntent, parseRecipients, resolveRecipients, type GiftCheck, type GiftItem, type GiftPlayer, type GiftReader } from "@/lib/admin/giftFaces";
+import type { PlayersPayload } from "@/lib/admin/playersData";
+import { isAddress, shortAddr } from "@/lib/admin/format";
 import type { TxIntent } from "@/lib/admin/tx";
 import { NETWORK } from "@/lib/onchain/network";
 import { ExecuteButton } from "./ExecuteButton";
+import { entryFor, playerLabel, RecipientBox } from "./RecipientBox";
+import { useAdminApi } from "./useAdminApi";
 import { useConsoleBusy } from "./useAdminExecute";
 import { useDeployments } from "./useDeployments";
 import { AdminCard, Banner, Field, Select } from "./ui";
@@ -28,14 +35,16 @@ const gave = new Set<string>();
 
 const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 
-function WalletList({ title, wallets }: { title: string; wallets: readonly string[] }) {
+function WalletList({ title, wallets, nameOf }: { title: string; wallets: readonly string[]; nameOf: ReadonlyMap<string, string> }) {
   if (wallets.length === 0) return null;
   return (
     <details className="text-xs">
       <summary className="cursor-pointer font-bold">{title}</summary>
       <ul className="mt-1 max-h-40 overflow-y-auto pl-4 font-mono text-[11px] text-ink/70">
         {wallets.map((w) => (
-          <li key={w}>{w}</li>
+          <li key={w}>
+            {w} {nameOf.get(w) && <span className="font-sans font-bold">{nameOf.get(w)}</span>}
+          </li>
         ))}
       </ul>
     </details>
@@ -58,12 +67,29 @@ export function GiftFacesCard({ items, loading, reload }: { items: readonly Gift
   const [sent, setSent] = useState<{ key: string; intent: TxIntent } | null>(null);
 
   const choice = choices.find((c) => String(c.id) === picked) ?? null;
-  const list = useMemo(() => parseRecipients(text), [text]);
-  const key = `${cosmetics}|${choice?.id}|${list.wallets.join(",")}`;
+  const api = useAdminApi<PlayersPayload>("/api/admin/players");
+  const [players, setPlayers] = useState<readonly GiftPlayer[] | null>(null);
+  useEffect(() => {
+    if (api.data?.findable) setPlayers(api.data.players);
+  }, [api.data]);
+  const nameOf = useMemo(
+    () => new Map((players ?? []).flatMap((p) => (p.name || p.xUsername ? p.wallets.map((w) => [w.address, playerLabel(p)] as const) : []))),
+    [players],
+  );
+  const list = useMemo(() => resolveRecipients(text, players), [text, players]);
+  const wallets = useMemo(() => list.to.map((r) => r.wallet), [list]);
+  /** A known player's other wallets: the face in any of them is theirs already. */
+  const alsoOf = useMemo(
+    () => new Map(list.to.map((r) => [r.wallet, (r.player?.wallets ?? []).map((w) => w.address as `0x${string}`).filter((w) => w !== r.wallet).sort()])),
+    [list],
+  );
+  const named = list.to.filter((r) => r.player?.name || r.player?.xUsername);
+  const key = `${cosmetics}|${choice?.id}|${wallets.map((w) => [w, ...alsoOf.get(w)!].join("+")).join(",")}`;
   const result = checked?.key === key ? checked.result : null;
   const live = cosmetics !== null && isAddress(cosmetics);
-  const tooMany = list.wallets.length > GIFT_MAX;
-  const canCheck = live && d?.chainId === NETWORK.id && choice !== null && list.wallets.length > 0 && list.bad.length === 0 && !tooMany && !checking && !busy;
+  const tooMany = wallets.length > GIFT_MAX;
+  const unclear = list.bad.length + list.nobody.length + list.several.length + list.unread.length > 0;
+  const canCheck = live && d?.chainId === NETWORK.id && choice !== null && wallets.length > 0 && !unclear && !tooMany && !checking && !busy;
 
   const check = async () => {
     if (!live || !choice) return;
@@ -73,13 +99,13 @@ export function GiftFacesCard({ items, loading, reload }: { items: readonly Gift
     setChecked(null);
     try {
       const got = await withTimeout(
-        checkGift(getPublicClient() as unknown as GiftReader, { cosmetics: cosmetics as `0x${string}`, id: choice.id, wallets: list.wallets }),
+        checkGift(getPublicClient() as unknown as GiftReader, { cosmetics: cosmetics as `0x${string}`, id: choice.id, wallets, alsoOf }),
         45_000,
         null,
       );
       if (!got) throw new Error("timed out");
       if (mine !== run.current) return;
-      const has = (w: string) => gave.has(`${cosmetics}:${choice.id}:${w}`);
+      const has = (w: string) => [w, ...(alsoOf.get(w as `0x${string}`) ?? [])].some((x) => gave.has(`${cosmetics}:${choice.id}:${x}`));
       setChecked({ key, result: { ...got, held: [...got.held, ...got.send.filter(has)], send: got.send.filter((w) => !has(w)) } });
     } catch {
       if (mine === run.current) setProblem("The wallets couldn’t be checked, so nothing can be sent yet. Try again.");
@@ -100,7 +126,7 @@ export function GiftFacesCard({ items, loading, reload }: { items: readonly Gift
   return (
     <AdminCard title="Gift a card face">
       <p className="max-w-prose text-xs text-ink/60">
-        Sends one of the face to each wallet, free, as the same token a Shop purchase gives. The wallet that owns Cosmetics signs it and pays
+        Sends one of the face to each player, free, as the same token a Shop purchase gives. The wallet that owns Cosmetics signs it and pays
         the gas. It can&rsquo;t be taken back, and the game sends the player no message about it.
       </p>
       {!live ? (
@@ -136,25 +162,80 @@ export function GiftFacesCard({ items, loading, reload }: { items: readonly Gift
             </Banner>
           )}
 
-          <Field
-            label="Wallets"
-            hint={list.wallets.length > 0 ? `${n(list.wallets.length, "wallet")}${list.repeats ? `, ${n(list.repeats, "repeat")} left out` : ""}` : `up to ${GIFT_MAX}`}
-          >
-            <textarea
-              value={text}
-              disabled={busy}
-              onChange={(e) => setText(e.target.value)}
-              rows={5}
-              spellCheck={false}
-              placeholder={"0x…\n0x…"}
-              className={`w-full rounded-xl border-[3px] ${list.bad.length || tooMany ? "border-candy" : "border-ink"} bg-card px-3 py-2 font-mono text-xs outline-none focus:bg-paper-dark/40`}
-            />
-          </Field>
+          <RecipientBox
+            value={text}
+            onChange={setText}
+            players={players}
+            disabled={busy}
+            invalid={list.bad.length > 0 || tooMany}
+            hint={wallets.length > 0 ? `${n(wallets.length, "wallet")}${list.repeats ? `, ${n(list.repeats, "repeat")} left out` : ""}` : `up to ${GIFT_MAX}`}
+          />
+          {named.length > 0 && (
+            <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs">
+              {named.map((r) => (
+                <li key={r.wallet} className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-bold">{playerLabel(r.player!)}</span>
+                  <span className="break-all font-mono text-[11px] text-ink/70">{r.wallet}</span>
+                  {r.player!.wallets.length > 1 && (
+                    <span className="text-[11px] text-ink/50">
+                      {r.wallet === r.player!.mainWallet ? "their main wallet" : "one of their wallets"} ({r.player!.wallets.length} linked)
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {list.unread.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink/70">
+              {api.loading ? (
+                <span>Reading the players&rsquo; names…</span>
+              ) : api.refusal ? (
+                <>
+                  <span>Names need an operator&rsquo;s sign-in: {api.refusal.hint} Wallet addresses work without it.</span>
+                  {api.refusal.error === "sign_in" && api.canSignIn && (
+                    <button type="button" className="font-bold underline" disabled={api.signingIn} onClick={() => void api.signIn()}>
+                      {api.signingIn ? "Waiting for the wallet…" : "Sign in"}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span>The players&rsquo; names couldn&rsquo;t all be read, so names can&rsquo;t be used yet. Wallet addresses work.</span>
+                  <button type="button" className="font-bold underline" onClick={() => api.reload()}>
+                    Read them again
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {list.nobody.length > 0 && (
+            <p className="break-all text-xs text-candy">
+              No player here goes by {list.nobody.slice(0, 5).join(", ")}
+              {list.nobody.length > 5 ? ` and ${list.nobody.length - 5} more` : ""}. Check the spelling, or paste the wallet.
+            </p>
+          )}
+          {list.several.map((s) => (
+            <div key={s.typed} className="text-xs text-candy">
+              {n(s.players.length, "player")} go by {s.typed}. Which one?
+              <span className="ml-2 inline-flex flex-wrap gap-2">
+                {s.players.map((p) => (
+                  <button
+                    key={p.address}
+                    type="button"
+                    disabled={busy}
+                    className="font-mono text-[11px] text-ink underline"
+                    onClick={() => setText(text.split(/([\s,;"'[\]]+)/).map((part) => (part === s.typed ? entryFor(players ?? [], p) : part)).join(""))}
+                  >
+                    {playerLabel(p)} {shortAddr(p.mainWallet)}
+                  </button>
+                ))}
+              </span>
+            </div>
+          ))}
           {list.bad.length > 0 && (
             <p className="break-all text-xs text-candy">
               Not a wallet address: {list.bad.slice(0, 5).join(", ")}
-              {list.bad.length > 5 ? ` and ${list.bad.length - 5} more` : ""}. Fix or remove {list.bad.length === 1 ? "it" : "them"} first. An ENS or
-              Farcaster name can&rsquo;t be used here.
+              {list.bad.length > 5 ? ` and ${list.bad.length - 5} more` : ""}. Fix or remove {list.bad.length === 1 ? "it" : "them"} first.
             </p>
           )}
           {tooMany && <p className="text-xs text-candy">That is more than {GIFT_MAX} wallets. Send them in parts.</p>}
@@ -176,9 +257,9 @@ export function GiftFacesCard({ items, loading, reload }: { items: readonly Gift
               <p className="text-sm font-bold">
                 {result.send.length > 0 ? `${choice!.name} goes to ${n(result.send.length, "wallet")}.` : "Nobody on this list is left to send it to."}
               </p>
-              <WalletList title={`${n(result.send.length, "wallet")} will get it`} wallets={result.send} />
-              <WalletList title={`${n(result.held.length, "wallet")} left out: has it already`} wallets={result.held} />
-              <WalletList title={`${n(result.refuses.length, "wallet")} left out: a contract that can’t take it`} wallets={result.refuses} />
+              <WalletList title={`${n(result.send.length, "wallet")} will get it`} nameOf={nameOf} wallets={result.send} />
+              <WalletList title={`${n(result.held.length, "wallet")} left out: has it already`} nameOf={nameOf} wallets={result.held} />
+              <WalletList title={`${n(result.refuses.length, "wallet")} left out: a contract that can’t take it`} nameOf={nameOf} wallets={result.refuses} />
               {result.send.length > GIFT_BATCH && (
                 <p className="text-xs text-ink/60">
                   The first {GIFT_BATCH} go in this send. When it lands, the card checks again and offers the next {GIFT_BATCH}.
@@ -186,7 +267,7 @@ export function GiftFacesCard({ items, loading, reload }: { items: readonly Gift
               )}
             </div>
           )}
-          {shown && <ExecuteButton intents={[shown]} ready confirmPhrase="gift" label="Send it in wallet" onSettled={settled} />}
+          {shown && <ExecuteButton intents={[shown]} ready early confirmPhrase="gift" label="Send it in wallet" onSettled={settled} />}
         </div>
       )}
     </AdminCard>

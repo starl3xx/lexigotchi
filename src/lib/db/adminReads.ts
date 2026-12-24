@@ -9,7 +9,7 @@
 import { count, isNotNull, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "./client";
-import { letterListings, profiles, reminderPrefs, swapOrders, users, webPushSubscriptions, wordListings } from "./schema";
+import { gameWallets, letterListings, profiles, reminderPrefs, swapOrders, users, webPushSubscriptions, wordListings } from "./schema";
 import { isMissingTable } from "./profiles";
 import type { ProfileFlags } from "@/lib/admin/playerRows";
 import { maybeAddressOf } from "@/lib/onchain/addresses";
@@ -40,6 +40,14 @@ export function profileFlags(): Promise<Read<ProfileFlags[]>> {
       })
       .from(profiles);
     return rows.map((r) => ({ ...r, emailConfirmed: Boolean(r.emailConfirmed) }));
+  });
+}
+
+/** The game wallet each account chose (lib/db/gameWallet), account → wallet, lowercase. */
+export function gameWalletRows(): Promise<Read<Map<string, string>>> {
+  return read(new Map(), async () => {
+    const rows = await getDb().select({ account: gameWallets.account, wallet: gameWallets.wallet }).from(gameWallets);
+    return new Map(rows.map((r) => [r.account.toLowerCase(), r.wallet.toLowerCase()]));
   });
 }
 

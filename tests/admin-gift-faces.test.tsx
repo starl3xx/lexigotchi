@@ -2,13 +2,14 @@
 /**
  * "Gift a card face" (lib/admin/giftFaces, components/admin/GiftFacesCard). What is pinned: a wallet
  * that has the face is never sent a second, one that can't take it never blocks the rest, a read that
- * fails sends nothing, and a list changed after its check must be checked again.
+ * fails sends nothing, and a list changed after its check must be checked again. A name is used only
+ * when it is exactly one player's, and goes to the wallet they play from.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BaseError, decodeFunctionData, ExecutionRevertedError } from "viem";
 import { cosmeticsAbi } from "@/lib/onchain/abis";
-import { checkGift, GIFT_BATCH, giftChoices, giftIntent, parseRecipients, type GiftReader } from "@/lib/admin/giftFaces";
+import { checkGift, entryAt, GIFT_BATCH, giftChoices, giftIntent, parseRecipients, resolveRecipients, suggestPlayers, type GiftPlayer, type GiftReader } from "@/lib/admin/giftFaces";
 import { validateIntent, type TxIntent } from "@/lib/admin/tx";
 import { NETWORK } from "@/lib/onchain/network";
 
@@ -43,6 +44,58 @@ const ITEMS = [
   { id: 7, maxSupply: 0, name: "Collector’s case", kind: "case", art: null },
   { id: 8, maxSupply: 0, name: null, kind: null, art: null },
 ];
+
+/** Invented players. Ada's first wallet is empty: she plays from her second. */
+const player = (name: string | null, wallets: number[], main = wallets[0], xUsername: string | null = null): GiftPlayer => ({
+  address: w(wallets[0]), name, nameSource: "farcaster", xUsername, pfpUrl: null, mainWallet: w(main), wallets: wallets.map((x) => ({ address: w(x), lastSeen: null })),
+});
+const ADA = player("ada", [0xa1, 0xa2], 0xa2, "ada_plays");
+const TWIN_1 = player("twin", [0xb1]);
+const TWIN_2 = player("twin", [0xb2]);
+const ZERO_X = player("0xdana", [0xd1]);
+const PLAYERS = [player("adam", [0xc1]), ADA, TWIN_1, TWIN_2, ZERO_X];
+
+describe("players by name", () => {
+  const to = (text: string) => resolveRecipients(text, PLAYERS).to.map((r) => r.wallet);
+
+  it("go to the wallet they play from, by either name, with wallets beside them", () => {
+    expect(to("@ada")).toEqual([w(0xa2)]);
+    expect(to("ADA_plays")).toEqual([w(0xa2)]);
+    expect(to(`0xDana, ${w(9)}`)).toEqual([w(0xd1), w(9)]);
+  });
+
+  it("are one gift each, however the list says them", () => {
+    expect(resolveRecipients(`@ada ${w(0xa1)} ada_plays`, PLAYERS)).toMatchObject({ to: [{ wallet: w(0xa2) }], repeats: 2 });
+    expect(resolveRecipients(`${w(0xa1)} @ada`, PLAYERS)).toMatchObject({ to: [{ wallet: w(0xa1) }], repeats: 1 });
+  });
+
+  it("are never guessed: a shared name, part of a name, or nobody's", () => {
+    const r = resolveRecipients("twin ad nobody", PLAYERS);
+    expect([r.to, r.several.map((s) => s.players), r.nobody]).toEqual([[], [[TWIN_1, TWIN_2]], ["ad", "nobody"]]);
+  });
+
+  it("aren't called nobody's while the players are unread", () => {
+    expect(resolveRecipients(`ada ${w(1)}`, null)).toMatchObject({ to: [{ wallet: w(1) }], unread: ["ada"], nobody: [] });
+  });
+
+  it("never stand in for a mistyped address, even for a player who took one as a name", () => {
+    const short = w(5).slice(0, -1);
+    expect(resolveRecipients(short, [player(short, [0xe1])])).toMatchObject({ to: [], bad: [short] });
+    expect(resolveRecipients("@ 0x123", PLAYERS).bad).toEqual(["@", "0x123"]);
+  });
+
+  it("are offered while typed: the exact name first, and the word at the caret is the one being typed", () => {
+    expect(suggestPlayers(PLAYERS, "@ada").map((p) => p.name)).toEqual(["ada", "adam"]);
+    expect(suggestPlayers(PLAYERS, "win").map((p) => p.name)).toEqual(["twin", "twin"]);
+    expect(suggestPlayers(PLAYERS, "")).toEqual([]);
+    expect(entryAt("@ada\n@tw, x", 7)).toEqual({ typed: "@tw", start: 5, end: 8 });
+  });
+
+  it("are left out when another of their linked wallets has the face", async () => {
+    const alsoOf = new Map([[w(0xa2), [w(0xa1)]]]);
+    expect(await checkGift(chain({ held: [w(0xa1)] }).client, { cosmetics: COSMETICS, id: 1, wallets: [w(0xa2), w(3)], alsoOf })).toEqual({ held: [w(0xa2)], refuses: [], send: [w(3)] });
+  });
+});
 
 describe("the rules", () => {
   it("offer the bonus faces and every Shop face, and nothing that isn't a face", () => {
@@ -91,6 +144,8 @@ vi.mock("@/lib/onchain/reads", () => ({ getPublicClient: () => reader }));
 vi.mock("@/components/admin/useDeployments", () => ({ useDeployments: () => ({ chainId: NETWORK.id, contracts: { cosmetics: COSMETICS } }) }));
 let settle: (step: string) => void = () => {};
 let busy = false;
+let api: Record<string, unknown> = {};
+vi.mock("@/components/admin/useAdminApi", () => ({ useAdminApi: () => api }));
 vi.mock("@/components/admin/useAdminExecute", () => ({ useConsoleBusy: () => busy }));
 vi.mock("@/components/admin/ExecuteButton", () => ({
   ExecuteButton: ({ intents, confirmPhrase, onSettled }: { intents: TxIntent[]; confirmPhrase: string; onSettled: (step: string) => void }) => {
@@ -102,6 +157,7 @@ vi.mock("@/components/admin/ExecuteButton", () => ({
 describe("the card", () => {
   beforeEach(() => {
     busy = false;
+    api = { data: { findable: true, players: PLAYERS }, loading: false, refusal: null, reload: vi.fn() };
   });
   afterEach(cleanup);
   const open = async () => {
@@ -176,5 +232,69 @@ describe("the card", () => {
     expect((screen.getByRole("button", { name: /Check the wallets/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("1001");
+  });
+
+  const box = () => screen.getByPlaceholderText(/0x/) as HTMLTextAreaElement;
+  const canCheck = () => !(screen.getByRole("button", { name: /Check the wallets/ }) as HTMLButtonElement).disabled;
+
+  it("offers players as a name is typed, and Enter writes the one picked", async () => {
+    reader = chain().client;
+    await open();
+    fill("1", "ad");
+    expect(screen.getAllByRole("option", { name: /@ada/ })).toHaveLength(2);
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(box().value).toBe("@ada\n");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    screen.getByText(w(0xa2)); // the full wallet, before anything is checked
+    check();
+    expect((await screen.findByTestId("send")).textContent).toBe(`1:[${w(0xa2)}]`);
+  });
+
+  it("moves past a name picked again, and leaves the caret alone after (Bugbot on #683)", async () => {
+    await open();
+    fill("1", `@ada\n${w(1)}`);
+    box().setSelectionRange(2, 2);
+    fireEvent.select(box());
+    fireEvent.click(box());
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(box().value).toBe(`@ada\n${w(1)}`); // nothing to change
+    expect(box().selectionStart).toBe(5);
+    fireEvent.change(box(), { target: { value: `@ada\n${w(1)}\n${w(2)}` } });
+    expect(box().selectionStart).toBe(box().value.length);
+  });
+
+  it("asks which player when two share a name, and writes that one's wallet", async () => {
+    await open();
+    fill("1", "@twin");
+    expect(canCheck()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /0x0000…00b2/ }));
+    expect(box().value).toBe(w(0xb2));
+    expect(canCheck()).toBe(true);
+  });
+
+  it("can't use a name before the players are read, or when they weren't read whole, while a wallet still works", async () => {
+    api = { ...api, data: null, loading: true };
+    const again = await open();
+    fill("1", "ada");
+    screen.getByText(/Reading the players/);
+    expect(canCheck()).toBe(false);
+    api = { ...api, data: { findable: false, players: PLAYERS }, loading: false };
+    again();
+    screen.getByText(/couldn’t all be read/);
+    expect(canCheck()).toBe(false);
+    fill("1", w(1));
+    expect(canCheck()).toBe(true);
+  });
+
+  it("keeps the names, and the check, when the wallet changes to one that hasn't signed in", async () => {
+    reader = chain().client;
+    const again = await open();
+    fill("1", "@ada");
+    check();
+    await screen.findByTestId("send");
+    api = { ...api, data: null, refusal: { error: "sign_in", hint: "Sign in with an operator wallet." } };
+    again();
+    expect(screen.getByTestId("send").textContent).toBe(`1:[${w(0xa2)}]`);
   });
 });

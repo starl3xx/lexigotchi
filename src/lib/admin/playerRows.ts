@@ -256,6 +256,11 @@ export interface PlayerGroup extends Omit<PlayerRow, "account" | "fid"> {
    * never saw (a Farcaster-verified wallet joins without connecting), whose `lastSeen` is null.
    */
   wallets: { address: string; lastSeen: string | null }[];
+  /**
+   * The wallet they play from (`mainWallet`): one of `wallets`, and often not the account's first,
+   * which may hold nothing. Where a gift by name goes (lib/admin/giftFaces).
+   */
+  mainWallet: string;
   /** Farcaster ids the game saw at a verified sign-in, on any of its wallets. */
   fids: number[];
   /** How many of its wallets the game saw connect: past one, `sighting.days` is a floor (the busiest wallet's days). */
@@ -270,7 +275,11 @@ type Counted = Omit<PlayerRow, "account" | "fid">;
  * account's wallets that left no trace. This is the ONE grouping: the "Reminders and accounts"
  * section is built from its output (lib/admin/playerReach.ts), so the two tables can't disagree.
  */
-export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: string) => string[]): PlayerGroup[] {
+export function groupPlayers(
+  rows: readonly PlayerRow[],
+  walletsOf?: (account: string) => string[],
+  gameWallets?: ReadonlyMap<string, string>,
+): PlayerGroup[] {
   // A wallet with a row of its own belongs where its row says: never listed under a second player.
   const rowAccount = new Map(rows.map((r) => [r.address, r.account ?? r.address]));
   const byAccount = new Map<string, PlayerRow[]>();
@@ -293,16 +302,18 @@ export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: s
     const firstSighting = seen.filter((r) => r.sighting!.first).sort((a, b) => a.sighting!.first!.localeCompare(b.sighting!.first!))[0];
     const lastSighting = [...seen].sort((a, b) => b.sighting!.last.localeCompare(a.sighting!.last))[0];
     const onchain = list.filter((r) => r.onchain);
+    const wallets = [
+      ...(sorted[0].address === account ? [] : [{ address: account, lastSeen: null }]),
+      ...sorted.map((r) => ({ address: r.address, lastSeen: r.lastSeen })),
+      ...(walletsOf?.(account) ?? [])
+        .map((w) => w.toLowerCase())
+        .filter((w) => w !== account && !list.some((r) => r.address === w) && !rowAccount.has(w))
+        .map((w) => ({ address: w, lastSeen: null })),
+    ];
     out.push({
       address: account,
-      wallets: [
-        ...(sorted[0].address === account ? [] : [{ address: account, lastSeen: null }]),
-        ...sorted.map((r) => ({ address: r.address, lastSeen: r.lastSeen })),
-        ...(walletsOf?.(account) ?? [])
-          .map((w) => w.toLowerCase())
-          .filter((w) => w !== account && !list.some((r) => r.address === w) && !rowAccount.has(w))
-          .map((w) => ({ address: w, lastSeen: null })),
-      ],
+      wallets,
+      mainWallet: mainWallet(sorted, wallets.map((w) => w.address), gameWallets?.get(account)),
       name: named.name,
       pfpUrl: named.pfpUrl,
       nameSource: named.nameSource,
@@ -347,6 +358,18 @@ export function groupPlayers(rows: readonly PlayerRow[], walletsOf?: (account: s
     });
   }
   return out.sort((a, b) => (b.lastSeen ?? "").localeCompare(a.lastSeen ?? "") || a.address.localeCompare(b.address));
+}
+
+/**
+ * The wallet a player plays from: the game wallet they chose (while it is still theirs), else the one
+ * with the most words, then the most letters, then the one seen last. `rows` has at least one wallet.
+ */
+export function mainWallet(rows: readonly Pick<PlayerRow, "address" | "holds" | "lastSeen">[], wallets: readonly string[], chosen?: string | null): string {
+  const game = chosen?.toLowerCase();
+  if (game && wallets.includes(game)) return game;
+  return [...rows].sort(
+    (a, b) => b.holds.words - a.holds.words || b.holds.letters - a.holds.letters || (b.lastSeen ?? "").localeCompare(a.lastSeen ?? ""),
+  )[0].address;
 }
 
 /** How far players got, counting each row once (pass players, so linked wallets count once) and leaving the team out. */
