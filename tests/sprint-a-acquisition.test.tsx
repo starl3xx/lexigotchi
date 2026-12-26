@@ -515,6 +515,73 @@ describe("GoHost ?word= deep-link handoff", () => {
     expect(nav).toHaveBeenCalledWith("dictionary");
     expect(openSheet).toHaveBeenCalledWith({ kind: "lookup", word: "BLAZE" });
   });
+
+  it("promotes an open deep-linked LookupSheet to WordSheet when wallet reconnect or linked wallets later add the word (Bugbot on #697)", () => {
+    window.history.replaceState(null, "", "/play?word=CRANE");
+    const nav = vi.fn();
+    const openSheet = vi.fn();
+    const makeApi = (over: Partial<{ status: string; sheet: unknown; words: { word: string }[] }>) =>
+      ({
+        state: {
+          chainBacked: true,
+          status: "no-wallet",
+          wordsLoading: false,
+          view: "today",
+          sheet: null,
+          words: [],
+          ...over,
+        },
+        nav,
+        openSheet,
+      }) as unknown as GameApi;
+
+    // 1. Cold start while wagmi is still disconnected: opens LookupSheet immediately
+    const { rerender } = render(<GameCtx.Provider value={makeApi({})}><GoHost /></GameCtx.Provider>);
+    expect(openSheet).toHaveBeenCalledWith({ kind: "lookup", word: "CRANE" });
+
+    // 2. LookupSheet is now active; primary wallet connects without CRANE yet
+    rerender(<GameCtx.Provider value={makeApi({ status: "ready", sheet: { kind: "lookup", word: "CRANE" }, words: [] })}><GoHost /></GameCtx.Provider>);
+    expect(openSheet).toHaveBeenCalledTimes(1);
+
+    // 3. Linked wallet joins the union bag with CRANE while LookupSheet is still open -> promotes to WordSheet
+    rerender(
+      <GameCtx.Provider value={makeApi({ status: "ready", sheet: { kind: "lookup", word: "CRANE" }, words: [{ word: "CRANE" }] })}>
+        <GoHost />
+      </GameCtx.Provider>,
+    );
+    expect(openSheet).toHaveBeenLastCalledWith({ kind: "word", word: "CRANE" });
+  });
+
+  it("stops watching for ownership promotion once the player closes the deep-linked LookupSheet", () => {
+    window.history.replaceState(null, "", "/play?word=CRANE");
+    const nav = vi.fn();
+    const openSheet = vi.fn();
+    const makeApi = (over: Partial<{ status: string; sheet: unknown; words: { word: string }[] }>) =>
+      ({
+        state: {
+          chainBacked: true,
+          status: "no-wallet",
+          wordsLoading: false,
+          view: "today",
+          sheet: null,
+          words: [],
+          ...over,
+        },
+        nav,
+        openSheet,
+      }) as unknown as GameApi;
+
+    const { rerender } = render(<GameCtx.Provider value={makeApi({})}><GoHost /></GameCtx.Provider>);
+    expect(openSheet).toHaveBeenCalledTimes(1);
+
+    // LookupSheet opens, then user closes it before wallet reconnects
+    rerender(<GameCtx.Provider value={makeApi({ sheet: { kind: "lookup", word: "CRANE" } })}><GoHost /></GameCtx.Provider>);
+    rerender(<GameCtx.Provider value={makeApi({ sheet: null })}><GoHost /></GameCtx.Provider>);
+
+    // Wallet reconnects later with CRANE -> must NOT reopen WordSheet unprompted
+    rerender(<GameCtx.Provider value={makeApi({ status: "ready", sheet: null, words: [{ word: "CRANE" }] })}><GoHost /></GameCtx.Provider>);
+    expect(openSheet).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("wordAvailability + server availability reader + API held-word guard", () => {

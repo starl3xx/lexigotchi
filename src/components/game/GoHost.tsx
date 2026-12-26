@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { goTarget, wordTarget } from "@/lib/gameLinks";
 import { useSets } from "./useSets";
 import { useGame } from "./state";
@@ -7,13 +7,18 @@ import { useGame } from "./state";
 /**
  * `?go=<key>` and `?word=<WORD>`: links into one part of the game (lib/gameLinks.ts). Read once,
  * then removed from the address so a reload or a share of it doesn't repeat the jump. A `?word=`
- * link waits until the offered words are known so a bogus or held-back word is dropped silently
- * rather than leaking or opening an invalid view.
+ * link waits until the offered words (and sets for revealed words) are known so a bogus or
+ * held-back word is dropped silently. If the player opens a deep-linked word in `LookupSheet`
+ * before wagmi reconnects or Farcaster/profile-linked wallets join `state.words`, we promote that
+ * open sheet to `WordSheet` as soon as ownership lands, and stop watching once the player closes
+ * or replaces the sheet.
  */
 export function GoHost() {
   const { nav, openSheet, state } = useGame();
   const { offered, sets, known: setsKnown } = useSets();
   const [pendingWord, setPendingWord] = useState<string | null>(null);
+  const [promotedWord, setPromotedWord] = useState<string | null>(null);
+  const sawLookupRef = useRef(false);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -32,8 +37,8 @@ export function GoHost() {
     if (targetWord) setPendingWord(targetWord);
   }, [nav]);
 
-  // Wait for the connected wallet's bag before choosing WordSheet vs LookupSheet so a cold
-  // `/play?word=` visit for a word the player already owns opens its card instead of lookup.
+  // Wait for the connected wallet's bag when it is actively loading so an owned word opens its
+  // card directly without flashing LookupSheet first.
   const wordsPending =
     state.chainBacked && (state.status === "loading" || state.wordsLoading === true);
 
@@ -49,6 +54,8 @@ export function GoHost() {
     if (offered.has(pendingWord)) {
       nav("dictionary");
       openSheet({ kind: "lookup", word: pendingWord });
+      sawLookupRef.current = false;
+      setPromotedWord(pendingWord);
       setPendingWord(null);
       return;
     }
@@ -58,9 +65,32 @@ export function GoHost() {
     if (isRevealedSet) {
       nav("dictionary");
       openSheet({ kind: "lookup", word: pendingWord });
+      sawLookupRef.current = false;
+      setPromotedWord(pendingWord);
     }
     setPendingWord(null);
   }, [pendingWord, offered, sets, setsKnown, state.words, wordsPending, nav, openSheet]);
+
+  // Promote a deep-linked LookupSheet to WordSheet if wallet reconnect or linked-wallet discovery
+  // later reveals the player owns that word while they are still viewing the lookup sheet.
+  useEffect(() => {
+    if (!promotedWord) return;
+    const sheet = state.sheet;
+    const onOurLookup = sheet?.kind === "lookup" && sheet.word === promotedWord;
+    if (onOurLookup) {
+      sawLookupRef.current = true;
+      if (state.words.some((w) => w.word === promotedWord)) {
+        openSheet({ kind: "word", word: promotedWord });
+        sawLookupRef.current = false;
+        setPromotedWord(null);
+      }
+      return;
+    }
+    if (sawLookupRef.current || (sheet !== null && sheet !== undefined)) {
+      sawLookupRef.current = false;
+      setPromotedWord(null);
+    }
+  }, [promotedWord, state.sheet, state.words, openSheet]);
 
   return null;
 }
