@@ -243,11 +243,11 @@ describe("sponsorship is asked per call", () => {
       expect("paymasterService" in seenCaps[0]).toBe(true);
       expect("paymasterService" in seenCaps[1]).toBe(false);
 
-      // Paymaster refusal whose wording mentions wallet_sendCalls / "not supported" (including 5700)
-      // MUST still trigger the self-pay wallet_sendCalls retry, never falling through to eth_sendTransaction.
+      // Paymaster refusal whose wording mentions wallet_sendCalls / "not supported", or a generic
+      // EIP-5792 capability refusal (5700), MUST trigger the self-pay wallet_sendCalls retry first.
       for (const err of [
         Object.assign(new Error("wallet_sendCalls: paymaster sponsorship not supported"), { code: -32000 }),
-        Object.assign(new Error("wallet_sendCalls paymasterService capability not supported"), { code: 5700 }),
+        Object.assign(new Error("Capability not supported"), { code: 5700 }),
       ]) {
         const methods: string[] = [];
         const caps: Record<string, unknown>[] = [];
@@ -271,6 +271,23 @@ describe("sponsorship is asked per call", () => {
         expect("paymasterService" in caps[0]).toBe(true);
         expect("paymasterService" in caps[1]).toBe(false);
       }
+
+      // If an unsponsored send (or the retry itself) still gets 5700 "not supported", fall back to eth_sendTransaction.
+      const fallbackMethods: string[] = [];
+      const capRefusingProvider = {
+        async request({ method }: { method: string }) {
+          if (method === "eth_chainId") return CHAIN_ID_HEX;
+          fallbackMethods.push(method);
+          if (method === "wallet_sendCalls") throw Object.assign(new Error("Capability not supported"), { code: 5700 });
+          if (method === "eth_sendTransaction") return "0xtx5700";
+          throw new Error(`unexpected ${method}`);
+        },
+      };
+      expect(await sendCallsAttributed(capRefusingProvider, FROM, [{ to: TO, data: DATA }])).toEqual({
+        via: "sendTransaction",
+        hashes: ["0xtx5700"],
+      });
+      expect(fallbackMethods).toEqual(["wallet_sendCalls", "eth_sendTransaction"]);
 
       // User rejection (4001) and EIP-5792 upgrade rejection (5750) -> NEVER retry or fall back
       for (const rejection of [

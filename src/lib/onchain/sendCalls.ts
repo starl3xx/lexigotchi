@@ -217,8 +217,8 @@ function isUserRejection(err: unknown): boolean {
 
 /**
  * True when a sponsored `wallet_sendCalls` failed because the paymaster refused or was unreachable
- * (per-user cap, global cap, policy mismatch, or proxy 429/502/503) rather than because the player
- * declined (4001 / 5750) or the wallet lacks ERC-5792 altogether.
+ * (per-user cap, global cap, policy mismatch, EIP-5792 unsupported capability 5700, or proxy
+ * 429/502/503) rather than because the player declined (4001 / 5750) or the wallet lacks ERC-5792.
  *
  * Checked BEFORE `isMethodUnsupported` because wallets often include `wallet_sendCalls` or
  * `not supported` in paymaster capability errors ("wallet_sendCalls: paymaster not supported");
@@ -228,6 +228,9 @@ function isPaymasterFailure(err: unknown): boolean {
   if (isUserRejection(err)) return false;
   const e = err as { code?: number; message?: string; shortMessage?: string; details?: string } | null;
   if (e?.code === 4200 || e?.code === 4100 || e?.code === -32601) return false;
+  // EIP-5792 unsupported capability (5700) on a sponsored send: try once without paymasterService
+  // before letting the outer catch decide whether to fall back to eth_sendTransaction.
+  if (e?.code === 5700) return true;
   const msg = `${e?.message ?? ""} ${e?.shortMessage ?? ""} ${e?.details ?? ""}`;
   return /paymaster|sponsor|sponsorship|policy|pm_getpaymaster|paymaster_unavailable|paymaster_unconfigured/i.test(msg);
 }
@@ -241,9 +244,6 @@ function isMethodUnsupported(err: unknown): boolean {
   // and fall through to eth_sendTransaction: a second prompt for the thing the player just refused.
   if (isUserRejection(err)) return false;
   const code = (err as { code?: number })?.code;
-  // EIP-5792 unsupported non-optional capability (5700) means a capability wasn't accepted, not
-  // that wallet_sendCalls itself is missing.
-  if (code === 5700) return false;
   if (code === 4200 || code === 4100 || code === -32601) return true;
   const msg = String((err as { message?: string })?.message ?? "");
   return /unsupported method|not support|method not found|wallet_sendcalls/i.test(msg);
