@@ -182,6 +182,9 @@ function ScaledCollectorPreview({
                 boxShadow: `${shX}px ${shY}px 0 ${ground === "dark" ? "#091016" : "rgba(0,0,0,0.36)"}`,
                 overflow: "hidden",
                 background: "#fcf7ea",
+                // the preview is inert (`pointer-events-none` on its wrapper), but its cards watch the
+                // mouse (decisions.md #79): useGaze reads pointer moves on the letters' row
+                pointerEvents: "auto",
               }}
             >
               <SceneFrame
