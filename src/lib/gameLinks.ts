@@ -19,6 +19,8 @@ export const GO = {
   letterpress: { view: "letterpress", section: undefined },
   /** The Jackpot page: today's word, and the player's closest word to it. */
   jackpot: { view: "jackpot", section: undefined },
+  /** The Spell screen: lock five letters into a one-of-one word card. */
+  claim: { view: "claim", section: undefined },
 } as const;
 
 export type GoKey = keyof typeof GO;

@@ -467,6 +467,13 @@ function OgWordmarkGlyph({ icon, color, size }: { icon: WordmarkIcon; color: str
           <path d="M12 6.62A6.1 6.1 0 0 1 12 17.38A6.1 6.1 0 0 1 12 6.62Z" fill={GOLD} fillOpacity="0.88" stroke={INK} strokeWidth="1.45" />
         </g>
       )}
+      {icon === "horn" && (
+        <g>
+          <path d="M18.6 8.2l2-1.4M19.3 11.8h2.3M18.6 15.4l2 1.4" stroke={GOLD} strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M4.2 10.2h3.4l8.8-4.4v12.4l-8.8-4.4H4.2a1.4 1.4 0 01-1.4-1.4v-.8a1.4 1.4 0 011.4-1.4z" fill={GOLD} stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M6.4 13.8l1.2 4.6h2.2l-1-4.1" fill={CANDY} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+        </g>
+      )}
     </svg>
   );
 }

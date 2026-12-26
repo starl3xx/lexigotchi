@@ -484,6 +484,25 @@ function WordmarkGlyph({ icon, color, size }: { icon: WordmarkIcon; color: strin
           </g>
         </>
       )}
+
+      {icon === "horn" && (
+        <>
+          <g className="wm-p-rays" stroke={GOLD} strokeWidth="1.5" strokeLinecap="round">
+            <path d="M18.6 8.2l2-1.4M19.3 11.8h2.3M18.6 15.4l2 1.4" />
+          </g>
+          <g className="wm-p-tip">
+            <path
+              d="M4.2 10.2h3.4l8.8-4.4v12.4l-8.8-4.4H4.2a1.4 1.4 0 01-1.4-1.4v-.8a1.4 1.4 0 011.4-1.4z"
+              fill={GOLD}
+              stroke={INK}
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            <path d="M6.4 13.8l1.2 4.6h2.2l-1-4.1" fill={CANDY} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M15.4 7.8v8.4" stroke={PAPER} strokeWidth="1.15" strokeLinecap="round" opacity="0.75" />
+          </g>
+        </>
+      )}
     </svg>
   );
 }

@@ -983,8 +983,10 @@ export const setVouchers = pgTable(
  * Names in use: `telegram.word.settings` (the console's $WORD alert settings), `telegram.word.watch`
  * (the alert's remembered price), `telegram.word.buys` (big-buy alert cursor),
  * `admin.dictionary.plan` (private operator launch holds and collab pitch founding-slot config),
- * `table.milestone:<chainId>` (community Table Milestone goal & reward progress card), and
- * `bounty.theme.overrides:<chainId>` (player-voted / operator-scheduled weekly bounty theme overrides).
+ * `table.milestone:<chainId>` (community Table Milestone goal & reward progress card),
+ * `bounty.theme.overrides:<chainId>` (player-voted / operator-scheduled weekly bounty theme overrides),
+ * `waitlist:<topic>:<hash>` (confirmed pre-wallet collab-drop waitlist subscribers, deleted on unsubscribe), and
+ * `referral:by:<account>` (immutable first-touch invite attribution for the Town Crier Wordmark).
  */
 export const appValues = pgTable("app_values", {
   key: text("key").primaryKey(),

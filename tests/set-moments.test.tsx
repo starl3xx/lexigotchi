@@ -139,7 +139,7 @@ describe("a link into the game", () => {
     for (const bad of [null, undefined, "", "SETS", "sets ", "dictionary", "constructor", "__proto__", "toString", '"],body[x="']) {
       expect(goTarget(bad), String(bad)).toBeNull();
     }
-    expect(Object.keys(GO)).toEqual(["sets", "letterpress", "jackpot"]);
+    expect(Object.keys(GO)).toEqual(["sets", "letterpress", "jackpot", "claim"]);
     expect(goTarget("jackpot")).toEqual({ view: "jackpot", section: undefined }); // "Today’s word is out" opens it (decisions.md #128)
   });
 

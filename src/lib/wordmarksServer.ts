@@ -30,6 +30,7 @@ import {
   SHARE_CARD_PICK_KIND,
   upsertWordmarkUnlocks,
 } from "@/lib/db/wordmarks";
+import { listReferredAccounts } from "@/lib/db/referrals";
 import { NETWORK } from "@/lib/onchain/network";
 import { addressOf, isSuiteDeployed } from "@/lib/onchain/addresses";
 import { merkleEpochsAbi } from "@/lib/onchain/abis";
@@ -390,8 +391,8 @@ async function loadPlayerCollectorUncached(
   }
 
   // Wave 1: world snapshot, collab sets, persisted unlocks/prefs, ONE combined Neynar lookup
-  // (profiles + FIDs together), and all player Postgres reads in parallel.
-  const [world, collab, persisted, prefs, fcData, dbFacts] = await Promise.all([
+  // (profiles + FIDs together), referred friends, and all player Postgres reads in parallel.
+  const [world, collab, persisted, prefs, fcData, referredAccounts, dbFacts] = await Promise.all([
     worldNow(),
     collabNow().catch(() => null),
     getPlayerWordmarks(NETWORK.id, canonical),
@@ -402,6 +403,7 @@ async function loadPlayerCollectorUncached(
       answered: false,
       answeredAddresses: new Set<string>(),
     })),
+    safeDb(() => listReferredAccounts(allWallets), [] as string[]),
     safeDb(async () => {
       if (!db) {
         return {
@@ -739,6 +741,31 @@ async function loadPlayerCollectorUncached(
     }
   }
 
+  // Anti-sybil Town Crier count: only count distinct referred canonical accounts (never own linked
+  // wallets) that have taken at least one onchain action on Base (hold or held any letter or word).
+  let friendsInvited = 0;
+  if (referredAccounts.length > 0) {
+    const activeCanonical = new Set<string>();
+    for (const w of world.allWords) activeCanonical.add(world.accountOf(w.owner).toLowerCase());
+    for (const [wallet, lt] of Object.entries(world.letters)) {
+      if (lt && (lt.lower > 0 || lt.upper > 0)) activeCanonical.add(world.accountOf(wallet).toLowerCase());
+    }
+    for (const [wallet, hist] of Object.entries(world.letterEver)) {
+      if (hist?.any) activeCanonical.add(world.accountOf(wallet).toLowerCase());
+    }
+    for (const [wallet, ever] of Object.entries(world.claimedEver)) {
+      if (ever && ever.length > 0) activeCanonical.add(world.accountOf(wallet).toLowerCase());
+    }
+    const counted = new Set<string>();
+    for (const acct of referredAccounts) {
+      const resolved = world.accountOf(acct).toLowerCase();
+      if (resolved !== canonical && activeCanonical.has(resolved)) {
+        counted.add(resolved);
+      }
+    }
+    friendsInvited = counted.size;
+  }
+
   const facts: WordmarkFacts = {
     openingNight: openingNightViaCampaign,
     proofreader: dbFacts.betaRows.length > 0 || seenBeforeLaunch,
@@ -759,6 +786,7 @@ async function loadPlayerCollectorUncached(
     bountyWins,
     marketTrades: dbFacts.marketRows.length,
     hasWordUniverseSibling: siblingWordmark,
+    friendsInvited,
   };
 
   const wordmarks = evaluateWordmarks(facts, persisted);

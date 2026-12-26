@@ -237,6 +237,7 @@ export async function setEmailReminders(address: string, on: boolean): Promise<v
 export interface EmailRecipient {
   address: string;
   email: string;
+  emailVerifiedAt: Date | null;
   /** The UTC day each reminder kind last went out (send-once markers, migration 0007). */
   emailDailyDay: number | null;
   emailHungerDay: number | null;
@@ -248,7 +249,13 @@ export async function emailRecipients(addresses?: readonly string[]): Promise<Em
   const where = addresses ? and(base, inArray(profiles.address, [...new Set(addresses.map((x) => x.toLowerCase()))])) : base;
   if (addresses && addresses.length === 0) return [];
   const rows = await getDb()
-    .select({ address: profiles.address, email: profiles.email, emailDailyDay: profiles.emailDailyDay, emailHungerDay: profiles.emailHungerDay })
+    .select({
+      address: profiles.address,
+      email: profiles.email,
+      emailVerifiedAt: profiles.emailVerifiedAt,
+      emailDailyDay: profiles.emailDailyDay,
+      emailHungerDay: profiles.emailHungerDay,
+    })
     .from(profiles)
     .where(where);
   return rows.filter((r): r is EmailRecipient => Boolean(r.email));

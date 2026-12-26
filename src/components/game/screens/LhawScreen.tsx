@@ -27,6 +27,7 @@ import { DICTIONARY_SIZE } from "@/lib/dictionaryStats";
 import { fmtUsdShort } from "@/lib/wordAmount";
 import type { LhawSummary } from "@/app/api/lhaw/route";
 import type { WordSummary } from "@/app/api/word/route";
+import type { WordLookupPayload } from "@/app/api/dictionary/word/route";
 
 const LHAW_URL = "https://letshaveaword.fun";
 const LHAW_MIN_USD = 3;
@@ -61,6 +62,21 @@ export function LhawScreen() {
   });
 
   const d = q.data;
+  const lastWord = d?.last?.word?.toUpperCase() ?? null;
+  const lastOwnedByMe = Boolean(lastWord && g.state.words.some((w) => w.word === lastWord));
+  const lastLookupQ = useQuery({
+    queryKey: ["lhawLastWord", lastWord],
+    queryFn: async (): Promise<WordLookupPayload | null> => {
+      if (!lastWord) return null;
+      const r = await fetch(`/api/dictionary/word?w=${encodeURIComponent(lastWord)}&live=1`);
+      return r.ok ? ((await r.json()) as WordLookupPayload) : null;
+    },
+    enabled: Boolean(lastWord),
+    staleTime: 60_000,
+  });
+  const lastLookup = lastLookupQ.data?.ok ? lastLookupQ.data : null;
+  const lastOffered = lastLookup?.status === "offered" ? lastLookup : null;
+  const lastAvail = lastOffered?.availability ?? null;
   const wordPrice = wordQ.data?.price.usd ?? 0;
   const holder = address ? holderQ.data : null;
   const holderUsd = holder && wordPrice > 0 ? holder.balance * wordPrice : null;
@@ -256,6 +272,49 @@ export function LhawScreen() {
                   </span>
                 ))}
               </div>
+              {lastWord && (lastOwnedByMe || lastAvail) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {lastOwnedByMe ? (
+                    <>
+                      <Pill tone="teal">You own {lastWord} in Lexigotchi</Pill>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => g.openSheet({ kind: "word", word: lastWord })}
+                      >
+                        Open card <ArrowRight weight="bold" size={12} aria-hidden />
+                      </Button>
+                    </>
+                  ) : lastAvail?.state === "unclaimed" ? (
+                    <>
+                      <Pill tone="teal">Unclaimed in Lexigotchi</Pill>
+                      <Button
+                        size="sm"
+                        variant="teal"
+                        onClick={() => g.openSheet({ kind: "lookup", word: lastWord })}
+                      >
+                        Inspect &amp; spell <ArrowRight weight="bold" size={12} aria-hidden />
+                      </Button>
+                    </>
+                  ) : lastAvail?.state === "owned" ? (
+                    <>
+                      <Pill tone={lastAvail.salePriceWord != null ? "gold" : "neutral"}>
+                        {lastAvail.salePriceWord != null
+                          ? `For sale · ${fmtWord(lastAvail.salePriceWord)} $WORD`
+                          : `Owned by ${lastAvail.ownerLabel}`}
+                      </Pill>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => g.openSheet({ kind: "lookup", word: lastWord })}
+                      >
+                        {lastAvail.salePriceWord != null ? "View on Market" : "View in Dictionary"}{" "}
+                        <ArrowRight weight="bold" size={12} aria-hidden />
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-x-7 gap-y-2">
@@ -311,9 +370,18 @@ export function LhawScreen() {
       {/* One Universe — open 3-column footer strip using Lexigotchi's original GameIcons */}
       <section aria-label="One universe" className="grid gap-4 text-sm text-ink/70 md:grid-cols-3">
         <UniverseLine icon={<GameIcon name="dictionary" size={20} />}>
-          <strong className="font-medium text-ink">Same dictionary.</strong> Lexigotchi’s{" "}
-          <span className="fact">{DICTIONARY_SIZE.toLocaleString("en-US")}</span> words are Let’s Have A Word!’s, so every word
-          you can claim here is a word you can guess there.
+          <div>
+            <strong className="font-medium text-ink">Same dictionary &amp; Wordmark.</strong> Lexigotchi’s{" "}
+            <span className="fact">{DICTIONARY_SIZE.toLocaleString("en-US")}</span> words are Let’s Have A Word!’s, and holding an
+            LHAW Wordmark unlocks the <strong className="font-medium text-ink">$WORD Nerd</strong> Wordmark here.
+          </div>
+          <button
+            type="button"
+            onClick={() => g.openSheet({ kind: "profile", tab: "collector" })}
+            className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-ink/20 px-2.5 py-1 text-xs font-medium text-ink/70 transition-colors hover:border-ink hover:text-ink"
+          >
+            View Wordmarks <ArrowRight weight="bold" size={12} aria-hidden />
+          </button>
         </UniverseLine>
 
         <UniverseLine icon={<GameIcon name="wordCoin" size={20} />}>

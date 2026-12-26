@@ -15,14 +15,18 @@
  * is the reason a tamagotchi gets opened every day.
  */
 import { useState, type KeyboardEvent } from "react";
+import { useAccount } from "wagmi";
 import type { Gild } from "./TileCharacter";
 import { WordTiles, careState } from "./LetterTile";
 import { Button, HungerBadge, Pill } from "./primitives";
 import { ReminderToggle } from "./ReminderToggle";
-import { CaretLeft, CaretRight } from "./ui/icons";
+import { CaretLeft, CaretRight, FarcasterArch, XLogo } from "./ui/icons";
 import { GameIcon } from "./GameIcon";
 import { MomentIcon } from "./MomentIcon";
 import { fmtWord, hunger, useGame } from "./state";
+import { usePostToX, useShare } from "./useShare";
+import { usePlayerCollector } from "./useWordmarks";
+import { wakeCheckInPostText, wakeCheckInUrl, wakeCheckInXText } from "@/lib/wakeShare";
 import { payoutWhen } from "./earnings";
 import { EarningsLine } from "./EarningsLine";
 import { stageLine, stageLineup, upNext } from "./stagePick";
@@ -88,11 +92,24 @@ function UpNextCard({ word: o, mood: m, onShow }: { word: OwnedWord; mood: Stage
 export function TodayStage() {
   const g = useGame();
   const { state } = g;
+  const { address } = useAccount();
+  const postToX = usePostToX();
+  const share = useShare();
   const forSale = useForSale();
   const { items } =
     state.status === "ready" ? stageLineup(state.words, (w) => hunger(w), new Set(forSale.keys())) : { items: [] };
   // Every word Feed all would feed (yours and the ones you care for), whichever word is on stage.
   const toFeed = state.status === "ready" ? wordsToFeed(state.words) : [];
+  const stakedWords = state.status === "ready" ? state.words.filter((w) => w.staked && w.mine) : [];
+  const allAwakeToday = stakedWords.length > 0 && toFeed.length === 0;
+  const collector = usePlayerCollector(allAwakeToday ? address : undefined);
+  const wakeStreak = collector.data?.stats.streak ?? 0;
+  const wakeSlug =
+    collector.data?.socials.x ??
+    collector.data?.socials.farcaster ??
+    collector.data?.account ??
+    address ??
+    null;
 
   // A woken star takes its bow before it steps aside (./wake; decisions.md #64). Once awake it
   // is no longer the neediest word, so the stage would hand the spot to the next one at once and
@@ -337,6 +354,45 @@ export function TodayStage() {
       </div>
 
       {toFeed.length > 0 && <ReminderToggle compact />}
+
+      {allAwakeToday && (
+        <div className="cel-sm flex flex-wrap items-center justify-between gap-2 rounded-xl bg-wash-teal px-3 py-2 text-xs">
+          <span className="font-medium text-teal-ink">
+            {stakedWords.length === 1
+              ? "Your staked word is awake today"
+              : `All ${stakedWords.length} staked words awake today`}
+            {wakeStreak >= 2 ? ` · ${wakeStreak}-day streak` : ""}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                void postToX({
+                  text: wakeCheckInXText({ awakeCount: stakedWords.length, streak: wakeStreak }),
+                  url: wakeCheckInUrl(wakeSlug),
+                })
+              }
+            >
+              <XLogo weight="bold" size={13} aria-hidden />
+              Post on X
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                void share({
+                  text: wakeCheckInPostText({ awakeCount: stakedWords.length, streak: wakeStreak }),
+                  embed: wakeCheckInUrl(wakeSlug),
+                })
+              }
+            >
+              <FarcasterArch size={13} />
+              Cast
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Up next: the words → brings, then the Bag. A card puts its word on stage. */}
       <div className="grid grid-cols-2 gap-2">

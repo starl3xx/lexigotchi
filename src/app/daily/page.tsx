@@ -143,7 +143,7 @@ export default async function DailyArchivePage() {
           </div>
           <a
             href="/daily/feed.xml"
-            className="rounded-xl border-2 border-ink bg-card px-3.5 py-2 text-xs font-medium text-ink hover:border-candy-deep hover:text-candy-ink"
+            className="rounded-xl border-2 border-ink bg-card px-3.5 py-2 text-xs font-medium text-ink hover:border-ink hover:text-candy-ink"
           >
             RSS
           </a>
@@ -245,7 +245,7 @@ export default async function DailyArchivePage() {
                     <>
                       <Link
                         href={`/c/${encodeURIComponent(winnerSlug(latest.winner))}`}
-                        className="font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:text-candy-ink"
+                        className="font-medium text-ink underline underline-offset-2 hover:text-candy-ink"
                       >
                         {winnerName(latest.winner)}
                       </Link>{" "}
@@ -323,7 +323,7 @@ export default async function DailyArchivePage() {
                             Won by{" "}
                             <Link
                               href={`/c/${encodeURIComponent(winnerSlug(d.winner))}`}
-                              className="font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:text-candy-ink"
+                              className="font-medium text-ink underline underline-offset-2 hover:text-candy-ink"
                             >
                               {winnerName(d.winner)}
                             </Link>{" "}

@@ -12,11 +12,12 @@
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { Button, Segmented, Sheet } from "../primitives";
-import { ShareNetwork, Wallet } from "../ui/icons";
+import { LinkSimple, ShareNetwork, Wallet } from "../ui/icons";
 import { useGame } from "../state";
 import { CollectorView } from "../CollectorView";
 import { usePlayerCollector, useWordmarkPrefs } from "../useWordmarks";
 import { You } from "../profile/You";
+import { InviteCard } from "../profile/InviteCard";
 import { Accounts } from "../profile/Accounts";
 import { Wallets } from "../profile/Wallets";
 import { Reminders } from "../profile/Reminders";
@@ -33,6 +34,7 @@ export function ProfileSheet() {
   const requestedTab: ProfileTab | undefined = focus ? "settings" : sheet?.tab;
 
   const [tab, setTab] = useState<ProfileTab>(requestedTab ?? "collector");
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   // Honor deep links (e.g. "reminders", "wallets", "move") whenever focus or explicit tab changes.
   useEffect(() => {
@@ -54,6 +56,13 @@ export function ProfileSheet() {
 
   const collector = usePlayerCollector(address);
   const wmPrefs = useWordmarkPrefs({ loadPrefs: false });
+  const inviteSlug =
+    collector.data?.socials.x ??
+    collector.data?.socials.farcaster ??
+    collector.data?.account ??
+    address ??
+    null;
+  const townCrier = collector.data?.wordmarks.find((w) => w.id === "town-crier") ?? null;
 
   const handlePin = async (id: WordmarkId | null, opts?: { allowWalletPrompt?: boolean }) => {
     const ok = await wmPrefs.pinWordmark(id, opts);
@@ -92,17 +101,34 @@ export function ProfileSheet() {
           />
         </div>
         {tab === "collector" && collector.data && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => g.openSheet({ kind: "shareCard" })}
-            aria-label="Open Collector Share Card Studio"
-          >
-            <ShareNetwork weight="bold" size={14} aria-hidden />
-            Share card
-          </Button>
+          <div className="flex items-center gap-2">
+            {inviteSlug && (
+              <Button
+                size="sm"
+                variant={inviteOpen ? "teal" : "ghost"}
+                onClick={() => setInviteOpen((v) => !v)}
+                aria-expanded={inviteOpen}
+              >
+                <LinkSimple weight="bold" size={14} aria-hidden />
+                Invite
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => g.openSheet({ kind: "shareCard" })}
+              aria-label="Open Collector Share Card Studio"
+            >
+              <ShareNetwork weight="bold" size={14} aria-hidden />
+              Share card
+            </Button>
+          </div>
         )}
       </div>
+
+      {tab === "collector" && inviteOpen && inviteSlug && (
+        <InviteCard slug={inviteSlug} townCrier={townCrier} />
+      )}
 
       {tab === "collector" ? (
         <CollectorView

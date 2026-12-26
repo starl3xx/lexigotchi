@@ -53,6 +53,7 @@ import { LhawMark } from "@/components/brand/LhawMark";
 import { LandingHeroCard, type HeroPreset } from "./LandingHeroCard";
 import { LandingCardPlayground } from "./LandingCardPlayground";
 import { DemoEnvelope } from "./DemoEnvelope";
+import { CollabAlertSignup } from "./CollabAlertSignup";
 import { FannedDeck } from "./FannedDeck";
 import { WakeDemo } from "./WakeDemo";
 import { OnchainSpecs } from "./OnchainSpecs";
@@ -608,6 +609,7 @@ export function LandingPage({
             </div>
           </a>
         </div>
+        {emailOn && !PRELAUNCH && <CollabAlertSignup />}
       </section>
 
       {/* Social proof: what players are saying on X */}

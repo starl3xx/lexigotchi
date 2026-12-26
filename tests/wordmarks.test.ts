@@ -41,12 +41,13 @@ const EMPTY_FACTS: WordmarkFacts = {
 };
 
 describe("Wordmarks catalog & evaluator", () => {
-  it("contains exactly the 20 locked Wordmarks with unique ids", () => {
-    expect(WORDMARKS).toHaveLength(20);
+  it("contains all 21 Wordmarks with unique ids", () => {
+    expect(WORDMARKS).toHaveLength(21);
     const ids = new Set(WORDMARKS.map((w) => w.id));
-    expect(ids.size).toBe(20);
+    expect(ids.size).toBe(21);
     expect(isWordmarkId("lexi-og")).toBe(true);
     expect(isWordmarkId("word-nerd")).toBe(true);
+    expect(isWordmarkId("town-crier")).toBe(true);
     expect(isWordmarkId("holidays-2026")).toBe(false);
     expect(isWordmarkId("five-grails")).toBe(false);
   });
@@ -61,14 +62,15 @@ describe("Wordmarks catalog & evaluator", () => {
     expect(tierMetal(3)).toBe("prism");
   });
 
-  it("returns all 20 locked with progress hints on empty facts", () => {
+  it("returns all 21 locked with progress hints on empty facts", () => {
     const out = evaluateWordmarks(EMPTY_FACTS);
-    expect(out).toHaveLength(20);
+    expect(out).toHaveLength(21);
     expect(out.every((w) => !w.unlocked && w.tier === 0)).toBe(true);
     expect(out.find((w) => w.id === "archivist")?.progress).toEqual({ current: 0, target: 5, label: "0/5" });
     expect(out.find((w) => w.id === "pangram")?.progress).toEqual({ current: 0, target: 26, label: "0/26" });
     expect(out.find((w) => w.id === "full-spectrum")?.progress).toEqual({ current: 0, target: 5, label: "0/5" });
     expect(out.find((w) => w.id === "clockwork")?.progress).toEqual({ current: 0, target: 7, label: "0/7d" });
+    expect(out.find((w) => w.id === "town-crier")?.progress).toEqual({ current: 0, target: 1, label: "0/1" });
   });
 
   it("unlocks every one-off Wordmark when its fact is true", () => {
@@ -92,14 +94,17 @@ describe("Wordmarks catalog & evaluator", () => {
       bountyWins: 1,
       marketTrades: 1,
       hasWordUniverseSibling: true,
+      friendsInvited: 15,
     };
     const out = evaluateWordmarks(full);
     expect(out.every((w) => w.unlocked)).toBe(true);
     expect(out.find((w) => w.id === "archivist")?.tier).toBe(3);
     expect(out.find((w) => w.id === "lexicographer")?.tier).toBe(3);
     expect(out.find((w) => w.id === "clockwork")?.tier).toBe(3);
+    expect(out.find((w) => w.id === "town-crier")?.tier).toBe(3);
     expect(out.find((w) => w.id === "archivist")?.progress).toBeUndefined();
     expect(out.find((w) => w.id === "pangram")?.progress).toBeUndefined();
+    expect(out.find((w) => w.id === "town-crier")?.progress).toBeUndefined();
   });
 
   it("steps leveled Wordmarks cleanly across tiers I, II, and III", () => {

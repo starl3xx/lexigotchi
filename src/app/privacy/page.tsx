@@ -22,6 +22,7 @@ import { CODE_ROW_MAX_HOURS } from "@/lib/db/cleanup";
 import { MAX_ACCOUNT_WALLETS, LINK_CODE_TTL_MS } from "@/lib/db/walletLinks";
 import { TELEGRAM_CODE_TTL_MS } from "@/lib/db/telegramLinks";
 import { CODE_TTL_MS } from "@/lib/notify/email";
+import { WAITLIST_CONFIRM_TTL_MS } from "@/lib/waitlist";
 import { X_STATE_TTL_MS } from "@/lib/profile/x";
 import { X_MIN_AGE_DAYS } from "@/lib/profile/rules";
 import { SESSION_TTL_S } from "@/lib/profile/session";
@@ -45,6 +46,7 @@ export const metadata: Metadata = {
 const minutes = (ms: number) => `${Math.round(ms / 60_000)} minutes`;
 const SESSION_DAYS = Math.round(SESSION_TTL_S / 86_400);
 const CODE_DAYS = CODE_ROW_MAX_HOURS / 24;
+const WAITLIST_HOURS = Math.round(WAITLIST_CONFIRM_TTL_MS / 3_600_000);
 const spelled = (n: number) => ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? String(n);
 
 export default function PrivacyPage() {
@@ -103,10 +105,12 @@ export default function PrivacyPage() {
         </p>
         <p>
           <Lead>Email.</Lead>
-          An email address is optional. If you add one, we send a {spelled(6)}-digit code to confirm it. We keep the code only as a
+          An email address is optional. If you add one in your profile, we send a {spelled(6)}-digit code to confirm it. We keep the code only as a
           scrambled value (a keyed hash), with the address it went to. The code works for {minutes(CODE_TTL_MS)}, and its record is
-          deleted within {spelled(CODE_DAYS)} days of expiring. A confirmed address is used for the reminders you choose and, if you choose it, a
-          weekly email. Every email has a one-click unsubscribe.
+          deleted within {spelled(CODE_DAYS)} days of expiring. A confirmed profile address is used for the reminders you choose (including
+          occasional re-engagement notes when words stay asleep or letters are waiting) and, if you choose it, a weekly email. On the homepage
+          you can also sign up for collab drop alerts without a wallet: we send a confirmation link valid for {WAITLIST_HOURS} hours and do not
+          store your email until you confirm it, and unsubscribing deletes it right away. Every email has a one-click unsubscribe.
         </p>
         <p>
           <Lead>Telegram.</Lead>
@@ -126,7 +130,8 @@ export default function PrivacyPage() {
           Which reminders you want, the card face you picked for each word, which words are in a plastic case, your wishlist (up to{" "}
           {WISH_LIMIT} words, never shown to anyone else), the card faces you own or were given, what you bought in the Shop, your
           unlocked Wordmarks and which one you pinned beside your name, your daily wake streak, which linked social accounts you choose
-          to display on your public player card, and whether your free letters and free pack were taken. A free letter is once per
+          to display on your public player card, whether another profile’s invite link brought you to the game (used only to credit the
+          Town Crier Wordmark and never shown publicly), and whether your free letters and free pack were taken. A free letter is once per
           profile, so that record also holds the key it was claimed under: your FID, your X account’s ID, or a wallet address.
         </p>
         <p>
@@ -297,6 +302,8 @@ export default function PrivacyPage() {
             ["Which Farcaster accounts and wallets got test ETH for gas (test network only)", `${GAS_DRIP_HOLD_DAYS} days`],
             ["Your profile, linked accounts, and linked wallets", "Until you unlink or remove them, or ask us to delete them"],
             ["Your email address", "Until you remove it or ask us to delete it. Unsubscribing stops the emails but keeps the address until then"],
+            ["Collab drop waitlist email", `Not stored until confirmed (confirmation link works for ${WAITLIST_HOURS} hours). Deleted as soon as you unsubscribe or ask us to delete it`],
+            ["Invite records (referrals)", "Until you ask us to delete them"],
             ["Browser reminder subscriptions", "Until you turn reminders off in that browser, or its push service tells us it is gone"],
             ["Your Telegram link", "Until you unlink it, send the bot /unlink, or block the bot"],
             ["Your choices in the game, picks, Wordmarks, and wishlist", "Until you change them or ask us to delete them"],
@@ -319,7 +326,7 @@ export default function PrivacyPage() {
           Lexigotchi sets no cookies, in the game or in the docs. Your session travels with each request instead. Your browser keeps some things for the game in its
           own storage: your session, your unopened mail, which mailbox notes and Wordmark unlock notices you have seen, your card face
           picks and wishlist (so they work before you sign in), your settings (theme, sound, the sidebar), a note of the last day it
-          told us your wallet visited, and, until you close the tab, that you saw the homepage.
+          told us your wallet visited, and, until you close the tab, that you saw the homepage and any invite code from the link that brought you.
           Your wallet software (RainbowKit, WalletConnect, Coinbase, Farcaster) keeps its own data in the same storage, and may set its own cookies when you use it. Clearing your
           browser’s storage for this site clears all of it: you sign in again, and your letters and words are still yours.
         </p>
