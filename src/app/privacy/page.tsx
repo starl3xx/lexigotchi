@@ -233,7 +233,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <Lead>Coinbase</Lead>pays the network fee for some of your transactions (its paymaster sees the wallet and the transaction),
-            and runs Coinbase Wallet and Base Account if you use them.
+            runs Coinbase Wallet and Base Account if you use them, and receives your wallet address and IP address when you open Coinbase
+            Onramp to add ETH or USDC on Base.
           </li>
           <li>
             <Lead>WalletConnect</Lead>connects your wallet if you choose it.

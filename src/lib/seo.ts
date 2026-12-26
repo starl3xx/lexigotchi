@@ -223,6 +223,134 @@ export function wordShareJsonLd(opts: {
   };
 }
 
+/** Schema.org `CollectionPage` + `BreadcrumbList` JSON-LD for the public SSR `/dictionary` explorer. */
+export function dictionaryJsonLd(opts: { totalOffered: number; totalOwned: number }) {
+  const url = `${SITE_URL}/dictionary`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#collection`,
+        name: "Lexigotchi Dictionary",
+        url,
+        description: `Browse ${opts.totalOffered.toLocaleString("en-US")} five-letter words on offer in Lexigotchi on Base (${opts.totalOwned.toLocaleString("en-US")} currently owned, one owner each).`,
+        inLanguage: "en",
+        isPartOf: { "@id": `${SITE_URL}/#game` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Lexigotchi", item: `${SITE_URL}/` },
+          { "@type": "ListItem", position: 2, name: "Dictionary", item: url },
+        ],
+      },
+    ],
+  };
+}
+
+/** Schema.org `CollectionPage` + `BreadcrumbList` JSON-LD for the public SSR `/daily` archive. */
+export function dailyArchiveJsonLd(opts: { drawCount: number }) {
+  const url = `${SITE_URL}/daily`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#archive`,
+        name: "Lexigotchi Daily Secret Word & Jackpot Archive",
+        url,
+        description: `Archive of ${opts.drawCount.toLocaleString("en-US")} daily secret words revealed on Base in Lexigotchi, with jackpot winners and rollover pots.`,
+        inLanguage: "en",
+        isPartOf: { "@id": `${SITE_URL}/#game` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Lexigotchi", item: `${SITE_URL}/` },
+          { "@type": "ListItem", position: 2, name: "Daily secret word", item: url },
+        ],
+      },
+    ],
+  };
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export interface DailyRssEntry {
+  day: number;
+  word: string | null;
+  held?: boolean;
+  tier?: string | null;
+  winnerLabel?: string | null;
+  amountText?: string | null;
+  rolledText?: string | null;
+  unit: string;
+}
+
+/**
+ * Pure RSS 2.0 XML feed builder for `/daily/feed.xml`.
+ * Strictly respects held-back days (`held: true`): never prints a held word's letters or set.
+ */
+export function buildDailyRssXml(entries: readonly DailyRssEntry[]): string {
+  const channelUrl = `${SITE_URL}/daily`;
+  const feedUrl = `${SITE_URL}/daily/feed.xml`;
+  const items = entries
+    .slice(0, 60)
+    .map((e) => {
+      const date = new Date(e.day * 86_400 * 1000);
+      const isoDate = date.toISOString().slice(0, 10);
+      const pubDate = date.toUTCString();
+      const held = e.held === true;
+      const unread = !held && !e.word;
+      const title = held
+        ? `${isoDate}: Daily secret word (part of an upcoming themed set)`
+        : unread
+          ? `${isoDate}: Daily secret word`
+          : `${isoDate}: ${e.word}${e.tier ? ` (${e.tier})` : ""}`;
+      const link = held || unread ? channelUrl : `${SITE_URL}/s/${e.word}`;
+      const description = held
+        ? `Today’s secret word is part of an upcoming themed set.${e.rolledText ? ` ${e.rolledText} ${e.unit} rolled over to the next day.` : ""}`
+        : unread
+          ? `That day’s secret word couldn’t be read.${e.rolledText ? ` ${e.rolledText} ${e.unit} rolled over to the next day.` : ""}`
+          : e.winnerLabel
+            ? `${e.word} was revealed on ${isoDate}. ${e.winnerLabel} held it, staked and awake, and won ${e.amountText ?? "the pot"} ${e.unit}.`
+            : `${e.word} was revealed on ${isoDate}. Nobody held it, staked and awake, so ${e.rolledText ?? "the pot"} ${e.unit} rolled over to the next day.`;
+      return [
+        "    <item>",
+        `      <title>${escapeXml(title)}</title>`,
+        `      <link>${escapeXml(link)}</link>`,
+        `      <guid isPermaLink="false">lexigotchi-daily-${e.day}</guid>`,
+        `      <pubDate>${escapeXml(pubDate)}</pubDate>`,
+        `      <description>${escapeXml(description)}</description>`,
+        "    </item>",
+      ].join("\n");
+    })
+    .join("\n");
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    "  <channel>",
+    "    <title>Lexigotchi Daily Secret Word</title>",
+    `    <link>${escapeXml(channelUrl)}</link>`,
+    `    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
+    "    <description>Daily secret words, jackpot winners, and rollovers revealed onchain on Base in Lexigotchi.</description>",
+    "    <language>en-us</language>",
+    items,
+    "  </channel>",
+    "</rss>",
+    "",
+  ].join("\n");
+}
+
 /**
  * Root `/llms.txt` manifest (https://llmstxt.org) for AI answer engines and coding/research agents.
  * Every number and network/economy state is derived from live game parameters so it reflects the
@@ -266,6 +394,7 @@ export function buildLlmsTxt(): string {
     tokenLine,
     `- **Dictionary:** ${WORDS} five-letter words total (${CLAIMABLE} claimable at launch; ${HELD} held back for themed sets and partner collabs). Every claimed word has exactly one owner onchain.`,
     `- **Free starter letters:** Verified players (linked Farcaster, X account older than 90 days, or Coinbase Verified wallet) receive a free pack of ${FREE_PACK} letters plus ${FREE_DAILIES} free daily letters, plus 1 free daily wake.`,
+    `- **Gasless onboarding:** Smart wallets get gas covered on Base for starter packs, free daily letters, word claims, staking, and daily free wakes.`,
     `- **Pricing (USD targets paid in ${realEconomy ? "$WORD" : "test $WORD during beta, real $WORD on mainnet"}):** Pack of 5 letters ${packUsd}; letter roll ${rollUsd} (odds start at ${pct(p.roll.baseSuccess)} and climb on every miss, never burning or downgrading a letter); word claim from ${CLAIM_FROM} (Common) up to ${CLAIM_TOP} (Mythic); waking a word ${wakeUsd} (first one free daily with a verified profile); ascension (${LADDER}) from ${ascendFromUsd}.`,
     `- **Staking, care & rewards:** Wake staked words daily. After ${days(p.care.peckishAfterDays)} without waking, a word gets sleepy and earns ${fraction(p.care.peckishYieldFactor)}. After ${days(p.care.hungryAfterDays)}, it falls asleep and sits out the jackpot and daily earnings until woken. All-UPPERCASE awake words share ${dailySharePct} of the Rewards Pool every day (paid automatically at 00:05 UTC). Every awake staked word (any case) is eligible for the daily jackpot and weekly bounty theme.`,
     `- **Fairness:** Rolls use commit-reveal, and the daily jackpot word schedule is committed onchain before launch.`,
@@ -279,8 +408,10 @@ export function buildLlmsTxt(): string {
     "",
     "## Key pages",
     "",
-    `- [Home](${SITE_URL}/): Overview, interactive card preview, live stats, and FAQ`,
+    `- [Home](${SITE_URL}/): Overview, interactive card preview, sample envelope tear, live stats, and FAQ`,
     PRELAUNCH ? `- [Lexigotchi](${SITE_URL}/play): Coming soon` : `- [Play Lexigotchi](${SITE_URL}/play): Launch the game on the web`,
+    `- [Dictionary Explorer](${SITE_URL}/dictionary): Search and browse offered five-letter words, rarity tiers, and live availability`,
+    `- [Daily Secret Word Archive](${SITE_URL}/daily): Past daily jackpot words, winners, rollovers, and RSS feed (${SITE_URL}/daily/feed.xml)`,
     `- [Player Documentation](${DOCS_URL}): Complete guide to letters, rolls, words, care, jackpot, bounty, $WORD, and fairness`,
     `- [Docs LLMs Index](${DOCS_URL}/llms.txt): Full machine-readable documentation index`,
     `- [Quickstart](${DOCS_URL}/quickstart): Connect a wallet and collect your first letters`,

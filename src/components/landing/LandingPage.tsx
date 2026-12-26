@@ -52,6 +52,7 @@ import {
 import { LhawMark } from "@/components/brand/LhawMark";
 import { LandingHeroCard, type HeroPreset } from "./LandingHeroCard";
 import { LandingCardPlayground } from "./LandingCardPlayground";
+import { DemoEnvelope } from "./DemoEnvelope";
 import { FannedDeck } from "./FannedDeck";
 import { WakeDemo } from "./WakeDemo";
 import { OnchainSpecs } from "./OnchainSpecs";
@@ -407,16 +408,16 @@ export function LandingPage({
             <a href="#preview-cards" className="hidden hover:text-candy md:inline">
               Cards
             </a>
+            <Link href="/dictionary" className="hidden hover:text-candy lg:inline">
+              Dictionary
+            </Link>
             <a href="#how-it-works" className="hidden hover:text-candy md:inline">
               How it works
             </a>
-            <a href="#onchain" className="hidden hover:text-candy lg:inline">
-              On Base
-            </a>
-            <a href="#jackpot" className="hidden hover:text-candy md:inline">
-              Jackpot
-            </a>
-            <a href="#faq" className="hidden hover:text-candy md:inline">
+            <Link href="/daily" className="hidden hover:text-candy md:inline">
+              Daily jackpot
+            </Link>
+            <a href="#faq" className="hidden hover:text-candy xl:inline">
               FAQ
             </a>
             <a href={LINKS.docs} className="hover:text-candy">
@@ -659,6 +660,20 @@ export function LandingPage({
           live={liveAvailability}
           availability={availability}
         />
+        <p className="mt-5 text-sm text-ink/70">
+          Want to browse every offered word by rarity or availability?{" "}
+          <Link href="/dictionary" className="font-medium text-ink underline decoration-2 underline-offset-2 hover:text-candy">
+            Open the full dictionary →
+          </Link>
+        </p>
+      </section>
+
+      {/* Interactive zero-wallet sample envelope tear */}
+      <section id="try-a-pack" className="scroll-mt-20 mx-auto max-w-6xl px-5 pb-16 sm:px-8 lg:pb-20">
+        <SectionHead title="Tear open a sample pack.">
+          No wallet required. Pull the strip to see five living letters drawn with the game’s real pack odds.
+        </SectionHead>
+        <DemoEnvelope />
       </section>
 
       {/* How it works */}
@@ -738,8 +753,14 @@ export function LandingPage({
               </p>
             </div>
             {!PRELAUNCH && (
-              <div className="mt-8">
+              <div className="mt-8 flex flex-wrap items-center gap-4">
                 <PlayButton size="md" tone="gold" label="Get your free letters" />
+                <Link
+                  href="/daily"
+                  className="text-sm font-medium text-paper underline decoration-2 underline-offset-4 hover:text-gold"
+                >
+                  See past daily words →
+                </Link>
               </div>
             )}
           </div>
@@ -876,6 +897,12 @@ export function LandingPage({
           <nav className="flex flex-wrap gap-x-6 gap-y-2 font-medium text-ink/70">
             <Link href="/play" prefetch={false} className="hover:text-candy">
               {PRELAUNCH ? "Coming soon" : "Play"}
+            </Link>
+            <Link href="/dictionary" className="hover:text-candy">
+              Dictionary
+            </Link>
+            <Link href="/daily" className="hover:text-candy">
+              Daily jackpot
             </Link>
             <a href={LINKS.word} target="_blank" rel="noopener noreferrer" className="hover:text-candy">
               $WORD on Base
