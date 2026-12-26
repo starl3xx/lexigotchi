@@ -14,6 +14,12 @@ import type { WordAvailability } from "@/lib/wordAvailability";
 const cache = new Map<string, WordAvailability>();
 const inflight = new Map<string, Promise<WordAvailability | null>>();
 
+/** Clear cached availability entries (used by tests between runs). */
+export function clearWordAvailabilityCache(): void {
+  cache.clear();
+  inflight.clear();
+}
+
 function fetchAvailability(word: string): Promise<WordAvailability | null> {
   const hit = cache.get(word);
   if (hit) return Promise.resolve(hit);

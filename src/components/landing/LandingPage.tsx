@@ -373,6 +373,7 @@ export function LandingPage({
   examples = null,
   stats = null,
   offer = null,
+  liveAvailability = false,
   availability = null,
 }: {
   xOn?: boolean;
@@ -380,6 +381,7 @@ export function LandingPage({
   examples?: ExampleSlots | null;
   stats?: LandingActivityStats | null;
   offer?: LandingOffer | null;
+  liveAvailability?: boolean;
   availability?: Readonly<Record<string, WordAvailability>> | null;
 }) {
   const slots = examples ?? HOUSE_SLOTS;
@@ -651,7 +653,12 @@ export function LandingPage({
           Type any five-letter word to see its rarity frame, try different hand-drawn card faces, raise its letters,
           and flip it over.
         </SectionHead>
-        <LandingCardPlayground initial={slots.lead} quick={examples ? slots.quick : null} availability={availability} />
+        <LandingCardPlayground
+          initial={slots.lead}
+          quick={examples ? slots.quick : null}
+          live={liveAvailability}
+          availability={availability}
+        />
       </section>
 
       {/* How it works */}

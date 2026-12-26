@@ -22,6 +22,8 @@ window.matchMedia = ((q: string) => ({
 
 const hoisted = vi.hoisted(() => ({
   held: new Set<string>(),
+  setsKnown: true,
+  sets: [] as { kind: string; words?: { word: string }[] }[],
   postToX: vi.fn(),
   cast: vi.fn(),
   saveImage: vi.fn(),
@@ -51,7 +53,13 @@ vi.mock("@/components/game/useSets", async (orig) => {
     ...real,
     useSets: () => {
       const words = ALL.filter((w) => !hoisted.held.has(w));
-      return { ...real.useSets(), offeredWords: words, offered: new Set(words), sets: [] };
+      return {
+        ...real.useSets(),
+        known: hoisted.setsKnown,
+        offeredWords: words,
+        offered: new Set(words),
+        sets: hoisted.sets,
+      };
     },
   };
 });
@@ -105,6 +113,7 @@ const { CelebrateSheet } = await import("@/components/game/sheets/CelebrateSheet
 const { MailSheet } = await import("@/components/game/sheets/MailSheet");
 const { GoHost } = await import("@/components/game/GoHost");
 const { LandingCardPlayground } = await import("@/components/landing/LandingCardPlayground");
+const { clearWordAvailabilityCache } = await import("@/components/landing/useWordAvailability");
 const { WordAvailabilityChecker } = await import("@/components/landing/WordAvailabilityChecker");
 const { readWordAvailability, readWordAvailabilityBatch } = await import("@/lib/wordAvailabilityServer");
 const { GET: lookupWordRoute } = await import("@/app/api/dictionary/word/route");
@@ -112,7 +121,10 @@ const { GET: lookupWordRoute } = await import("@/app/api/dictionary/word/route")
 type GameApi = ReturnType<typeof useGame>;
 
 beforeEach(() => {
+  clearWordAvailabilityCache();
   hoisted.held = new Set();
+  hoisted.setsKnown = true;
+  hoisted.sets = [];
   hoisted.postToX.mockReset();
   hoisted.cast.mockReset();
   hoisted.saveImage.mockReset();
@@ -351,6 +363,24 @@ describe("LandingCardPlayground live availability + /play?word= handoff", () => 
     await waitFor(() => expect(screen.getByText("Nobody owns PLANT yet.")).toBeTruthy());
     expect(asked).toEqual(["/api/dictionary/word?w=PLANT&live=1"]);
   });
+
+  it("keeps fetching live availability when live=true even if SSR availability seed was null (Bugbot on #697)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(String(url));
+      const w = new URL(String(url), "https://lexigotchi.fun").searchParams.get("w") ?? "CRANE";
+      return new Response(
+        JSON.stringify({ ok: true, word: w, status: "offered", rank: 100, availability: { state: "unclaimed" } }),
+        { status: 200 },
+      );
+    });
+    render(<LandingCardPlayground initial="CRANE" quick={QUICK} live availability={null} />);
+    await waitFor(() => expect(screen.getByText("Nobody owns CRANE yet.")).toBeTruthy());
+    const input = screen.getByRole("searchbox", { name: /Try any 5-letter dictionary word/ });
+    fireEvent.change(input, { target: { value: "plant" } });
+    await waitFor(() => expect(screen.getByText("Nobody owns PLANT yet.")).toBeTruthy());
+    expect(asked).toEqual(["/api/dictionary/word?w=CRANE&live=1", "/api/dictionary/word?w=PLANT&live=1"]);
+  });
 });
 
 describe("WordAvailabilityChecker on /s/[text]", () => {
@@ -438,6 +468,52 @@ describe("GoHost ?word= deep-link handoff", () => {
     const b = mountGoHost();
     expect(b.nav).not.toHaveBeenCalled();
     expect(b.openSheet).not.toHaveBeenCalled();
+  });
+
+  it("waits for connected wallet words to finish loading before choosing WordSheet vs LookupSheet (Bugbot on #697)", () => {
+    window.history.replaceState(null, "", "/play?word=CRANE");
+    const nav = vi.fn();
+    const openSheet = vi.fn();
+    const loadingApi = {
+      state: { chainBacked: true, status: "ready", wordsLoading: true, view: "today", words: [] },
+      nav,
+      openSheet,
+    } as unknown as GameApi;
+    const { rerender } = render(<GameCtx.Provider value={loadingApi}><GoHost /></GameCtx.Provider>);
+    expect(nav).not.toHaveBeenCalled();
+    expect(openSheet).not.toHaveBeenCalled();
+
+    const loadedApi = {
+      state: { chainBacked: true, status: "ready", wordsLoading: false, view: "today", words: [{ word: "CRANE" }] },
+      nav,
+      openSheet,
+    } as unknown as GameApi;
+    rerender(<GameCtx.Provider value={loadedApi}><GoHost /></GameCtx.Provider>);
+    expect(nav).toHaveBeenCalledWith("dictionary");
+    expect(openSheet).toHaveBeenCalledWith({ kind: "word", word: "CRANE" });
+  });
+
+  it("waits for sets to load before dropping a revealed set word deep link (Bugbot on #697)", () => {
+    hoisted.held = new Set(["BLAZE"]);
+    hoisted.setsKnown = false;
+    hoisted.sets = [];
+    window.history.replaceState(null, "", "/play?word=BLAZE");
+    const nav = vi.fn();
+    const openSheet = vi.fn();
+    const api = {
+      state: { chainBacked: false, status: "ready", view: "today", words: [] },
+      nav,
+      openSheet,
+    } as unknown as GameApi;
+    const { rerender } = render(<GameCtx.Provider value={api}><GoHost /></GameCtx.Provider>);
+    expect(nav).not.toHaveBeenCalled();
+    expect(openSheet).not.toHaveBeenCalled();
+
+    hoisted.setsKnown = true;
+    hoisted.sets = [{ kind: "revealed", words: [{ word: "BLAZE" }] }];
+    rerender(<GameCtx.Provider value={api}><GoHost /></GameCtx.Provider>);
+    expect(nav).toHaveBeenCalledWith("dictionary");
+    expect(openSheet).toHaveBeenCalledWith({ kind: "lookup", word: "BLAZE" });
   });
 });
 

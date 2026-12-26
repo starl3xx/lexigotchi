@@ -79,10 +79,12 @@ function useServedPicks(ask: boolean): readonly string[] | null | undefined {
 export function LandingCardPlayground({
   initial,
   quick: quickFromPage,
+  live,
   availability: initialAvailability = null,
 }: {
   initial: string;
   quick: readonly string[] | null;
+  live?: boolean;
   availability?: Readonly<Record<string, WordAvailability>> | null;
 }) {
   // The box starts empty on the house card, which is no dictionary word to search for.
@@ -164,12 +166,14 @@ export function LandingCardPlayground({
     return () => window.clearTimeout(t);
   }, [backSrc, nearView, flipped]);
 
-  // Live ownership + Market status for offered words when the server passed a live map (never on
-  // practice/undeployed builds or held-back words).
+  // Live ownership + Market status for offered words whenever live checks are enabled (even if
+  // the SSR seed map was null due to a transient batch read failure or missing examples). Never
+  // runs on practice/undeployed builds or held-back words.
+  const liveOn = live ?? initialAvailability !== null;
   const isOfferedWord = word !== HOUSE_WORD && (offered ? offered.has(word) : initialAvailability !== null && word in initialAvailability);
   const { availability: wordStatus, loading: statusLoading } = useWordAvailability(isOfferedWord ? word : null, {
     initial: initialAvailability,
-    enabled: initialAvailability !== null && isOfferedWord,
+    enabled: liveOn && isOfferedWord,
   });
   const playHref = word === HOUSE_WORD ? "/play" : wordPlayPath(word);
   const unit = NETWORK.isTestnet ? "test $WORD" : "$WORD";

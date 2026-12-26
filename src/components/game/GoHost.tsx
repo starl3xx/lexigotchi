@@ -12,7 +12,7 @@ import { useGame } from "./state";
  */
 export function GoHost() {
   const { nav, openSheet, state } = useGame();
-  const { offered, sets } = useSets();
+  const { offered, sets, known: setsKnown } = useSets();
   const [pendingWord, setPendingWord] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,16 +32,35 @@ export function GoHost() {
     if (targetWord) setPendingWord(targetWord);
   }, [nav]);
 
+  // Wait for the connected wallet's bag before choosing WordSheet vs LookupSheet so a cold
+  // `/play?word=` visit for a word the player already owns opens its card instead of lookup.
+  const wordsPending =
+    state.chainBacked && (state.status === "loading" || state.wordsLoading === true);
+
   useEffect(() => {
-    if (!pendingWord || !offered) return;
+    if (!pendingWord || !offered || wordsPending) return;
     const isOwned = state.words.some((w) => w.word === pendingWord);
-    const isRevealedSet = sets.some((s) => s.kind === "revealed" && s.words.some((x) => x.word === pendingWord));
-    if (offered.has(pendingWord) || isOwned || isRevealedSet) {
+    if (isOwned) {
       nav("dictionary");
-      openSheet(isOwned ? { kind: "word", word: pendingWord } : { kind: "lookup", word: pendingWord });
+      openSheet({ kind: "word", word: pendingWord });
+      setPendingWord(null);
+      return;
+    }
+    if (offered.has(pendingWord)) {
+      nav("dictionary");
+      openSheet({ kind: "lookup", word: pendingWord });
+      setPendingWord(null);
+      return;
+    }
+    // Revealed set words are not in `offered`: wait until `sets` has loaded before dropping.
+    if (!setsKnown) return;
+    const isRevealedSet = sets.some((s) => s.kind === "revealed" && s.words.some((x) => x.word === pendingWord));
+    if (isRevealedSet) {
+      nav("dictionary");
+      openSheet({ kind: "lookup", word: pendingWord });
     }
     setPendingWord(null);
-  }, [pendingWord, offered, sets, state.words, nav, openSheet]);
+  }, [pendingWord, offered, sets, setsKnown, state.words, wordsPending, nav, openSheet]);
 
   return null;
 }
