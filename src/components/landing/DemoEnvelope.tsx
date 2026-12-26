@@ -159,9 +159,18 @@ export function DemoEnvelope() {
     }
   }, [reduced, clearTimers]);
 
+  const suppressNextClick = () => {
+    suppressClickRef.current = true;
+    const id = window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+    timers.current.push(id);
+  };
+
   const reset = () => {
     clearTimers();
     tornRef.current = false;
+    suppressClickRef.current = false;
     setPhase("sealed");
     setPulls([]);
     setShown(0);
@@ -186,7 +195,7 @@ export function DemoEnvelope() {
     setDragPct(pct);
     if (pct >= 0.72) {
       dragStart.current = null;
-      suppressClickRef.current = true;
+      suppressNextClick();
       tear();
     }
   };
@@ -198,17 +207,11 @@ export function DemoEnvelope() {
     if (tornRef.current) return;
     const livePct = Math.min(1, Math.max(0, e.clientX - start.x) / dragDistancePx);
     if (!start.moved || livePct >= 0.45) {
-      suppressClickRef.current = true;
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 0);
+      suppressNextClick();
       tear();
     } else {
       // Cancelled pull: snap back and suppress only the immediate follow-up click event.
-      suppressClickRef.current = true;
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 0);
+      suppressNextClick();
       setDragPct(0);
     }
   };
@@ -228,8 +231,8 @@ export function DemoEnvelope() {
   return (
     <div className="cel mt-8 rounded-3xl bg-card p-6 sm:p-8">
       <div className="grid items-center gap-8 lg:grid-cols-[340px_1fr]">
-        {/* Envelope / Opened letter stage */}
-        <div ref={fitRef} className="flex min-w-0 w-full flex-col items-center overflow-hidden">
+        {/* Envelope / Opened letter stage (no overflow-hidden so the strip can nudge and slide out freely) */}
+        <div ref={fitRef} className="flex min-w-0 w-full flex-col items-center">
           {phase === "sealed" ? (
             <div className="relative shrink-0" style={{ width: Math.round(W * scale), height: Math.round(STAGE_H * scale) }}>
             <div

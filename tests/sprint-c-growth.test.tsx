@@ -128,15 +128,16 @@ describe("DemoEnvelope zero-wallet pack trial", () => {
     fireEvent.click(stripBtn);
     expect(screen.queryByText(/Rarest pull:/)).toBeNull();
 
-    // Drag past 45% threshold tears cleanly using live pointer delta (even without prior render commit)
+    // Drag past 72% tears immediately; after reset, a plain keyboard/assistive click still works
     fireEvent.pointerDown(stripBtn, { pointerId: 2, clientX: 0 });
-    fireEvent.pointerMove(stripBtn, { pointerId: 2, clientX: 100 });
-    fireEvent.pointerUp(stripBtn, { pointerId: 2, clientX: 100 });
+    fireEvent.pointerMove(stripBtn, { pointerId: 2, clientX: 160 });
     expect(screen.getByText(/Rarest pull:/)).toBeTruthy();
     expect(screen.getByText(/Now pull your real five free letters/)).toBeTruthy();
     const againBtn = screen.getByRole("button", { name: "Tear another sample" });
     fireEvent.click(againBtn);
-    expect(screen.getByRole("button", { name: "Tear open sample pack" })).toBeTruthy();
+    const resealedStrip = screen.getByRole("button", { name: "Pull red strip to tear open sample pack" });
+    fireEvent.click(resealedStrip);
+    expect(screen.getByText(/Rarest pull:/)).toBeTruthy();
   });
 });
 
