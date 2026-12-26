@@ -10,20 +10,13 @@
 import { ALPHABET, GRAILS, LETTER_ODDS, scrabbleValue } from "./economy";
 import { WORDS } from "./dictionary";
 import { fmtOdds } from "./letterOdds";
+import { LETTER_LOOK } from "./letterLook";
 import { liveLetterPath } from "./nftCard";
 
 /** Every id Letters mints (`Letters.LETTER_IDS`). */
 export const LETTER_IDS = 52;
 
-/**
- * The letter picture's look, named in its address (`/l/{id}/card?look=…`): a marketplace keeps a
- * picture by its address, so a new look is a new address. Raise it whenever the picture changes.
- * 1 was the letter on the dark table (2026-11-28, read by no marketplace). 2 is the letter on the
- * game's engraved paper under the card's crosshatch, with its points and a rare letter's twinkle (the
- * owner, 2026-11-28, of the proposal: "your proposals are great"). 3 updates the character hands to
- * the sculpted vaudeville 3-finger glove with soft downward-tucked rest thumbs and medium linework.
- */
-export const LETTER_LOOK = 3;
+export { LETTER_LOOK };
 
 /** How many dictionary words hold each letter at least once (A..Z). */
 const IN_WORDS: Readonly<Record<string, number>> = Object.freeze(

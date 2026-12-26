@@ -84,9 +84,18 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   a never-posted link with a fast static image showed none either; a second paste later did). It is
   not our card's speed, so Share (under an opened word's card, `cards/WordSheetCard.tsx`) says "X adds the picture once it reads the link."
   **Copy link stands beside Post on X** (`game/CopyLink.tsx`; starl3xx, 2026-11-30: "In case they just
-  want to share the URL"), on a word's share and the earnings share, and copies the SAME link the
-  post carries; where the clipboard is refused it shows the link in a box. Cast wears the
-  Farcaster arch (`FarcasterArch`), never the share icon. **Save
+  want to share the URL"), on a word's share, the earnings share, and `CelebrateSheet` (freshly
+  claimed and Market-bought words), and copies the SAME link the post carries; where the clipboard
+  is refused it shows the link in a box. Cast wears the Farcaster arch (`FarcasterArch`), never the
+  share icon. Rare pulls on `MailSheet` offer `Cast` + `Save image` (`/l/<id>/card?look=LETTER_LOOK`,
+  using zero-import `lib/letterLook.ts` so `dictionary.ts` never enters the browser bundle) and stay
+  Farcaster-only for X until letters have a dedicated share page with `og:image`. **`/s/<word>`
+  share pages and the `/` card playground show live availability** (`lib/wordAvailabilityServer.ts`,
+  `GET /api/dictionary/word?w=<WORD>&live=1`): live `Words.exists` + warm world/Market snapshots
+  with collector `/c/<account>` links, Grail scarcity facts, context-aware `/play?word=<WORD>` CTAs
+  (handled by `GoHost`), `CreativeWork` + `BreadcrumbList` JSON-LD for claimed words, and an inline
+  `WordAvailabilityChecker` on `/s/<word>`. Held-back words are checked first and never leak live
+  availability or rarity. **Save
   image** (`useSaveImage` in `useShare.ts`, the same-origin `showcaseCardPath`) keeps the X card: the
   share sheet on phones (bytes fetched ahead, since iOS opens the sheet only from the tap itself), a
   download on computers, the browser (press and hold) in a host with no share sheet.

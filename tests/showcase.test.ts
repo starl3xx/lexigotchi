@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { parseShowcase } from "@/lib/showcaseServer";
-import { HOUSE_CARDS, CARD_LOOK, showcaseCardUrl, showcasePostText, showcaseText, showcaseUrl, showcaseWordText, xIntentUrl, showcaseXText, showcaseFacePath, showcaseCardPath, showcaseBackPath, parseLinkStage, parseLinkCase, caseDayOf, cardPictureCache, CARD_CACHE_LONG, CARD_CACHE_SHORT } from "@/lib/showcase";
+import { HOUSE_CARDS, CARD_LOOK, boughtWordPostText, boughtWordXText, rarePullPostText, showcaseCardUrl, showcasePostText, showcaseText, showcaseUrl, showcaseWordText, xIntentUrl, showcaseXText, showcaseFacePath, showcaseCardPath, showcaseBackPath, parseLinkStage, parseLinkCase, caseDayOf, cardPictureCache, CARD_CACHE_LONG, CARD_CACHE_SHORT } from "@/lib/showcase";
 import { BANNED, isWord } from "@/lib/dictionary";
 
 describe("parseShowcase", () => {
@@ -110,6 +110,27 @@ describe("share links", () => {
 
   it("post copy has no em dash", () => {
     expect(showcasePostText("CRAne")).not.toMatch(/—/);
+    expect(boughtWordPostText("CRANE")).not.toMatch(/—/);
+    expect(boughtWordXText("CRANE")).not.toMatch(/—/);
+    expect(rarePullPostText("q", true, 5000)).not.toMatch(/—/);
+  });
+
+  it("bought-word and rare-pull share copy follow house rules (tag @lexigotchi on X only, never say post on MailSheet)", () => {
+    const xBought = new URL(xIntentUrl(boughtWordXText("CRANE"), showcaseUrl("CRANE")));
+    expect(xBought.searchParams.get("text")).toContain("@lexigotchi");
+    expect(xBought.searchParams.get("text")?.match(/@lexigotchi/gi)).toHaveLength(1);
+    expect(boughtWordPostText("CRANE")).not.toMatch(/@lexigotchi/i);
+
+    const rarest = rarePullPostText("q", true, 5000);
+    expect(rarest).toContain("5,000 in packs, ever");
+    expect(rarest).toContain("rarest letter in the game");
+    expect(rarest).not.toMatch(/@lexigotchi/i);
+    expect(rarest).not.toMatch(/\bpost\b/i);
+
+    const rare = rarePullPostText("k", false);
+    expect(rare).toContain("One of the rarest letters in the game");
+    expect(rare).not.toMatch(/@lexigotchi/i);
+    expect(rare).not.toMatch(/\bpost\b/i);
   });
 });
 

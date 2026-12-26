@@ -5,17 +5,23 @@ import { publicSets } from "@/lib/sets/rules";
 import { serving } from "@/lib/sets/server";
 import { allow } from "@/lib/ratelimit";
 import { clientIp } from "@/lib/auth/clientIp";
+import type { WordAvailability } from "@/lib/wordAvailability";
+import { readWordAvailability } from "@/lib/wordAvailabilityServer";
 
 export const runtime = "nodejs";
 // The answer follows the sets (a release turns "held" into "offered"): never cached.
 export const dynamic = "force-dynamic";
 
 /**
- * One word, as the server knows it: on offer (with its rank), held back for a set, or no word. A held
- * word has a rank only once its set's reveal has made it public (a word the game shows under its
- * set's chip); a word of a set nobody has seen has none.
+ * One word, as the server knows it: on offer (with its rank, and optional live availability when
+ * requested with `?live=1`), held back for a set, or no word. A held word has a rank only once its
+ * set's reveal has made it public (a word the game shows under its set's chip); a word of a set
+ * nobody has seen has none.
  */
-export type WordLookup = { status: "offered"; rank: number } | { status: "held"; rank?: number } | { status: "none" };
+export type WordLookup =
+  | { status: "offered"; rank: number; availability?: WordAvailability | null }
+  | { status: "held"; rank?: number }
+  | { status: "none" };
 
 export type WordLookupPayload = ({ ok: true; word: string } & WordLookup) | { ok: false; error: "bad_word" | "rate_limited" | "try_again" };
 
@@ -37,7 +43,9 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * views never use up the claims' (`proof`).
  */
 export async function GET(req: Request) {
-  const raw = (new URL(req.url).searchParams.get("w") ?? "").trim();
+  const sp = new URL(req.url).searchParams;
+  const raw = (sp.get("w") ?? "").trim();
+  const wantLive = sp.get("live") === "1";
   if (!/^[A-Za-z]{5}$/.test(raw)) {
     return NextResponse.json({ ok: false, error: "bad_word" } satisfies WordLookupPayload, { status: 400, headers: NO_STORE });
   }
@@ -55,5 +63,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, word, status: "held", ...(shown && rank !== null ? { rank } : {}) } satisfies WordLookupPayload, { headers: NO_STORE });
   }
   if (rank === null) return NextResponse.json({ ok: false, error: "try_again" } satisfies WordLookupPayload, { status: 503, headers: NO_STORE });
-  return NextResponse.json({ ok: true, word, status: "offered", rank } satisfies WordLookupPayload, { headers: NO_STORE });
+  const availability = wantLive ? await readWordAvailability(word).catch(() => null) : undefined;
+  return NextResponse.json(
+    { ok: true, word, status: "offered", rank, ...(wantLive ? { availability } : {}) } satisfies WordLookupPayload,
+    { headers: NO_STORE },
+  );
 }

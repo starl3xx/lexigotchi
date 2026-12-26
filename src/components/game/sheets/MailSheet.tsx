@@ -24,12 +24,16 @@
  * - The purchase outlives the sheet. Closing it stops nothing: the envelope waits on Today.
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { LETTER_SUPPLY_CAP } from "@/lib/economy";
+import { LETTER_LOOK } from "@/lib/letterLook";
 import { fmtOdds, letterOdds, packsPer } from "@/lib/letterOdds";
+import { rarePullPostText } from "@/lib/showcase";
 import { CONTENTS, ENV, EYES, POSTMARK, SPARKLES, STAMP, STAMP_PLACE, STRIP, envBack, envFront, envStrip, envWindow, eyesArt, mailUri, postmarkArt, sparklesArt, stampArt, type Gaze } from "@/lib/cardArt/mail";
 import { article, bagTotals } from "@/lib/wordNeed";
 import { pickPackNearMiss } from "@/lib/nearMiss";
 import { TileCharacter, usePrefersReducedMotion, useWordLife, type TileState } from "../TileCharacter";
 import { Button, Sheet, TierBadge } from "../primitives";
+import { CircleNotch, DownloadSimple, FarcasterArch } from "../ui/icons";
 import { WordTiles } from "../LetterTile";
 import { fmtWord, listedBag, mineLower, mineUpper, useGame, wordAndUsd, wordUnit } from "../state";
 import { useDailyEligibility } from "../DailyUnlock";
@@ -42,8 +46,9 @@ import { useMyName } from "../useMyName";
 import { newlySpellableWith } from "./BoughtLettersSheet";
 import { useMailCues } from "../useSound";
 import { SoundToggle } from "../SoundToggle";
-import { bagWithMail, bestLine, countHead, countSub, finishers, hadFor, mailNumberText, mailStatus, nextTearIsQuick, revealBeats, revealOrder, tagOf, type Mail, type Pull } from "../mail/mailFlow";
+import { bagWithMail, bestLine, countHead, countSub, finishers, hadFor, isRarest, mailNumberText, mailStatus, nextTearIsQuick, revealBeats, revealOrder, tagOf, type Mail, type Pull } from "../mail/mailFlow";
 import { useTierOf } from "../useRarity";
+import { useSaveImage, useShare } from "../useShare";
 import { useWishlist, useWordOrder } from "../useWishlist";
 import { LookupSheet } from "./LookupSheet";
 import { claimAction } from "@/lib/claimFee";
@@ -483,6 +488,14 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
       ? "Pull free letter"
       : `${n === 1 ? "Rip a pack" : "Rip another"} · ${fmtWord(packPrice)}`;
   const rarity = useRarity(pulls);
+  const share = useShare();
+  const rarePull = counted && pulls ? (pulls.find((p) => p.best && p.rare) ?? null) : null;
+  const rareChar = rarePull ? String.fromCharCode(97 + rarePull.idx) : null;
+  const rareSupply = rareChar ? LETTER_SUPPLY_CAP[rareChar.toUpperCase()] : undefined;
+  const { save: saveRare, saving: savingRare } = useSaveImage(
+    rarePull ? `/l/${rarePull.idx}/card?look=${LETTER_LOOK}` : null,
+    rareChar ? `lexigotchi-${rareChar}.png` : "lexigotchi-letter.png",
+  );
   // Its sounds follow its steps (mail/mailCues): never what it shows when it appears.
   useMailCues({
     phase: mail.phase,
@@ -596,6 +609,27 @@ function MailStage({ mail, onPeek }: { mail: Mail; onPeek: (word: string, cases?
         <div className="mail-count w-full text-center">
           <div className="font-display text-2xl font-extrabold">{countHead(pulls)}</div>
           <p className="mx-auto max-w-[32ch] text-balance text-sm text-ink/70">{mail.mine ? countSub(pulls, rarity) : "They’re in your other wallet. Move them here to spell with them."}</p>
+          {rarePull && rareChar && (
+            <div className="mt-2.5 flex items-center justify-center gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void share({ text: rarePullPostText(rareChar, isRarest(rarePull.idx), rareSupply) })}
+              >
+                <FarcasterArch /> Cast
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={savingRare}
+                aria-busy={savingRare || undefined}
+                onClick={() => void saveRare()}
+              >
+                {savingRare ? <CircleNotch weight="bold" className="animate-spin" /> : <DownloadSimple weight="bold" />}
+                {savingRare ? "Saving…" : "Save image"}
+              </Button>
+            </div>
+          )}
           {first ? (
             <div className="mt-3 w-full border-t-2 border-dashed border-ink/25 pt-3">
               <p className="text-sm text-ink/70">Now you can spell</p>

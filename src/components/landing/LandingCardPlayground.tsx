@@ -24,6 +24,11 @@ import { cleanQuery, searchWords } from "./WordSearch";
 import { useOfferedWords } from "./useOfferedWords";
 import { heldLine } from "@/lib/sets/copy";
 import { PRELAUNCH } from "@/lib/site";
+import { wordPlayPath } from "@/lib/gameLinks";
+import { NETWORK } from "@/lib/onchain/network";
+import { fmtWord } from "@/lib/wordAmount";
+import type { WordAvailability } from "@/lib/wordAvailability";
+import { useWordAvailability } from "./useWordAvailability";
 
 const PLAYGROUND_FACES: readonly { id: SceneId; name: string }[] = [
   { id: "marquee", name: "Marquee" },
@@ -71,7 +76,17 @@ function useServedPicks(ask: boolean): readonly string[] | null | undefined {
  * playground asks the server for its picks (`GET /api/dictionary/examples`; the pool never comes
  * to the browser), and `initial` is the house card.
  */
-export function LandingCardPlayground({ initial, quick: quickFromPage }: { initial: string; quick: readonly string[] | null }) {
+export function LandingCardPlayground({
+  initial,
+  quick: quickFromPage,
+  live,
+  availability: initialAvailability = null,
+}: {
+  initial: string;
+  quick: readonly string[] | null;
+  live?: boolean;
+  availability?: Readonly<Record<string, WordAvailability>> | null;
+}) {
   // The box starts empty on the house card, which is no dictionary word to search for.
   const [query, setQuery] = useState(initial === HOUSE_WORD ? "" : initial);
   const [word, setWord] = useState(initial);
@@ -151,6 +166,23 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
     return () => window.clearTimeout(t);
   }, [backSrc, nearView, flipped]);
 
+  // Live ownership + Market status for offered words whenever live checks are enabled (even if
+  // the SSR seed map was null due to a transient batch read failure or missing examples). Never
+  // runs on practice/undeployed builds or held-back words.
+  const liveOn = live ?? initialAvailability !== null;
+  const isOfferedWord = word !== HOUSE_WORD && (offered ? offered.has(word) : initialAvailability !== null && word in initialAvailability);
+  const { availability: wordStatus, loading: statusLoading } = useWordAvailability(isOfferedWord ? word : null, {
+    initial: initialAvailability,
+    enabled: liveOn && isOfferedWord,
+  });
+  const playHref = word === HOUSE_WORD ? "/play" : wordPlayPath(word);
+  const unit = NETWORK.isTestnet ? "test $WORD" : "$WORD";
+  const ctaLabel =
+    wordStatus?.state === "unclaimed"
+      ? `Claim ${word}`
+      : wordStatus?.state === "owned" && wordStatus.salePriceWord !== null
+        ? `See ${word} on the Market`
+        : "Get your free letters";
   const pickWord = (next: string) => {
     setQuery(next);
     setWord(next);
@@ -352,14 +384,56 @@ export function LandingCardPlayground({ initial, quick: quickFromPage }: { initi
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/15 pt-4">
-          <span className="text-xs text-ink/70">Like how {word} looks?</span>
+          <div className="min-w-0 flex-1 text-xs leading-snug text-ink/70" aria-live="polite">
+            {wordStatus?.state === "unclaimed" ? (
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full border-[1.25px] border-teal-ink/40 bg-wash-teal px-2 py-0.5 font-medium text-teal-ink">
+                  Unclaimed
+                </span>
+                <span>Nobody owns {word} yet.</span>
+              </span>
+            ) : wordStatus?.state === "owned" && wordStatus.salePriceWord !== null ? (
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full border-[1.25px] border-gold-deep/40 bg-wash-gold px-2 py-0.5 font-medium text-gold-ink">
+                  For sale
+                </span>
+                <span>
+                  Listed by{" "}
+                  <Link href={`/c/${encodeURIComponent(wordStatus.collectorSlug)}`} className="font-medium text-ink underline hover:text-candy">
+                    {wordStatus.ownerLabel}
+                  </Link>{" "}
+                  for <span className="fact text-ink">{fmtWord(wordStatus.salePriceWord)}</span> {unit}.
+                </span>
+              </span>
+            ) : wordStatus?.state === "owned" ? (
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full border-[1.25px] border-ink/25 bg-card px-2 py-0.5 font-medium text-ink/70">
+                  Owned
+                </span>
+                <span>
+                  Held by{" "}
+                  <Link href={`/c/${encodeURIComponent(wordStatus.collectorSlug)}`} className="font-medium text-ink underline hover:text-candy">
+                    {wordStatus.ownerLabel}
+                  </Link>
+                  {" · "}
+                  <Link href={`/s/${word}`} className="font-medium text-teal-ink underline hover:text-candy">
+                    View card
+                  </Link>
+                </span>
+              </span>
+            ) : statusLoading ? (
+              <span>Checking {word}…</span>
+            ) : (
+              <span>Like how {word} looks?</span>
+            )}
+          </div>
           {!PRELAUNCH && (
             <Link
-              href="/play"
+              href={playHref}
               prefetch={false}
-              className="press inline-flex select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-2 font-display text-sm font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714]"
+              className="press inline-flex shrink-0 select-none items-center justify-center gap-2 rounded-xl border-[3px] border-ink bg-candy-deep px-4 py-2 font-display text-sm font-extrabold text-paper [--sh:3px] [box-shadow:3px_3px_0_#1b1714]"
             >
-              Get your free letters
+              {ctaLabel}
               <ArrowRight weight="bold" size={16} aria-hidden />
             </Link>
           )}
