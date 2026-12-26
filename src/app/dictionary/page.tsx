@@ -164,7 +164,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
     <div className="min-h-[100dvh] bg-paper text-ink">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(dictionaryJsonLd({ totalOffered, totalOwned })) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(dictionaryJsonLd({ totalOffered, totalOwned: owners ? totalOwned : null })) }}
       />
       <Header />
       <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">

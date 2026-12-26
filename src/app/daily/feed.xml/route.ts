@@ -24,15 +24,24 @@ export async function GET() {
     return new Response(buildDailyRssXml([]), {
       headers: {
         "Content-Type": "application/rss+xml; charset=utf-8",
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
+        "Cache-Control": "no-store",
       },
     });
   }
 
   const [world, collab] = await Promise.all([worldSoon(6_000).catch(() => null), collabSoon()]);
+  if (!world?.body.live || !world.body.draws) {
+    return new Response("Daily archive temporarily unavailable", {
+      status: 503,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   const tierOf = tierFn(collab);
-  const draws = world?.body.live ? (world.body.draws ?? []) : [];
-  const profiles = world?.body.profiles ?? {};
+  const draws = world.body.draws;
+  const profiles = world.body.profiles ?? {};
 
   const xml = buildDailyRssXml(
     draws.map((d) => {

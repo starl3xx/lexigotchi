@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { clientIp } from "@/lib/auth/clientIp";
-import { COINBASE_FUND_FALLBACK_URL, ONRAMP_ASSETS, createOnrampSession, onrampConfigured, type OnrampAsset } from "@/lib/onramp";
+import {
+  COINBASE_FUND_FALLBACK_URL,
+  ONRAMP_ASSETS,
+  coinbaseFundFallbackUrl,
+  createOnrampSession,
+  onrampConfigured,
+  type OnrampAsset,
+} from "@/lib/onramp";
 import { allow } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
@@ -46,11 +53,12 @@ export async function POST(req: Request) {
 
   const rawAsset = typeof body?.asset === "string" ? body.asset.toUpperCase() : "USDC";
   const asset: OnrampAsset = VALID_ASSETS.has(rawAsset) ? (rawAsset as OnrampAsset) : "USDC";
+  const fallbackUrl = coinbaseFundFallbackUrl(asset);
   const presetUsd = typeof body?.presetUsd === "number" && Number.isFinite(body.presetUsd) ? body.presetUsd : undefined;
 
   if (!onrampConfigured()) {
     return NextResponse.json(
-      { ok: false, configured: false, error: "not_configured", fallbackUrl: COINBASE_FUND_FALLBACK_URL },
+      { ok: false, configured: false, error: "not_configured", fallbackUrl },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -58,7 +66,7 @@ export async function POST(req: Request) {
   const res = await createOnrampSession({ address, asset, presetUsd, clientIp: ip });
   if (!res.ok) {
     return NextResponse.json(
-      { ok: false, error: res.error, fallbackUrl: COINBASE_FUND_FALLBACK_URL },
+      { ok: false, error: res.error, fallbackUrl },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }

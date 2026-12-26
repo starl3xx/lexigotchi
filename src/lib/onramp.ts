@@ -11,13 +11,23 @@ import { isAddress } from "viem";
 import { SITE_URL } from "./site";
 import {
   COINBASE_FUND_FALLBACK_URL,
+  COINBASE_FUND_FALLBACK_URLS,
   ONRAMP_ASSETS,
   ONRAMP_PRESET_USD,
+  coinbaseFundFallbackUrl,
   isAllowedOnrampUrl,
   type OnrampAsset,
 } from "./onrampConstants";
 
-export { COINBASE_FUND_FALLBACK_URL, ONRAMP_ASSETS, ONRAMP_PRESET_USD, isAllowedOnrampUrl, type OnrampAsset };
+export {
+  COINBASE_FUND_FALLBACK_URL,
+  COINBASE_FUND_FALLBACK_URLS,
+  ONRAMP_ASSETS,
+  ONRAMP_PRESET_USD,
+  coinbaseFundFallbackUrl,
+  isAllowedOnrampUrl,
+  type OnrampAsset,
+};
 export const ONRAMP_HOST = "api.cdp.coinbase.com";
 export const ONRAMP_PATH = "/platform/v2/onramp/sessions";
 

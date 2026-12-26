@@ -40,6 +40,7 @@ const EK = W / ENV.w;
 const ENV_H = ENV.h * EK;
 const STRIP_H = STRIP.h * EK;
 const TEAR_Y = ENV.tear * EK;
+const STAGE_H = ENV_H + 22;
 
 type Phase = "sealed" | "tearing" | "opened";
 
@@ -99,9 +100,25 @@ export function DemoEnvelope() {
   const [shown, setShown] = useState(0);
   const [packCount, setPackCount] = useState(0);
   const [dragPct, setDragPct] = useState(0);
+  const [scale, setScale] = useState(1);
+  const fitRef = useRef<HTMLDivElement | null>(null);
   const dragStart = useRef<{ id: number; x: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   const tornRef = useRef(false);
   const timers = useRef<number[]>([]);
+
+  useEffect(() => {
+    const el = fitRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientWidth > 0) setScale(Math.min(1, el.clientWidth / W));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [phase]);
 
   const art = useMemo(() => ART(), []);
   const win = useMemo(() => envWindow(PACK_DRAWS), []);
@@ -152,20 +169,24 @@ export function DemoEnvelope() {
   };
 
   const onStripDown = (e: RPointerEvent<HTMLButtonElement>) => {
-    if (phase !== "sealed") return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    if (tornRef.current) return;
+    suppressClickRef.current = false;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     dragStart.current = { id: e.pointerId, x: e.clientX, moved: false };
   };
 
+  const dragDistancePx = Math.max(1, W * scale * 0.55);
+
   const onStripMove = (e: RPointerEvent<HTMLButtonElement>) => {
     const start = dragStart.current;
-    if (!start || start.id !== e.pointerId || phase !== "sealed") return;
+    if (!start || start.id !== e.pointerId || tornRef.current) return;
     const dx = Math.max(0, e.clientX - start.x);
     if (dx > 6) start.moved = true;
-    const pct = Math.min(1, dx / (W * 0.55));
+    const pct = Math.min(1, dx / dragDistancePx);
     setDragPct(pct);
     if (pct >= 0.72) {
       dragStart.current = null;
+      suppressClickRef.current = true;
       tear();
     }
   };
@@ -174,12 +195,30 @@ export function DemoEnvelope() {
     const start = dragStart.current;
     if (!start || start.id !== e.pointerId) return;
     dragStart.current = null;
-    if (phase !== "sealed") return;
-    if (!start.moved || dragPct >= 0.45) {
+    if (tornRef.current) return;
+    const livePct = Math.min(1, Math.max(0, e.clientX - start.x) / dragDistancePx);
+    if (!start.moved || livePct >= 0.45) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
       tear();
     } else {
+      // Cancelled pull: snap back and suppress only the immediate follow-up click event.
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
       setDragPct(0);
     }
+  };
+
+  const onStripClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    tear();
   };
 
   const rarest = pulls.length > 0 ? pulls[pulls.length - 1] : null;
@@ -190,9 +229,18 @@ export function DemoEnvelope() {
     <div className="cel mt-8 rounded-3xl bg-card p-6 sm:p-8">
       <div className="grid items-center gap-8 lg:grid-cols-[340px_1fr]">
         {/* Envelope / Opened letter stage */}
-        <div className="flex flex-col items-center">
+        <div ref={fitRef} className="flex min-w-0 w-full flex-col items-center overflow-hidden">
           {phase === "sealed" ? (
-            <div className="relative" style={{ width: W, height: ENV_H + 8 }}>
+            <div className="relative shrink-0" style={{ width: Math.round(W * scale), height: Math.round(STAGE_H * scale) }}>
+            <div
+              className="relative"
+              style={{
+                width: W,
+                height: STAGE_H,
+                transform: scale < 1 ? `scale(${scale})` : undefined,
+                transformOrigin: "top left",
+              }}
+            >
               <Pic src={art.back} w={W} style={{ left: 0, top: 0 }} className="mail-piece" />
               {/* Blinking eyes waiting inside the window */}
               {Array.from({ length: PACK_DRAWS }, (_, i) => (
@@ -258,7 +306,7 @@ export function DemoEnvelope() {
               <button
                 type="button"
                 aria-label="Pull red strip to tear open sample pack"
-                onClick={tear}
+                onClick={onStripClick}
                 onPointerDown={onStripDown}
                 onPointerMove={onStripMove}
                 onPointerUp={onStripUp}
@@ -287,6 +335,7 @@ export function DemoEnvelope() {
               >
                 Drag or tap the red strip to tear
               </span>
+            </div>
             </div>
           ) : (
             <div className="w-full max-w-[360px] py-3">

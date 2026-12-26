@@ -101,7 +101,7 @@ export default async function DailyArchivePage() {
     <div className="min-h-[100dvh] bg-paper text-ink">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(dailyArchiveJsonLd({ drawCount: draws?.length ?? 0 })) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(dailyArchiveJsonLd({ drawCount: draws ? draws.length : null })) }}
       />
       <header className="sticky top-0 z-30 border-b-2 border-ink/15 bg-paper">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">

@@ -13,7 +13,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { WORDS } from "@/lib/dictionary";
 import { HELD_DAY, HELD_DAY_SHORT } from "@/lib/sets/copy";
 import { buildDailyRssXml, buildLlmsTxt, dailyArchiveJsonLd, dictionaryJsonLd } from "@/lib/seo";
-import { buildCdpJwt, COINBASE_FUND_FALLBACK_URL, isAllowedOnrampUrl } from "@/lib/onramp";
+import {
+  buildCdpJwt,
+  COINBASE_FUND_FALLBACK_URL,
+  coinbaseFundFallbackUrl,
+  isAllowedOnrampUrl,
+} from "@/lib/onramp";
 import { DemoEnvelope, drawDemoPack } from "@/components/landing/DemoEnvelope";
 
 window.matchMedia = ((q: string) => ({
@@ -110,12 +115,23 @@ describe("DemoEnvelope zero-wallet pack trial", () => {
     expect(pulls.every((p) => /^[a-z]$/.test(p.char))).toBe(true);
   });
 
-  it("starts sealed, reveals 5 letters on tap, and resets cleanly", () => {
+  it("starts sealed, stays sealed on a short cancelled drag, tears past threshold, and resets cleanly", () => {
     render(<DemoEnvelope />);
+    const stripBtn = screen.getByRole("button", { name: "Pull red strip to tear open sample pack" });
     const tearBtn = screen.getByRole("button", { name: "Tear open sample pack" });
     expect(tearBtn).toBeTruthy();
 
-    fireEvent.click(tearBtn);
+    // Short cancelled drag (20px < 45% threshold) followed by browser click MUST stay sealed
+    fireEvent.pointerDown(stripBtn, { pointerId: 1, clientX: 0 });
+    fireEvent.pointerMove(stripBtn, { pointerId: 1, clientX: 20 });
+    fireEvent.pointerUp(stripBtn, { pointerId: 1, clientX: 20 });
+    fireEvent.click(stripBtn);
+    expect(screen.queryByText(/Rarest pull:/)).toBeNull();
+
+    // Drag past 45% threshold tears cleanly using live pointer delta (even without prior render commit)
+    fireEvent.pointerDown(stripBtn, { pointerId: 2, clientX: 0 });
+    fireEvent.pointerMove(stripBtn, { pointerId: 2, clientX: 100 });
+    fireEvent.pointerUp(stripBtn, { pointerId: 2, clientX: 100 });
     expect(screen.getByText(/Rarest pull:/)).toBeTruthy();
     expect(screen.getByText(/Now pull your real five free letters/)).toBeTruthy();
     const againBtn = screen.getByRole("button", { name: "Tear another sample" });
@@ -135,14 +151,18 @@ describe("SEO, JSON-LD, RSS, and /llms.txt", () => {
     expect(body).not.toMatch(/\b(NFT|yield|fed|snack)\b/i);
   });
 
-  it("builds valid CollectionPage JSON-LD for /dictionary and /daily", () => {
-    const dict = dictionaryJsonLd({ totalOffered: 4060, totalOwned: 120 });
-    expect(dict["@graph"][0]["@type"]).toBe("CollectionPage");
-    expect(dict["@graph"][1]["@type"]).toBe("BreadcrumbList");
+  it("builds valid CollectionPage JSON-LD for /dictionary and /daily without fabricating zero counts when unknown", () => {
+    const dictKnown = dictionaryJsonLd({ totalOffered: 4060, totalOwned: 120 });
+    expect(dictKnown["@graph"][0]["@type"]).toBe("CollectionPage");
+    expect((dictKnown["@graph"][0] as { description: string }).description).toContain("120 currently owned");
+    const dictUnknown = dictionaryJsonLd({ totalOffered: 4060, totalOwned: null });
+    expect((dictUnknown["@graph"][0] as { description: string }).description).not.toContain("0 currently owned");
 
-    const daily = dailyArchiveJsonLd({ drawCount: 14 });
-    expect(daily["@graph"][0]["@type"]).toBe("CollectionPage");
-    expect(daily["@graph"][1]["@type"]).toBe("BreadcrumbList");
+    const dailyKnown = dailyArchiveJsonLd({ drawCount: 14 });
+    expect(dailyKnown["@graph"][0]["@type"]).toBe("CollectionPage");
+    expect((dailyKnown["@graph"][0] as { description: string }).description).toContain("Archive of 14");
+    const dailyUnknown = dailyArchiveJsonLd({ drawCount: null });
+    expect((dailyUnknown["@graph"][0] as { description: string }).description).not.toContain("Archive of 0");
   });
 
   it("builds valid RSS 2.0 XML, escapes special chars, and never leaks held words", () => {
@@ -174,7 +194,8 @@ describe("SEO, JSON-LD, RSS, and /llms.txt", () => {
     expect(xml).toContain("A &amp; B &lt;player&gt;");
     expect(xml).toContain("https://lexigotchi.fun/s/CRANE");
     expect(xml).not.toContain("SECRET");
-    expect(xml).toContain("part of an upcoming themed set");
+    expect(xml).not.toContain("Today’s secret word");
+    expect(xml).toContain("The secret word for 2026-12-22 is part of an upcoming themed set.");
     expect(xml).toContain("That day’s secret word couldn’t be read.");
   });
 });
@@ -235,14 +256,16 @@ describe("Coinbase CDP Onramp JWT & API route", () => {
     );
     expect(badAddr.status).toBe(400);
 
-    const unconf = await onrampPost(
+    const unconfEth = await onrampPost(
       new Request("http://localhost/api/onramp/session", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ address: "0x00000000000000000000000000000000000000aa", asset: "USDC" }),
+        body: JSON.stringify({ address: "0x00000000000000000000000000000000000000aa", asset: "ETH" }),
       }),
     );
-    expect(unconf.status).toBe(503);
+    expect(unconfEth.status).toBe(503);
+    expect((await unconfEth.json()).fallbackUrl).toBe(coinbaseFundFallbackUrl("ETH"));
+    expect(coinbaseFundFallbackUrl("ETH")).not.toBe(coinbaseFundFallbackUrl("USDC"));
 
     // Configured happy path with mocked CDP response
     const ed = generateKeyPairSync("ed25519");
@@ -285,6 +308,7 @@ describe("SSR /dictionary, /daily, /daily/feed.xml, and /sitemap.xml", () => {
     expect(htmlSearch).toContain("No offered words match those filters.");
     expect(htmlSearch).not.toContain(`/s/${heldWord}`);
     expect(htmlSearch).not.toContain("Unclaimed right now");
+    expect(htmlSearch).not.toContain("0 currently owned");
 
     const htmlLetter = renderToStaticMarkup(
       await DictionaryPage({ searchParams: Promise.resolve({ letter: heldWord[0] }) }),
@@ -326,6 +350,12 @@ describe("SSR /dictionary, /daily, /daily/feed.xml, and /sitemap.xml", () => {
     expect(xml).toContain("CRANE");
     expect(xml).toContain("part of an upcoming themed set");
     expect(HELD_DAY.length).toBeGreaterThan(0);
+
+    // Failed world read returns 503 with Cache-Control: no-store instead of caching an empty RSS feed
+    hoisted.world = null;
+    const failedFeed = await dailyFeedGet();
+    expect(failedFeed.status).toBe(503);
+    expect(failedFeed.headers.get("cache-control")).toBe("no-store");
   });
 
   it("/sitemap.xml lists /dictionary, /daily, claimed /s/ words, and active /c/ collector accounts", async () => {

@@ -224,8 +224,12 @@ export function wordShareJsonLd(opts: {
 }
 
 /** Schema.org `CollectionPage` + `BreadcrumbList` JSON-LD for the public SSR `/dictionary` explorer. */
-export function dictionaryJsonLd(opts: { totalOffered: number; totalOwned: number }) {
+export function dictionaryJsonLd(opts: { totalOffered: number; totalOwned: number | null }) {
   const url = `${SITE_URL}/dictionary`;
+  const description =
+    opts.totalOwned !== null
+      ? `Browse ${opts.totalOffered.toLocaleString("en-US")} five-letter words on offer in Lexigotchi on Base (${opts.totalOwned.toLocaleString("en-US")} currently owned, one owner each).`
+      : `Browse ${opts.totalOffered.toLocaleString("en-US")} five-letter words on offer in Lexigotchi on Base, one owner each.`;
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -234,7 +238,7 @@ export function dictionaryJsonLd(opts: { totalOffered: number; totalOwned: numbe
         "@id": `${url}#collection`,
         name: "Lexigotchi Dictionary",
         url,
-        description: `Browse ${opts.totalOffered.toLocaleString("en-US")} five-letter words on offer in Lexigotchi on Base (${opts.totalOwned.toLocaleString("en-US")} currently owned, one owner each).`,
+        description,
         inLanguage: "en",
         isPartOf: { "@id": `${SITE_URL}/#game` },
       },
@@ -250,8 +254,12 @@ export function dictionaryJsonLd(opts: { totalOffered: number; totalOwned: numbe
 }
 
 /** Schema.org `CollectionPage` + `BreadcrumbList` JSON-LD for the public SSR `/daily` archive. */
-export function dailyArchiveJsonLd(opts: { drawCount: number }) {
+export function dailyArchiveJsonLd(opts: { drawCount: number | null }) {
   const url = `${SITE_URL}/daily`;
+  const description =
+    opts.drawCount !== null
+      ? `Archive of ${opts.drawCount.toLocaleString("en-US")} daily secret words revealed on Base in Lexigotchi, with jackpot winners and rollover pots.`
+      : "Archive of daily secret words revealed on Base in Lexigotchi, with jackpot winners and rollover pots.";
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -260,7 +268,7 @@ export function dailyArchiveJsonLd(opts: { drawCount: number }) {
         "@id": `${url}#archive`,
         name: "Lexigotchi Daily Secret Word & Jackpot Archive",
         url,
-        description: `Archive of ${opts.drawCount.toLocaleString("en-US")} daily secret words revealed on Base in Lexigotchi, with jackpot winners and rollover pots.`,
+        description,
         inLanguage: "en",
         isPartOf: { "@id": `${SITE_URL}/#game` },
       },
@@ -317,7 +325,7 @@ export function buildDailyRssXml(entries: readonly DailyRssEntry[]): string {
           : `${isoDate}: ${e.word}${e.tier ? ` (${e.tier})` : ""}`;
       const link = held || unread ? channelUrl : `${SITE_URL}/s/${e.word}`;
       const description = held
-        ? `Today’s secret word is part of an upcoming themed set.${e.rolledText ? ` ${e.rolledText} ${e.unit} rolled over to the next day.` : ""}`
+        ? `The secret word for ${isoDate} is part of an upcoming themed set.${e.rolledText ? ` ${e.rolledText} ${e.unit} rolled over to the next day.` : ""}`
         : unread
           ? `That day’s secret word couldn’t be read.${e.rolledText ? ` ${e.rolledText} ${e.unit} rolled over to the next day.` : ""}`
           : e.winnerLabel

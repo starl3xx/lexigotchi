@@ -7,7 +7,7 @@
  * Safari and mobile browsers never block the checkout popup.
  */
 import { useState } from "react";
-import { COINBASE_FUND_FALLBACK_URL, isAllowedOnrampUrl, type OnrampAsset } from "@/lib/onrampConstants";
+import { coinbaseFundFallbackUrl, isAllowedOnrampUrl, type OnrampAsset } from "@/lib/onrampConstants";
 import { hostAnswered } from "@/lib/miniAppHost";
 import { Button } from "./primitives";
 import { CircleNotch } from "./ui/icons";
@@ -32,11 +32,12 @@ export function FundBaseButton({
   const [busy, setBusy] = useState(false);
 
   const onrampOn = process.env.NEXT_PUBLIC_ONRAMP_ENABLED === "1";
+  const fallbackUrl = coinbaseFundFallbackUrl(asset);
 
   const onFund = async () => {
     if (busy) return;
     if (!onrampOn || !address) {
-      void openUrl(COINBASE_FUND_FALLBACK_URL);
+      void openUrl(fallbackUrl);
       return;
     }
 
@@ -55,12 +56,10 @@ export function FundBaseButton({
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; url?: string; fallbackUrl?: string } | null;
       const target =
-        data?.ok && typeof data.url === "string" && isAllowedOnrampUrl(data.url)
-          ? data.url
-          : COINBASE_FUND_FALLBACK_URL;
+        data?.ok && typeof data.url === "string" && isAllowedOnrampUrl(data.url) ? data.url : fallbackUrl;
 
-      if (target === COINBASE_FUND_FALLBACK_URL && !data?.ok) {
-        g.toast("Opening Coinbase to add funds on Base", "info");
+      if (target === fallbackUrl && !data?.ok) {
+        g.toast(`Opening Coinbase to add ${asset} on Base`, "info");
       }
 
       if (popup && !popup.closed) {
@@ -70,9 +69,9 @@ export function FundBaseButton({
       }
     } catch {
       if (popup && !popup.closed) {
-        popup.location.replace(COINBASE_FUND_FALLBACK_URL);
+        popup.location.replace(fallbackUrl);
       } else {
-        void openUrl(COINBASE_FUND_FALLBACK_URL);
+        void openUrl(fallbackUrl);
       }
     } finally {
       setBusy(false);
