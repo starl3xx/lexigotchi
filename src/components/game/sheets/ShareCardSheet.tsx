@@ -11,6 +11,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { Button, Sheet } from "../primitives";
+import { Tick } from "../controls";
 import { WordmarkMedallion } from "../WordmarkMedallion";
 import { SceneFrame } from "../../scenes/SceneFrame";
 import { Lockup } from "../../brand/Lockup";
@@ -190,6 +191,7 @@ function ScaledCollectorPreview({
                 tier={card.tier}
                 number={card.number}
                 gild={card.prestigeLevel as Gild}
+                watch
               />
             </div>
           );
@@ -538,13 +540,11 @@ export function ShareCardSheet() {
                   className="flex cursor-pointer items-center justify-between gap-2 text-xs text-ink"
                 >
                   <span>{label}</span>
-                  <input
-                    type="checkbox"
+                  <Tick
                     checked={draft[key]}
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, [key]: e.target.checked }))
                     }
-                    className="h-4 w-4 cursor-pointer accent-teal"
                   />
                 </label>
               ))}
