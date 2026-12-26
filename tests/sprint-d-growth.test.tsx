@@ -205,6 +205,21 @@ describe("Track 1 · Retention email engine", () => {
     );
     expect(failed).toEqual({ winbackSent: 0, activationSent: 0, skipped: 0 });
     expect(marks.size).toBe(0);
+
+    // Throwing letterCountOf during activation also releases the mark cleanly
+    marks.clear();
+    const threw = await sendRetentionEmails(
+      makeDeps({
+        words: [],
+        letterCountOf: async () => {
+          throw new Error("rpc timeout");
+        },
+      }),
+      20_813,
+      nowMs,
+    );
+    expect(threw).toEqual({ winbackSent: 0, activationSent: 0, skipped: 0 });
+    expect(marks.size).toBe(0);
   });
 });
 

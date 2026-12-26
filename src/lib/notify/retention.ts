@@ -118,13 +118,17 @@ export async function sendRetentionEmails(
           out.skipped++;
           continue;
         }
-        const letters = await deps.letterCountOf(wallets);
-        const msg = nudgeFirstWord({ letterCount: letters }, day);
-        const ok = await deps
-          .send(r.email, account, msg.note, msg.facts, `activation-${account}-v1`)
-          .catch(() => false);
-        if (ok) out.activationSent++;
-        else await deps.releaseActivation(account);
+        let ok = false;
+        try {
+          const letters = await deps.letterCountOf(wallets);
+          const msg = nudgeFirstWord({ letterCount: letters }, day);
+          ok = await deps
+            .send(r.email, account, msg.note, msg.facts, `activation-${account}-v1`)
+            .catch(() => false);
+          if (ok) out.activationSent++;
+        } finally {
+          if (!ok) await deps.releaseActivation(account);
+        }
       }
     } catch (err) {
       log(`retention: one player failed: ${String((err as Error)?.message ?? err).slice(0, 120)}`);

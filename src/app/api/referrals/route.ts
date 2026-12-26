@@ -104,8 +104,17 @@ export async function POST(req: Request) {
   }
   if (!referrerAccount) return json({ ok: false, error: "unknown_referrer" }, 404);
 
-  const canonicalRef = referrerAccount.toLowerCase();
-  if (auth.wallets.some((w) => w.toLowerCase() === canonicalRef)) {
+  // Canonicalize the referrer through wallet_links too: for a bare 0x slug, resolveCollectorSlug
+  // returns that wallet directly, so a secondary linked wallet must still resolve to its canonical
+  // account before self-referral, cycle, and attribution checks run.
+  let canonicalRef: string;
+  try {
+    ({ account: canonicalRef } = await accountWalletsStrict(referrerAccount));
+  } catch {
+    return json({ ok: false, error: "unavailable" }, 503);
+  }
+  canonicalRef = canonicalRef.toLowerCase();
+  if (canonicalRef === auth.account.toLowerCase() || auth.wallets.some((w) => w.toLowerCase() === canonicalRef)) {
     return json({ ok: false, error: "self_referral" }, 400);
   }
 

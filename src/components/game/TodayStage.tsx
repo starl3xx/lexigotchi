@@ -101,7 +101,8 @@ export function TodayStage() {
   // Every word Feed all would feed (yours and the ones you care for), whichever word is on stage.
   const toFeed = state.status === "ready" ? wordsToFeed(state.words) : [];
   const stakedWords = state.status === "ready" ? state.words.filter((w) => w.staked && w.mine) : [];
-  const allAwakeToday = stakedWords.length > 0 && toFeed.length === 0;
+  const myStakedToFeed = wordsToFeed(stakedWords);
+  const allAwakeToday = stakedWords.length > 0 && myStakedToFeed.length === 0;
   const collector = usePlayerCollector(allAwakeToday ? address : undefined);
   const wakeStreak = collector.data?.stats.streak ?? 0;
   const wakeSlug =
