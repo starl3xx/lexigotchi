@@ -378,7 +378,7 @@ export default async function DictionaryPage({ searchParams }: { searchParams: P
                       <span className="text-ink/70">One of one</span>
                     )}
                     <div className="flex items-center gap-2.5">
-                      <Link href={`/s/${w}`} className="font-medium text-ink/70 underline decoration-ink/30 underline-offset-2 hover:text-ink">
+                      <Link href={`/s/${w}`} className="font-medium text-ink/70 underline underline-offset-2 hover:text-ink">
                         Card
                       </Link>
                       {!PRELAUNCH && (

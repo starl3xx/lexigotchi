@@ -164,6 +164,26 @@ export function codeEmail(to: string, code: string): EmailMessage {
   };
 }
 
+/** Double opt-in confirmation email for the pre-wallet collab-drop waitlist on the homepage. */
+export function waitlistConfirmEmail(to: string, confirmUrl: string, unsubUrl: string): EmailMessage {
+  const lead =
+    "Click below to confirm your email. We’ll write when the Clanker and Doodles collab word sets unlock on Base. Nothing else, and one click unsubscribes you anytime.";
+  const body = `${paragraph(lead)}${button(confirmUrl, "Confirm collab alerts")}`;
+  const footer = `This link works for 48 hours. If you didn’t ask for collab drop alerts on lexigotchi.fun, ignore this email and nothing is saved. You can also ${footLink(unsubUrl, "unsubscribe")} anytime.`;
+  return {
+    to,
+    subject: "Confirm your Lexigotchi collab drop alerts",
+    html: layout({
+      title: "Confirm collab drop alerts",
+      preview: "Confirm to hear when the Clanker and Doodles collab word sets unlock on Base.",
+      body,
+      footer,
+    }),
+    text: `Confirm collab drop alerts\n\n${lead}\n\nConfirm here (valid for 48 hours): ${confirmUrl}\n\nIf you didn’t ask for this, ignore this email and nothing is saved.\nUnsubscribe: ${unsubUrl}`,
+    headers: { "List-Unsubscribe": `<${unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
+}
+
 /**
  * A reminder, from the same { title, body } the Farcaster and browser channels send. `facts` are a
  * receipt's ledger (what sold, for how much), shown as the card's back shows its facts. Its button

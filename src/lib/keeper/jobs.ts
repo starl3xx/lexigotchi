@@ -62,6 +62,7 @@ import { notifyPlayers } from "@/lib/notify/players";
 import { claimMark, claimMarkEvery, releaseMark } from "@/lib/db/reminderMarks";
 import { tellByTelegram, telegramRemindersOn } from "@/lib/notify/telegram";
 import { sendDigests, weekEarned, weekSold, wordsNeedingCare } from "@/lib/notify/digest";
+import { sendRetentionEmails, WINBACK_COOLDOWN_SECONDS } from "@/lib/notify/retention";
 import { loadShares } from "@/lib/rewards/load";
 import { salesBySellers } from "@/lib/db/market";
 import { lettersLessListed, readLetterBook } from "@/lib/market/letterBoard";
@@ -594,6 +595,7 @@ export function createKeeper(opts: { dry: boolean }) {
       await notifyWishes();
       await notifyDeals();
       await notifyDigest();
+      await notifyRetention();
     }
   }
 
@@ -648,6 +650,53 @@ export function createKeeper(opts: { dry: boolean }) {
       console.log(`digest: week ${period}: ${res.sent} sent, ${res.empty} with nothing to say, ${res.skipped} sent before`);
     } catch (err) {
       console.error("digest: the weekly email failed:", String((err as Error)?.message ?? err).slice(0, 200));
+    }
+  }
+
+  /**
+   * Retention email pass (lib/notify/retention.ts): gentle rate-capped win-back for words asleep
+   * 7+ days (at most once every 21 days) and one-time activation nudge for confirmed-email players
+   * holding zero words 3+ days after verifying. Never throws.
+   */
+  async function notifyRetention() {
+    try {
+      if (!emailEnabled()) return;
+      const prefs = await loadPrefs();
+      if (!prefs.known) return void console.log("retention: the choices couldn't be read, nothing sent");
+      const [links, words, chainSec] = await Promise.all([loadLinkMap(), scanAllWords(), readChainTime()]);
+      const day = Math.floor(chainSec / 86_400);
+      const res = await sendRetentionEmails(
+        {
+          recipients: async () => {
+            const all = await emailRecipients();
+            return all.filter((r) => links.accountOf(r.address).toLowerCase() === r.address.toLowerCase());
+          },
+          walletsOf: links.walletsOf,
+          words,
+          letterCountOf: async (wallets) => {
+            const balances = await readWalletBalances(wallets as `0x${string}`[]);
+            return Object.values(balances).reduce(
+              (sum, b) => sum + b.letters.reduce((s, n) => s + n, 0),
+              0,
+            );
+          },
+          wants: (account, kind) => prefs.wants(account, kind),
+          claimWinback: (account) => claimMarkEvery(account, "winback-asleep", "last", WINBACK_COOLDOWN_SECONDS),
+          releaseWinback: (account) => releaseMark(account, "winback-asleep", "last"),
+          claimActivation: (account) => claimMark(account, "nudge-first-word", "v1"),
+          releaseActivation: (account) => releaseMark(account, "nudge-first-word", "v1"),
+          send: async (to, account, note, facts, id) => {
+            const message = reminderEmail(to, account, note, facts);
+            return !!message && (await sendEmails([message], { idempotency: id })).sent === 1;
+          },
+        },
+        day,
+        chainSec * 1_000,
+        { dry: DRY, log: (line) => console.log(line) },
+      );
+      console.log(`retention: ${res.winbackSent} win-back, ${res.activationSent} activation, ${res.skipped} skipped`);
+    } catch (err) {
+      console.error("retention: pass failed:", String((err as Error)?.message ?? err).slice(0, 200));
     }
   }
 

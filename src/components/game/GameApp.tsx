@@ -63,6 +63,7 @@ import type { GameIconName } from "@/lib/gameIcons";
 import { useAppTheme } from "@/lib/theme";
 import { useWordPrice } from "@/lib/oracle/useWordPrice";
 import { useWalletSighting } from "./useWalletSighting";
+import { useReferralCapture } from "./useReferralCapture";
 import { useVisitCounts } from "./useVisitCounts";
 import { WordStripLive } from "@/components/WordStrip";
 import { CollabLooksProvider } from "./collabLooks";
@@ -152,6 +153,8 @@ export function GameApp() {
   useVisitCounts();
   // Counts this wallet in the operator console's Players tab, once a day (useWalletSighting).
   useWalletSighting();
+  // Attributes a captured ?ref= invite link once the player has a wallet or Farcaster session.
+  useReferralCapture();
   useSoundGestures(); // while sound is on, a tap wakes the browser's sound (lib/sound)
   // Pre-launch campaign: short-circuit the whole game and run the "add the app + share a cast →
   // free pack at launch" splash. Lives here (under <Providers> from play/page.tsx) so the Farcaster

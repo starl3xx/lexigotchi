@@ -427,6 +427,64 @@ export function wordRevealed(draw: { word: string | null; winner: { name: string
   return { title: REVEAL_TITLES[0], body, targetUrl: goUrl("jackpot"), notificationId: `reveal-${day}` };
 }
 
+// ── Retention win-back & first-word activation (email only) ──────────────────────────
+const WINBACK_ASLEEP_TITLES = ["Your words are still napping", "Time to wake your words up"] as const;
+const NUDGE_FIRST_WORD_TITLES = ["Your letters are ready", "Time to spell a word?"] as const;
+
+/**
+ * Gentle win-back for a confirmed-email player whose staked words have been asleep 7+ days.
+ * Rate-capped by `retention.ts` to at most once every 21 days per account.
+ */
+export function winbackAsleep(
+  t: { word: string; words: number; asleepDays: number },
+  day = epochDay(),
+): { note: Notification; facts: [string, string][] } {
+  const word = t.word.toUpperCase();
+  const others = t.words - 1;
+  const days = Math.max(1, Math.floor(t.asleepDays));
+  const body =
+    others <= 0
+      ? `${word} has been asleep for ${days} days. Your first wake each day is free, and waking puts it back in the jackpot.`
+      : `${word} and ${others} more ${others === 1 ? "word" : "words"} have been asleep for ${days} days. Your first wake each day is free.`;
+  const label = others <= 0 ? word : `${word} and ${others} more`;
+  return {
+    note: {
+      title: rotate(WINBACK_ASLEEP_TITLES, day),
+      body,
+      targetUrl: "https://lexigotchi.fun/play",
+      notificationId: `winback-${day}`,
+    },
+    facts: [
+      ["Asleep now", label],
+      ["First wake today", "Free"],
+    ],
+  };
+}
+
+/**
+ * One-time activation nudge for a confirmed-email player who joined 3+ days ago and currently
+ * holds zero words. Sent at most once per account.
+ */
+export function nudgeFirstWord(
+  t: { letterCount: number },
+  day = epochDay(),
+): { note: Notification; facts: [string, string][] } {
+  const n = Math.max(0, Math.floor(t.letterCount));
+  const body =
+    n > 0
+      ? `You have ${n} ${n === 1 ? "letter" : "letters"} waiting in your Collection. Pair five letters to spell a one-of-one word card.`
+      : "Your free starter pack of 5 letters is waiting on Base. Tear it open to collect letters and spell a word.";
+  return {
+    note: {
+      title: rotate(NUDGE_FIRST_WORD_TITLES, day),
+      body,
+      targetUrl: n >= 5 ? goUrl("claim") : "https://lexigotchi.fun/play",
+      notificationId: `nudge-first-word-v1`,
+    },
+    facts: n > 0 ? [["Letters waiting", String(n)]] : [["Starter pack", "5 free letters"]],
+  };
+}
+
 /** Every template pool, for the length guardrail test and the admin console's preview. */
 export const ALL_TITLE_POOLS: Record<string, readonly string[]> = {
   hunger: HUNGER_TITLES,
@@ -437,6 +495,8 @@ export const ALL_TITLE_POOLS: Record<string, readonly string[]> = {
   bounty: BOUNTY_TITLES,
   deal: DEAL_TITLES,
   digest: ["Your week in Lexigotchi"],
+  winbackAsleep: WINBACK_ASLEEP_TITLES,
+  nudgeFirstWord: NUDGE_FIRST_WORD_TITLES,
   pity: PITY_TITLES,
   soldLetter: SOLD_LETTER_TITLES,
   soldWord: SOLD_WORD_TITLES,

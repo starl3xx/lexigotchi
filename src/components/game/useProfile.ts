@@ -70,7 +70,7 @@ export function bustPublicProfile() {
 const publicProfileUrl = (addr: string | null) => `/api/profile/public?address=${addr}${publicBust ? `&t=${publicBust}` : ""}`;
 const storageKey = (a: string) => `lexigotchi:profileSession:${a.toLowerCase()}`;
 
-function readToken(address: string): string | null {
+export function readProfileToken(address: string): string | null {
   try {
     const raw = localStorage.getItem(storageKey(address));
     if (!raw) return null;
@@ -80,6 +80,7 @@ function readToken(address: string): string | null {
     return null;
   }
 }
+const readToken = readProfileToken;
 
 function writeToken(address: string, value: { token: string; expiresAt: number } | null) {
   try {

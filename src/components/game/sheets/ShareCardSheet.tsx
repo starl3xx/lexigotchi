@@ -39,6 +39,7 @@ import { tableDoc } from "@/lib/cardArt/table";
 import {
   DEFAULT_SHARE_CARD_CONFIG,
   MAX_FEATURED_WORDMARKS,
+  WORDMARKS,
   wordmarkLabel,
   type PlayerCollectorResponse,
   type ShareCardConfig,
@@ -290,7 +291,7 @@ export function ShareCardSheet() {
     const words = data?.stats.words ?? 0;
     const rankStr = data?.stats.rank ? ` · Rank #${data.stats.rank}` : "";
     const wmCount = unlockedWms.length;
-    return `${words} ${words === 1 ? "word" : "words"} collected${rankStr} · ${wmCount} / ${data?.wordmarks.length ?? 20} Wordmarks on @lexigotchi`;
+    return `${words} ${words === 1 ? "word" : "words"} collected${rankStr} · ${wmCount} / ${data?.wordmarks.length ?? WORDMARKS.length} Wordmarks on @lexigotchi`;
   }, [data?.stats.words, data?.stats.rank, data?.wordmarks.length, unlockedWms.length]);
 
   const handlePostX = () => {

@@ -52,7 +52,10 @@ export type RateKind =
   | "market-demand"
   | "table-milestone"
   | "bounty-themes"
-  | "onramp";
+  | "onramp"
+  | "waitlist"
+  | "waitlist-email"
+  | "referral";
 
 // Limits are generous: the splash retries verify-cast a few times per share, and players re-tap.
 // `verify-cast` is the Neynar-bound one, so it gets a wider window; the rest just deter abuse.
@@ -190,6 +193,14 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     // Coinbase Onramp session minting, keyed by IP: a player taps once to fund their wallet.
     case "onramp":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "10 m"), prefix: "rl:onramp" });
+    // Pre-wallet collab drop waitlist signups, keyed by IP and by email hash (prevents inbox spam).
+    case "waitlist":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, "10 m"), prefix: "rl:waitlist:ip" });
+    case "waitlist-email":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(3, "10 m"), prefix: "rl:waitlist:email" });
+    // Authenticated referral attribution claims, keyed by IP.
+    case "referral":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(20, "10 m"), prefix: "rl:referral" });
   }
 }
 

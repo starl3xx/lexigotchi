@@ -2,7 +2,7 @@
  * Lexigotchi Wordmarks — catalog, pure evaluation, monotonic ratchet, and Top Words selection.
  *
  * Pure module (zero runtime dependencies, safe on server, client, and in Vitest).
- * All 20 locked Phase 1 Wordmarks live here in canonical display order.
+ * All 21 Wordmarks live here in canonical display order.
  */
 import type { Tier } from "./economy";
 import type { SceneId } from "./scenes";
@@ -35,7 +35,8 @@ export type WordmarkId =
   | "jackpot-winner"
   | "bounty-hunter"
   | "market-maker"
-  | "word-nerd";
+  | "word-nerd"
+  | "town-crier";
 
 export type WordmarkIcon =
   | "curtains"
@@ -57,7 +58,8 @@ export type WordmarkIcon =
   | "pot"
   | "target"
   | "stall"
-  | "venn";
+  | "venn"
+  | "horn";
 
 /** 0 = unearned, 1 = Silver (or one-off unlocked), 2 = Gold (II), 3 = Prismatic (III). */
 export type WordmarkTier = 0 | 1 | 2 | 3;
@@ -79,6 +81,8 @@ export interface WordmarkDef {
 export const WORDMARK_DICTIONARY_SIZE = 4_382;
 /** Distinct starting-letter thresholds for Lexicographer I / II / III. */
 export const LEXICOGRAPHER_THRESHOLDS: readonly [number, number, number] = [5, 10, 18];
+/** Active referred-friend thresholds for Town Crier I / II / III. */
+export const TOWN_CRIER_THRESHOLDS: readonly [number, number, number] = [1, 5, 15];
 
 /** Five rarest letters (0-indexed A=0..Z=25): q=16, x=23, z=25, j=9, k=10. */
 export const GRAIL_LETTER_INDICES: ReadonlySet<number> = new Set([9, 10, 16, 23, 25]);
@@ -267,6 +271,16 @@ export const WORDMARKS: readonly WordmarkDef[] = [
     color: "#2f6fe0",
     description: "Hold an LHAW Wordmark on Base (or linked $WORD sibling game)",
   },
+  {
+    id: "town-crier",
+    name: "Town Crier",
+    category: "$WORD Universe",
+    icon: "horn",
+    color: "#d8463f",
+    description: "Invite 1 / 5 / 15 friends who play Lexigotchi on Base",
+    tiers: TOWN_CRIER_THRESHOLDS,
+    progressUnit: "friends",
+  },
 ] as const;
 
 export const WORDMARK_BY_ID: Readonly<Record<WordmarkId, WordmarkDef>> = Object.fromEntries(
@@ -341,6 +355,8 @@ export interface WordmarkFacts {
   bountyWins: number;
   marketTrades: number;
   hasWordUniverseSibling: boolean;
+  /** Distinct referred canonical accounts that have taken an onchain action on Base. */
+  friendsInvited?: number;
 }
 
 export interface PersistedWordmark {
@@ -379,13 +395,14 @@ function progressForOneOff(
 }
 
 /**
- * Pure evaluator for all 20 Wordmarks. Combines live onchain/DB facts with persisted unlocks
+ * Pure evaluator for all Wordmarks. Combines live onchain/DB facts with persisted unlocks
  * monotonically so earned Wordmarks and achieved tiers never downgrade.
  */
 export function evaluateWordmarks(
   facts: WordmarkFacts,
   persisted: Readonly<Partial<Record<WordmarkId, PersistedWordmark>>> = {},
 ): WordmarkState[] {
+  const friendsInvited = facts.friendsInvited ?? 0;
   const liveTiers: Record<WordmarkId, WordmarkTier> = {
     "opening-night": facts.openingNight ? 1 : 0,
     proofreader: facts.proofreader ? 1 : 0,
@@ -407,6 +424,7 @@ export function evaluateWordmarks(
     "bounty-hunter": facts.bountyWins > 0 ? 1 : 0,
     "market-maker": facts.marketTrades > 0 ? 1 : 0,
     "word-nerd": facts.hasWordUniverseSibling ? 1 : 0,
+    "town-crier": tierForCount(friendsInvited, TOWN_CRIER_THRESHOLDS),
   };
 
   return WORDMARKS.map((def) => {
@@ -423,6 +441,8 @@ export function evaluateWordmarks(
       progress = progressForLeveled(facts.distinctStartLetters, tier, def.tiers, def.progressUnit);
     } else if (def.id === "clockwork" && def.tiers) {
       progress = progressForLeveled(facts.bestWakeStreak, tier, def.tiers, def.progressUnit);
+    } else if (def.id === "town-crier" && def.tiers) {
+      progress = progressForLeveled(friendsInvited, tier, def.tiers, def.progressUnit);
     } else if (def.id === "pangram") {
       progress = progressForOneOff(facts.distinctLettersHeld, unlocked, 26);
     } else if (def.id === "full-spectrum") {
