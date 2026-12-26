@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # practice mode: no chain, no database, no keys
+      # practice mode: no chain (see "Take the chain out" below), no database, no keys
       NEXT_PUBLIC_CHAIN_GAME: "0"
       NEXT_PUBLIC_CHAIN_ID: ""
       NEXT_TELEMETRY_DISABLED: "1"
@@ -58,6 +58,21 @@ jobs:
           npx playwright install --with-deps chromium
           command -v ffprobe >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           google-chrome --version || true
+      # Since the mainnet launch (#637) the registry names live contracts, so a build with no keys
+      # can't tell which words are held back, and every word's card is a 404 (lib/sets/pageHidden:
+      # "can't tell" is never shown). The brake above doesn't change that, and must not. So this
+      # job empties the suite's addresses in its own checkout, as the registry was before the
+      # launch: the game is the practice one, the dictionary is the unsalted one, and nothing is
+      # held. Nothing is committed, and no deployed build does this.
+      - name: Take the chain out
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "config/deployments.json";
+            const reg = JSON.parse(fs.readFileSync(file, "utf8"));
+            for (const key of Object.keys(reg.contracts)) reg.contracts[key] = null;
+            fs.writeFileSync(file, JSON.stringify(reg, null, 2) + "\n");
+          '
       - run: npx next build
       - name: Start the game
         run: |

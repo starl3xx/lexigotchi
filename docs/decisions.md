@@ -7429,6 +7429,12 @@ setter. All small, riding existing suite patterns.
     - **The answer is yes** (run 47563521381, 2026-12-05): on ubuntu-latest with no GPU, Google
       Chrome 158 and Playwright's Chromium 151 each made the 1080p H.264 video (SwiftShader, about
       40 s, 6.0 MB, 180 frames), and its frames were right. #132 puts it on the reveal post.
+    - **Since the mainnet launch (#637, 2026-12-22) the job takes the chain out of its own build**
+      (2026-12-26). With live contracts in the registry and no keys, the build can't tell which
+      words are held back, so every card picture was a 404 (#111: "can't tell" is never shown), and
+      the test failed for every word. The job now empties the suite's addresses in its checkout
+      before it builds, as the registry was before the launch: the practice game, the unsalted
+      dictionary, nothing held. The hiding rule is unchanged, and no deployed build does this.
 
 132. **The daily reveal's post carries the share video** (starl3xx, 2026-12-05: "you can merge
      them and move on to the daily job"; the formats are his to change once the posts are live:
