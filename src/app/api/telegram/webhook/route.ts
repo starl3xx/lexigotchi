@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { showcaseCardUrl } from "@/lib/showcase";
-import { commandOf, sendMessage, sendPhoto, telegramConfigured, webhookSecretMatches, welcomeFor, type TgMessage, type TgUpdate } from "@/lib/telegram";
+import { answerInlineQuery, commandOf, sendMessage, sendPhoto, telegramConfigured, webhookSecretMatches, welcomeFor, type TgInlineQuery, type TgMessage, type TgUpdate } from "@/lib/telegram";
 import { answer, type BotReply } from "@/lib/telegramCommands";
+import { inlineResultsFor } from "@/lib/telegramInline";
 import { fileReport } from "@/lib/telegramReports";
 import { linkFromStart, unlinkFrom } from "@/lib/telegramLink";
 import { afterResponse } from "@/lib/afterResponse";
@@ -44,6 +45,11 @@ export async function POST(req: Request) {
 
   const update = (await req.json().catch(() => null)) as TgUpdate | null;
   const chatId = process.env.TELEGRAM_CHAT_ID!;
+  if (update?.inline_query) {
+    const iq = update.inline_query;
+    if (iq.from && !iq.from.is_bot) afterResponse(() => answerInline(update.update_id, iq));
+    return NextResponse.json({ ok: true });
+  }
   if (update?.message?.migrate_to_chat_id) {
     // A basic group Telegram upgrades to a supergroup gets a new id; greetings stop until the
     // setting follows it.
@@ -53,7 +59,7 @@ export async function POST(req: Request) {
   if (!welcome) {
     const m = update?.message;
     const cmd = commandOf(m);
-    if (m && cmd && commandAllowedIn(m, chatId)) afterResponse(() => answerCommand(update.update_id, m, cmd));
+    if (m && cmd && commandAllowedIn(m)) afterResponse(() => answerCommand(update.update_id, m, cmd, chatId));
     return NextResponse.json({ ok: true });
   }
 
@@ -81,26 +87,33 @@ export async function POST(req: Request) {
 }
 
 /**
- * Commands are answered in THE beta group and in a private chat with the bot, from a person. Not
- * in any other group the bot is added to, and never to a bot (two bots could answer each other
- * for ever). One exception: a group admin who posts anonymously arrives as Telegram's stand-in bot
- * with the group itself as `sender_chat`, and is a person.
+ * Commands are answered in any group or supergroup where the bot has been added, and in a private
+ * chat with the bot, from a real person — never in channels and never to another bot (two bots
+ * could answer each other forever). One exception: a group admin who posts anonymously arrives as
+ * Telegram's stand-in bot with the group itself as `sender_chat`, and is a person.
+ *
+ * Privileged home-group features (member welcomes, player @-tagging on leaderboards, and `/bug`
+ * reports) remain strictly gated to `TELEGRAM_CHAT_ID`.
  */
-function commandAllowedIn(m: TgMessage, chatId: string): boolean {
-  const inGroup = String(m.chat.id) === chatId;
-  const person = Boolean(m.from && !m.from.is_bot) || (inGroup && m.sender_chat?.id === m.chat.id);
-  return person && (inGroup || m.chat.type === "private");
+function commandAllowedIn(m: TgMessage): boolean {
+  const isGroup = m.chat.type === "group" || m.chat.type === "supergroup";
+  const person = Boolean(m.from && !m.from.is_bot) || (isGroup && m.sender_chat?.id === m.chat.id);
+  return person && (isGroup || m.chat.type === "private");
 }
 
 /** What to answer a command with, or null for one that isn't ours to answer. */
-async function replyTo(m: TgMessage, cmd: { name: string; args: string }): Promise<BotReply | null> {
-  // /bug is the one command that keeps what was typed: the words after it, as a report.
-  if (cmd.name === "bug") return { text: await fileReport(m, cmd.args) };
-  if (cmd.name === "unlink") return { text: await unlinkFrom(m) };
+async function replyTo(m: TgMessage, cmd: { name: string; args: string }, homeChatId: string): Promise<BotReply | null> {
+  const isHomeGroup = String(m.chat.id) === homeChatId;
+  const isPrivate = m.chat.type === "private";
+  const isExternalGroup = !isHomeGroup && !isPrivate;
+  // /bug is private to the home group and its members; /unlink and /start stay out of external groups
+  // so they never collide with another bot's commands.
+  if (cmd.name === "bug") return isExternalGroup ? null : { text: await fileReport(m, cmd.args) };
+  if (cmd.name === "unlink") return isExternalGroup ? null : { text: await unlinkFrom(m) };
   // "/start <code>" is a profile's own link (lib/telegramLink); a plain /start is the greeting.
-  const linked = cmd.name === "start" ? await linkFromStart(m, cmd.args) : null;
-  // `inGroup`: THE beta group, the one place a leaderboard may tag a player.
-  return linked ? { text: linked } : answer(cmd, { private: m.chat.type === "private", inGroup: String(m.chat.id) === process.env.TELEGRAM_CHAT_ID });
+  const linked = cmd.name === "start" && !isExternalGroup ? await linkFromStart(m, cmd.args) : null;
+  // `inGroup`: THE home group, the one place a leaderboard may tag a player.
+  return linked ? { text: linked } : answer(cmd, { private: isPrivate, inGroup: isHomeGroup, external: isExternalGroup });
 }
 
 /** How long an update's number is remembered: Telegram gives up on an update long before a day. */
@@ -125,13 +138,15 @@ async function firstTime(updateId: number | undefined): Promise<boolean> {
  * Answer one command, as a reply to the message that asked. Never throws (it runs after the
  * response). Logs the command's NAME on a failure, never its words.
  */
-async function answerCommand(updateId: number | undefined, m: TgMessage, cmd: { name: string; args: string }): Promise<void> {
+async function answerCommand(updateId: number | undefined, m: TgMessage, cmd: { name: string; args: string }, homeChatId: string): Promise<void> {
   try {
     if (!(await firstTime(updateId))) return;
     // One person asking faster than they can read gets no answer, quietly: a "slow down" in the
-    // group for each try would be the flood.
+    // group for each try would be the flood. External groups also share a per-chat bucket.
     if (!(await allow("telegram", m.from?.id ?? m.chat.id))) return;
-    const reply = await replyTo(m, cmd);
+    const isExternalGroup = String(m.chat.id) !== homeChatId && m.chat.type !== "private";
+    if (isExternalGroup && !(await allow("telegram", `chat:${m.chat.id}`))) return;
+    const reply = await replyTo(m, cmd, homeChatId);
     if (!reply) return;
     // The bot's own answer, so its heading's emoji may carry the game's icon (lib/telegramSigns).
     const to = { replyTo: m.message_id, sign: true };
@@ -170,5 +185,23 @@ async function answerCommand(updateId: number | undefined, m: TgMessage, cmd: { 
     }
   } catch (err) {
     console.error(`[telegram] /${cmd.name} failed:`, err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * Answer one Telegram inline query (`@lexigotchi_bot <query>`). Never throws and never logs the
+ * query text. Rate-limited callers get an empty list so Telegram clears its loading spinner cleanly.
+ */
+async function answerInline(updateId: number | undefined, iq: TgInlineQuery): Promise<void> {
+  try {
+    if (!(await firstTime(updateId))) return;
+    if (!(await allow("telegram", iq.from.id))) {
+      await answerInlineQuery(iq.id, [], { cacheTime: 5 }).catch(() => {});
+      return;
+    }
+    const results = await inlineResultsFor(iq.query ?? "");
+    await answerInlineQuery(iq.id, results, { cacheTime: 15 });
+  } catch (err) {
+    console.error("[telegram] inline_query failed:", err instanceof Error ? err.message : err);
   }
 }

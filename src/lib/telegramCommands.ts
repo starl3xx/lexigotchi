@@ -97,8 +97,11 @@ export { shortAddress };
 
 export const COMMANDS: readonly { command: string; description: string }[] = commands;
 
-export function helpText(): string {
-  return ["Here’s what I can do:", ...COMMANDS.filter((c) => c.command !== "help").map((c) => `/${c.command}: ${c.description}`)].join("\n");
+export function helpText(opts: { external?: boolean } = {}): string {
+  const list = COMMANDS.filter((c) => c.command !== "help" && (!opts.external || c.command !== "bug"));
+  const lines = ["Here’s what I can do:", ...list.map((c) => `/${c.command}: ${c.description}`)];
+  if (opts.external) lines.push("", "Play Lexigotchi on Base: lexigotchi.fun/play");
+  return lines.join("\n");
 }
 
 // ── /status ──────────────────────────────────────────────────────────────────────────────────────
@@ -427,16 +430,20 @@ export function cardUrlOf(word: string, held: Pick<HeldWord, "upper" | "level">,
 }
 
 /**
- * The answer to a command, or null for one that isn't ours to answer. In the group an unknown
+ * The answer to a command, or null for one that isn't ours to answer. In a group an unknown
  * command is left alone (it may be another bot's), and so is `/start`; in a private chat `/start`
- * is the greeting and an unknown command gets the list. `inGroup` is true only for THE beta group
- * (the webhook answers in no other group): the one place a leaderboard may tag anyone.
+ * is the greeting and an unknown command gets the list. `inGroup` is true ONLY for the home
+ * Lexigotchi group (`TELEGRAM_CHAT_ID`): the one place a leaderboard may tag anyone. `external`
+ * is true for any other group where someone added the bot.
  */
-export async function answer(cmd: { name: string; args: string }, where: { private: boolean; inGroup?: boolean }): Promise<BotReply | null> {
+export async function answer(
+  cmd: { name: string; args: string },
+  where: { private: boolean; inGroup?: boolean; external?: boolean },
+): Promise<BotReply | null> {
   const now = Math.floor(Date.now() / 1000);
   switch (cmd.name) {
     case "help":
-      return { text: helpText() };
+      return { text: helpText({ external: where.external }) };
     case "start":
       return where.private ? { text: `HEYOO! I’m the Lexigotchi bot.\n\n${helpText()}` } : null;
     case "status":

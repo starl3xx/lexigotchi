@@ -992,8 +992,9 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       // called once the send has gone out: a caller that must tell "nothing was sent" from "sent,
       // not seen yet" (a wake) can, since both end as false
       sent?: () => void,
+      opts?: { sponsored?: boolean },
     ) => {
-      if (!(await run(label, build, { settles: true }))) return false;
+      if (!(await run(label, build, { settles: true, sponsored: opts?.sponsored }))) return false;
       sent?.();
       let last: BagWord[] = [];
       const seen = await readUntil(
@@ -2017,9 +2018,9 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
             // revealed in its send, so it is never among the "pending" ones.
             const before = new Set((await readLetterCommits(address)).map((c) => String(c.commitId)));
             const used = () => readDayState([key]).then((d) => d.dailyUsed).catch(() => null);
-            // `settles`: no "Daily sent" toast. The envelope says it.
+            // `settles`: no "Daily sent" toast. The envelope says it. Sponsored on smart wallets.
             let handed: SendResult | undefined;
-            const sent = await run("Daily", calls, { settles: true, onSent: (r) => (handed = r) });
+            const sent = await run("Daily", calls, { settles: true, sponsored: true, onSent: (r) => (handed = r) });
             // What became of the send ITSELF, traced beside the look at the chain: "the daily was
             // never used" means "nothing was committed" only when the send is known to have failed.
             // On a two-transaction send only the FIRST, the commit, is traced: a reveal that
@@ -2167,7 +2168,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
                   deadline: BigInt(v.deadline),
                   signature: v.signature,
                 }),
-              { settles: true, onSent: (r) => (handed = r) },
+              { settles: true, sponsored: true, onSent: (r) => (handed = r) },
             );
             if (!sent) return void dropMail(seq);
             markSent(); // the commit is out: from here the envelope waits, whatever goes wrong
@@ -2739,6 +2740,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               done: () => `${W} is yours. It’s in your Collection.`,
               pending: `Sent. ${W} will show in your Collection once the chain confirms it.`,
             },
+            undefined,
+            { sponsored: true },
           );
           // The new word celebrates once it reads back (sheets/CelebrateSheet).
           if (landed) {
@@ -2771,6 +2774,8 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               },
               pending: `Sent. ${word} will show as ${staking ? "staked" : "unstaked"} once the chain confirms it.`,
             },
+            undefined,
+            { sponsored: staking },
           );
           if (staking && landed) countStep("wordStaked", { others });
           return landed;
@@ -2802,6 +2807,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               pending: `Sent. ${word} will show as awake once the chain confirms it.`,
             },
             () => (sent = true),
+            { sponsored: Boolean(voucher) },
           );
           await reconcileFreeSnack(voucher, staker, startAddress, startQueryKey, sent, seen);
           return seen ? "landed" : sent ? "pending" : "none";
@@ -2842,6 +2848,7 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
               pending: "Sent. Your words will show as awake once the chain confirms it.",
             },
             () => (sent = true),
+            { sponsored: Boolean(voucher) },
           );
           await reconcileFreeSnack(voucher, firstStaker, startAddress, startQueryKey, sent, seen);
           return seen ? "landed" : sent ? "pending" : "none";

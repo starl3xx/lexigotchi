@@ -216,6 +216,52 @@ describe("sponsorship is asked per call", () => {
     vi.unstubAllGlobals();
     delete process.env.NEXT_PUBLIC_PAYMASTER_ENABLED;
   });
+
+  it("retries wallet_sendCalls once without paymasterService when the paymaster refuses, but never retries user rejection", async () => {
+    process.env.NEXT_PUBLIC_PAYMASTER_ENABLED = "1";
+    vi.stubGlobal("window", { location: { origin: "https://lexigotchi.example" } });
+    try {
+      // Paymaster policy / cap refusal -> retries once without paymasterService
+      const seenCaps: Record<string, unknown>[] = [];
+      let attempts = 0;
+      const paymasterErrProvider = {
+        async request({ method, params }: { method: string; params?: unknown[] }) {
+          if (method === "eth_chainId") return CHAIN_ID_HEX;
+          if (method === "wallet_sendCalls") {
+            attempts += 1;
+            const p = (params as Record<string, unknown>[])[0];
+            seenCaps.push(p.capabilities as Record<string, unknown>);
+            if (attempts === 1) throw Object.assign(new Error("CDP paymaster policy limit exceeded"), { code: -32002 });
+            return { id: "batch-fallback" };
+          }
+          throw new Error(`unexpected ${method}`);
+        },
+      };
+      const res = await sendCallsAttributed(paymasterErrProvider, FROM, [{ to: TO, data: DATA }], { sponsored: true });
+      expect(res).toEqual({ via: "sendCalls", id: "batch-fallback" });
+      expect(attempts).toBe(2);
+      expect("paymasterService" in seenCaps[0]).toBe(true);
+      expect("paymasterService" in seenCaps[1]).toBe(false);
+
+      // User rejection (4001) -> NEVER retries
+      let rejectAttempts = 0;
+      const rejectProvider = {
+        async request({ method }: { method: string }) {
+          if (method === "eth_chainId") return CHAIN_ID_HEX;
+          if (method === "wallet_sendCalls") {
+            rejectAttempts += 1;
+            throw Object.assign(new Error("User rejected paymaster transaction"), { code: 4001 });
+          }
+          throw new Error(`unexpected ${method}`);
+        },
+      };
+      await expect(sendCallsAttributed(rejectProvider, FROM, [{ to: TO, data: DATA }], { sponsored: true })).rejects.toMatchObject({ code: 4001 });
+      expect(rejectAttempts).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.NEXT_PUBLIC_PAYMASTER_ENABLED;
+    }
+  });
 });
 
 describe("paymasterCapability", () => {
