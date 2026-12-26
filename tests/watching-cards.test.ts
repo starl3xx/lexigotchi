@@ -38,6 +38,9 @@ function cardFronts() {
     if (file === "src/components/scenes/SceneFrame.tsx") continue;
     const src = readFileSync(path, "utf8");
     for (let at = src.indexOf("<SceneFrame"); at >= 0; at = src.indexOf("<SceneFrame", at + 1)) {
+      // a SceneFrame named in a comment (`/** … <SceneFrame /> … */`, `// …`) draws no card
+      const line = src.slice(src.lastIndexOf("\n", at) + 1, at);
+      if (/^\s*(\*|\/\/|\/\*)/.test(line)) continue;
       const tag = src.slice(at, src.indexOf("/>", at) + 2);
       // a prop that holds JSX would end the tag early and hide the rest of it
       expect(tag.slice(1), `${file}: a SceneFrame prop holds JSX; read its tag another way`).not.toContain("<");

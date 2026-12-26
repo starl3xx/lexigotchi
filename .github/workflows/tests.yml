@@ -1,0 +1,37 @@
+# The tests on every pull request: the type check and the vitest suite (`npm run typecheck`,
+# `npm test`). Vercel's build type-checks the app but runs no tests, so until this job a test could
+# break on main and nobody would see it (nine had, by 2026-12-26).
+#
+# It uses no secrets and reaches no chain or database: the suite stubs both.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
