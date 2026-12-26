@@ -11,6 +11,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { Button, Sheet } from "../primitives";
+import { Tick } from "../controls";
 import { WordmarkMedallion } from "../WordmarkMedallion";
 import { SceneFrame } from "../../scenes/SceneFrame";
 import { Lockup } from "../../brand/Lockup";
@@ -181,6 +182,9 @@ function ScaledCollectorPreview({
                 boxShadow: `${shX}px ${shY}px 0 ${ground === "dark" ? "#091016" : "rgba(0,0,0,0.36)"}`,
                 overflow: "hidden",
                 background: "#fcf7ea",
+                // the preview is inert (`pointer-events-none` on its wrapper), but its cards watch the
+                // mouse (decisions.md #79): useGaze reads pointer moves on the letters' row
+                pointerEvents: "auto",
               }}
             >
               <SceneFrame
@@ -190,6 +194,7 @@ function ScaledCollectorPreview({
                 tier={card.tier}
                 number={card.number}
                 gild={card.prestigeLevel as Gild}
+                watch
               />
             </div>
           );
@@ -538,13 +543,11 @@ export function ShareCardSheet() {
                   className="flex cursor-pointer items-center justify-between gap-2 text-xs text-ink"
                 >
                   <span>{label}</span>
-                  <input
-                    type="checkbox"
+                  <Tick
                     checked={draft[key]}
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, [key]: e.target.checked }))
                     }
-                    className="h-4 w-4 cursor-pointer accent-teal"
                   />
                 </label>
               ))}
