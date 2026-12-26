@@ -23,6 +23,7 @@ import { USD_NOTE } from "@/lib/usdFigure";
 import { useViewer } from "../useViewer";
 import { useBuyWord } from "../useBuyWord";
 import { SwapCard } from "../SwapCard";
+import { FundBaseButton } from "../FundBaseButton";
 import { OrDivider, SignInWithCoinbaseWallet } from "../SignInWithCoinbaseWallet";
 import { useDailyEligibility } from "../DailyUnlock";
 import { resolveIdentity, useProfile } from "../useProfile";
@@ -156,6 +157,11 @@ export function BalanceSheet() {
           <p className="mt-1.5 min-h-4 text-center text-xs text-ink/70">
             {env === "farcaster" ? "Opens your Farcaster wallet’s swap." : env === "web" ? "Swap ETH or USDC for $WORD, right here." : ""}
           </p>
+          {address && (
+            <div className="mt-2">
+              <FundBaseButton address={address} asset="USDC" />
+            </div>
+          )}
         </>
       )}
 

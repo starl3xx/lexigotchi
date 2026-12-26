@@ -24,6 +24,7 @@ import { GameIcon } from "./GameIcon";
 import { CaretDown } from "./ui/icons";
 import { fmtWord, useGame } from "./state";
 import { BUY_URL } from "./useBuyWord";
+import { FundBaseButton } from "./FundBaseButton";
 import { useOpenUrl } from "./useShare";
 import { sendCallsAttributed, type Call, type Eip1193Provider } from "@/lib/onchain/sendCalls";
 import { BASE, NETWORK } from "@/lib/onchain/network";
@@ -483,11 +484,20 @@ export function SwapCard() {
           {label}
         </Button>
 
+        {side === "buy" && address && (balance === 0n || short) && (
+          <FundBaseButton address={address} asset={other} emphasis />
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink/70">
           <span>Routed via KyberSwap on Base mainnet.</span>
-          <button type="button" onClick={() => void openUrl(BUY_URL)} className="font-medium underline underline-offset-2">
-            Other ways to buy ↗
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {side === "buy" && address && balance !== 0n && !short && (
+              <FundBaseButton address={address} asset={other} compact />
+            )}
+            <button type="button" onClick={() => void openUrl(BUY_URL)} className="font-medium underline underline-offset-2">
+              Other ways to buy ↗
+            </button>
+          </div>
         </div>
       </div>
     </Card>
