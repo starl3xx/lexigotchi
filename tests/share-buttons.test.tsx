@@ -31,7 +31,12 @@ describe("the share buttons", () => {
   });
 
   it("Cast wears the Farcaster arch, drawn in the text's own colour", () => {
-    for (const f of ["src/components/cards/WordSheetCard.tsx", "src/components/game/sheets/EarningsSheet.tsx"]) {
+    for (const f of [
+      "src/components/cards/WordSheetCard.tsx",
+      "src/components/game/sheets/EarningsSheet.tsx",
+      "src/components/game/sheets/CelebrateSheet.tsx",
+      "src/components/game/sheets/MailSheet.tsx",
+    ]) {
       expect(read(f), f).toContain("<FarcasterArch /> Cast");
       expect(read(f), f).not.toMatch(/<ShareNetwork[^>]*\/>\s*Cast/);
     }
@@ -50,6 +55,7 @@ describe("the share buttons", () => {
     expect(card).toContain("<CopyLink url={link} />");
     expect(card).toContain("embed: link })}>");
     expect(read("src/components/game/sheets/EarningsSheet.tsx")).toMatch(/postToX\(\{ text: words\("x"\), url \}\)[\s\S]{0,200}<CopyLink url=\{url\} compact \/>/);
+    expect(read("src/components/game/sheets/CelebrateSheet.tsx")).toMatch(/postToX\(\{ text: xText, url: link \}\)[\s\S]{0,200}<CopyLink url=\{link\} size="sm" compact \/>/);
   });
 });
 

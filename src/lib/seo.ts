@@ -170,6 +170,60 @@ export function wordShareDescription(opts: {
 }
 
 /**
+ * Schema.org `@graph` JSON-LD (`CreativeWork` + `BreadcrumbList`) for currently claimed dictionary
+ * word pages (`/s/<WORD>`). Only emit when live onchain ownership is confirmed.
+ */
+export function wordShareJsonLd(opts: {
+  word: string;
+  url: string;
+  imageUrl: string;
+  tier: string;
+  cardNumber: number | null;
+  ownerLabel?: string | null;
+  ownerUrl?: string | null;
+  stage?: string | null;
+}) {
+  const description = wordShareDescription({
+    word: opts.word,
+    isDictWord: true,
+    claimed: true,
+    cardNumber: opts.cardNumber,
+    tier: opts.tier,
+  });
+  const work: Record<string, unknown> = {
+    "@type": "CreativeWork",
+    "@id": `${opts.url}#card`,
+    name: `${opts.word} · a word on Lexigotchi`,
+    description,
+    url: opts.url,
+    image: opts.imageUrl,
+    inLanguage: "en",
+    isPartOf: { "@id": `${SITE_URL}/#game` },
+    additionalProperty: [
+      { "@type": "PropertyValue", name: "Rarity", value: opts.tier },
+      ...(opts.cardNumber !== null ? [{ "@type": "PropertyValue", name: "Card number", value: opts.cardNumber }] : []),
+      ...(opts.stage ? [{ "@type": "PropertyValue", name: "Ascension", value: opts.stage }] : []),
+    ],
+  };
+  if (opts.ownerLabel && opts.ownerUrl) {
+    work.maintainer = { "@type": "Person", name: opts.ownerLabel, url: opts.ownerUrl };
+  }
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      work,
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Lexigotchi", item: `${SITE_URL}/` },
+          { "@type": "ListItem", position: 2, name: opts.word, item: opts.url },
+        ],
+      },
+    ],
+  };
+}
+
+/**
  * Root `/llms.txt` manifest (https://llmstxt.org) for AI answer engines and coding/research agents.
  * Every number and network/economy state is derived from live game parameters so it reflects the
  * active deployment (Base Sepolia beta vs Base mainnet) automatically.

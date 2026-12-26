@@ -34,6 +34,7 @@ import { isChainBacked, isRealEconomy } from "@/lib/onchain/gameMode";
 import { BETA_REWARD_NAME, isPreLaunchCountdownOpen, MAINNET_LAUNCH_LABEL } from "@/lib/betaCampaign";
 import { hasEnoughLandingStats, type LandingActivityStats } from "@/lib/onchain/landingStats";
 import type { LandingOffer } from "@/lib/sets/landingOffer";
+import type { WordAvailability } from "@/lib/wordAvailability";
 import { NETWORK } from "@/lib/onchain/network";
 import { VERIFY_URL } from "@/lib/onchain/verifications";
 import { TileCharacter, TileWord } from "@/components/game/TileCharacter";
@@ -372,12 +373,14 @@ export function LandingPage({
   examples = null,
   stats = null,
   offer = null,
+  availability = null,
 }: {
   xOn?: boolean;
   emailOn?: boolean;
   examples?: ExampleSlots | null;
   stats?: LandingActivityStats | null;
   offer?: LandingOffer | null;
+  availability?: Readonly<Record<string, WordAvailability>> | null;
 }) {
   const slots = examples ?? HOUSE_SLOTS;
   const steps = stepVisuals(slots.lead);
@@ -648,7 +651,7 @@ export function LandingPage({
           Type any five-letter word to see its rarity frame, try different hand-drawn card faces, raise its letters,
           and flip it over.
         </SectionHead>
-        <LandingCardPlayground initial={slots.lead} quick={examples ? slots.quick : null} />
+        <LandingCardPlayground initial={slots.lead} quick={examples ? slots.quick : null} availability={availability} />
       </section>
 
       {/* How it works */}

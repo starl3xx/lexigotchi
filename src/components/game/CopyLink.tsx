@@ -17,7 +17,7 @@ import { CopyMorphIcon, useCopied } from "./CopyMorph";
 import { LinkSimple } from "./ui/icons";
 import { useGame } from "./state";
 
-export function CopyLink({ url, compact = false }: { url: string; compact?: boolean }) {
+export function CopyLink({ url, compact = false, size = "md" }: { url: string; compact?: boolean; size?: "sm" | "md" }) {
   const g = useGame();
   const { copied, markCopied } = useCopied();
   const [shown, setShown] = useState<string | null>(null);
@@ -34,6 +34,7 @@ export function CopyLink({ url, compact = false }: { url: string; compact?: bool
   return (
     <>
       <Button
+        size={size}
         variant="ghost"
         className={`shrink-0 transition-colors ${copied ? "border-teal-ink text-teal-ink" : ""}`}
         onClick={() => void copy()}

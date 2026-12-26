@@ -11,11 +11,15 @@
  */
 import type { CSSProperties } from "react";
 import { milestoneAt, sceneMeta } from "@/lib/scenes";
+import { boughtWordPostText, boughtWordXText, showcasePostText, showcaseUrl, showcaseWordText, showcaseXText } from "@/lib/showcase";
 import { SceneFrame, SceneThumb } from "../../scenes/SceneFrame";
 import { useWordScene } from "../../scenes/useWordScene";
 import { TileWord, type Gild } from "../TileCharacter";
 import { Button, Sheet } from "../primitives";
+import { CopyLink } from "../CopyLink";
+import { FarcasterArch, XLogo } from "../ui/icons";
 import { hunger, useGame, type OwnedWord } from "../state";
+import { usePostToX, useShare } from "../useShare";
 import { useWorld } from "../useWorld";
 import { useCostToMake } from "../WordValue";
 import { Versus, useAmount } from "../market/bits";
@@ -66,6 +70,30 @@ function StakeButton({ w, className = "" }: { w: OwnedWord; className?: string }
     >
       Stake it
     </Button>
+  );
+}
+
+/** Peak-moment share row on CelebrateSheet: Post on X, Copy link right beside it, and Cast. */
+function CelebrateShare({ word, bought = false }: { word: OwnedWord; bought?: boolean }) {
+  const postToX = usePostToX();
+  const cast = useShare();
+  const { scene } = useWordScene(word.word);
+  const text = showcaseWordText(word.word, word.upper);
+  const link = showcaseUrl(text, scene, word.prestigeLevel);
+  const xText = bought ? boughtWordXText(text) : showcaseXText(text);
+  const fcText = bought ? boughtWordPostText(text) : showcasePostText(text);
+  return (
+    <div className="w-full border-t-2 border-dashed border-ink/15 pt-3">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button size="sm" variant="ink" className="min-w-0 flex-1" onClick={() => void postToX({ text: xText, url: link })}>
+          <XLogo weight="bold" /> Post {word.word} on X
+        </Button>
+        <CopyLink url={link} size="sm" compact />
+        <Button size="sm" variant="ghost" onClick={() => void cast({ text: fcText, embed: link })}>
+          <FarcasterArch /> Cast
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -121,6 +149,7 @@ function ClaimedWord({ w }: { w: OwnedWord }) {
             </button>
           </div>
         )}
+        <CelebrateShare word={w} />
         {step.offer ? (
           <div className="flex w-full gap-2 pt-1">
             <Button variant="ghost" className="flex-1" onClick={g.closeSheet}>
@@ -162,6 +191,7 @@ function BoughtWord({ w, price }: { w: OwnedWord; price: number }) {
           <BoughtUnder price={price} reference={cost?.total} />
         </p>
         <p className="max-w-[36ch] text-balance text-sm text-ink/70">One of one: nobody else can own it while you do. {step.line}</p>
+        <CelebrateShare word={w} bought />
         <div className="flex w-full gap-2 pt-1">
           <Button variant="ghost" className="flex-1" onClick={seeCard}>
             See its card

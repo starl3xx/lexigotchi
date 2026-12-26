@@ -33,6 +33,19 @@ export function goUrl(key: GoKey, site: string = SITE_URL): string {
   return `${site}/play?go=${key}`;
 }
 
+/** A five-letter word deep-link target (`/play?word=CRANE`), or null for anything else. */
+export function wordTarget(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return /^[A-Za-z]{5}$/.test(trimmed) ? trimmed.toUpperCase() : null;
+}
+
+/** Relative deep link into `/play` targeting a specific five-letter word in the Dictionary. */
+export function wordPlayPath(word: string): string {
+  const valid = wordTarget(word);
+  return valid ? `/play?word=${valid}` : "/play";
+}
+
 /**
  * A notice's link, for a channel that takes any address (email): the link itself when it is one of
  * the game's own pages, and the game's front door for anything else. The link comes back as the

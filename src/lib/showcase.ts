@@ -365,6 +365,27 @@ export function showcaseXText(text: string): string {
   return `${text} ✨ spelled with letters I raised in @${X_HANDLE}`;
 }
 
+/** Share copy when a word is bought on the Market (CelebrateSheet). */
+export function boughtWordPostText(text: string): string {
+  return `${text} ✨ just added to my collection in Lexigotchi`;
+}
+
+export function boughtWordXText(text: string): string {
+  return `${text} ✨ just added to my collection on @${X_HANDLE}`;
+}
+
+/**
+ * Farcaster share copy for pulling one of the six rarest letters out of an envelope (MailSheet).
+ * Never names "@lexigotchi" (on Farcaster that is someone else) and never uses the word "post".
+ */
+export function rarePullPostText(char: string, rarest: boolean, supply?: number): string {
+  const ch = char.toLowerCase();
+  const cap = supply && supply > 0 ? ` (${supply.toLocaleString("en-US")} in packs, ever)` : "";
+  return rarest
+    ? `Just pulled ${article(ch)} ${ch} in Lexigotchi! The rarest letter in the game${cap}.`
+    : `Just pulled ${article(ch)} ${ch} in Lexigotchi! One of the rarest letters in the game${cap}.`;
+}
+
 /**
  * Active trade-request share (Forever Loops #4A): when a player is 1 letter short of spelling an
  * unclaimed dictionary word, let them ask other players to list or swap that letter on the Market.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import robots from "@/app/robots";
 import { GET as getLlmsTxt } from "@/app/llms.txt/route";
-import { buildLlmsTxt, landingFaqItems, landingJsonLd, safeJsonLd, wordShareDescription } from "@/lib/seo";
+import { buildLlmsTxt, landingFaqItems, landingJsonLd, safeJsonLd, wordShareDescription, wordShareJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { CLAIMABLE, FREE_DAILIES, FREE_PACK, WORDS } from "@/lib/howItWorks";
 
@@ -73,5 +73,36 @@ describe("SEO & AEO foundation", () => {
     expect(wordShareDescription({ word: "HEYOO", isDictWord: false, claimed: false, cardNumber: null, tier: null })).toBe(
       "Lexigotchi is a word-pet game on Base. Collect letters, raise them, and spell words only you can own.",
     );
+  });
+
+  it("emits CreativeWork + BreadcrumbList JSON-LD for claimed word share pages", () => {
+    const ld = wordShareJsonLd({
+      word: "CRANE",
+      url: `${SITE_URL}/s/CRANE`,
+      imageUrl: `${SITE_URL}/s/CRANE/card?v=25`,
+      tier: "Common",
+      cardNumber: 42,
+      ownerLabel: "@alice",
+      ownerUrl: `${SITE_URL}/c/0x00000000000000000000000000000000000000aa`,
+      stage: "Holographic",
+    });
+    expect(ld["@context"]).toBe("https://schema.org");
+    const types = ld["@graph"].map((n) => n["@type"]);
+    expect(types).toEqual(["CreativeWork", "BreadcrumbList"]);
+    const work = ld["@graph"][0] as Record<string, unknown>;
+    expect(work.name).toBe("CRANE · a word on Lexigotchi");
+    expect(work.maintainer).toEqual({
+      "@type": "Person",
+      name: "@alice",
+      url: `${SITE_URL}/c/0x00000000000000000000000000000000000000aa`,
+    });
+    expect(work.additionalProperty).toEqual([
+      { "@type": "PropertyValue", name: "Rarity", value: "Common" },
+      { "@type": "PropertyValue", name: "Card number", value: 42 },
+      { "@type": "PropertyValue", name: "Ascension", value: "Holographic" },
+    ]);
+    const serialized = safeJsonLd(ld);
+    expect(serialized).not.toContain("—");
+    expect(serialized).not.toMatch(/\b(NFT|yield|fed|snack)\b/i);
   });
 });
