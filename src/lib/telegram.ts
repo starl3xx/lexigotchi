@@ -49,10 +49,58 @@ export interface TgMessage {
   migrate_to_chat_id?: number;
 }
 
+export interface TgInlineQuery {
+  id: string;
+  from: TgUser;
+  query: string;
+  offset?: string;
+  chat_type?: string;
+}
+
 export interface TgUpdate {
   update_id?: number;
   message?: TgMessage;
+  inline_query?: TgInlineQuery;
 }
+
+export interface InlineKeyboardButton {
+  text: string;
+  url: string;
+}
+
+export interface InlineReplyMarkup {
+  inline_keyboard: InlineKeyboardButton[][];
+}
+
+export type InlineQueryResult =
+  | {
+      type: "article";
+      id: string;
+      title: string;
+      description?: string;
+      input_message_content: {
+        message_text: string;
+        link_preview_options?: {
+          is_disabled?: boolean;
+          url?: string;
+          prefer_large_media?: boolean;
+          show_above_text?: boolean;
+        };
+      };
+      reply_markup?: InlineReplyMarkup;
+    }
+  | {
+      type: "photo";
+      id: string;
+      photo_url: string;
+      thumbnail_url: string;
+      photo_width?: number;
+      photo_height?: number;
+      title?: string;
+      description?: string;
+      caption?: string;
+      reply_markup?: InlineReplyMarkup;
+    };
 
 /** The bot's @username, without the @: how a command names it in a group ("/status@lexigotchi_bot"). */
 export function botUsername(): string {
@@ -448,4 +496,28 @@ export async function sendPoll(chatId: string | number, poll: PollToSend, token 
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   await sent("sendPoll", res);
+}
+
+/**
+ * Answer a Telegram inline query (`@lexigotchi_bot <query>`). Results use plain text (no parse mode)
+ * and short caching so live availability stays fresh. Throws with Telegram's description on failure.
+ */
+export async function answerInlineQuery(
+  inlineQueryId: string,
+  results: readonly InlineQueryResult[],
+  opts: { cacheTime?: number; isPersonal?: boolean } = {},
+  token = process.env.TELEGRAM_BOT_TOKEN ?? "",
+): Promise<void> {
+  const res = await fetch(`https://api.telegram.org/bot${token}/answerInlineQuery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      inline_query_id: inlineQueryId,
+      results,
+      cache_time: opts.cacheTime ?? 15,
+      is_personal: opts.isPersonal ?? false,
+    }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  });
+  await sent("answerInlineQuery", res);
 }

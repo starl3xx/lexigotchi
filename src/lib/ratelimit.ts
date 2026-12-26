@@ -38,6 +38,7 @@ export type RateKind =
   | "market-read"
   | "market-list"
   | "telegram"
+  | "telegram-inline"
   | "telegram-report"
   | "proof"
   | "word"
@@ -144,6 +145,10 @@ function makeLimiter(kind: RateKind, redis: Redis): Ratelimit {
     // a message in the group, so this bounds one person flooding either.
     case "telegram":
       return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, "1 m"), prefix: "rl:telegram" });
+    // Inline queries (`@lexigotchi_bot <query>`) fire as the user types, so they get their own
+    // wider per-user bucket and never spend the slash-command budget above.
+    case "telegram-inline":
+      return new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(60, "1 m"), prefix: "rl:telegram:inline" });
     // Reports filed with the bot's /bug, keyed by the Telegram user: each is a row for the team to
     // read, so this bounds one person filling the list.
     case "telegram-report":

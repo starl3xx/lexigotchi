@@ -66,6 +66,10 @@ export const REPORT_REPLY = {
 export async function fileReport(m: TgMessage, args: string): Promise<string> {
   const report = reportOf(m, args);
   if (!report) return REPORT_REPLY.empty;
+  const inHomeGroup = String(m.chat.id) === process.env.TELEGRAM_CHAT_ID;
+  // Private tester reports are only accepted in the home beta group or by its members via DM —
+  // never in external group chats where the bot has been added.
+  if (m.chat.type !== "private" && !inHomeGroup) return REPORT_REPLY.outsider;
   if (m.chat.type === "private") {
     const member = await inBetaGroup(report.reporterId);
     if (member === false) return REPORT_REPLY.outsider;

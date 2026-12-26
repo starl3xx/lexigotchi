@@ -3,6 +3,7 @@ paths:
   - "src/lib/telegram.ts"
   - "src/lib/telegramAlerts.ts"
   - "src/lib/telegramCommands.ts"
+  - "src/lib/telegramInline.ts"
   - "src/lib/telegramLeaderboard.ts"
   - "src/lib/boardInfo.ts"
   - "src/lib/telegramLink.ts"
@@ -62,9 +63,20 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   "Telegram webhook" workflow registers the URL and secret with Telegram. Rerun it after the token or
   secret changes. A basic group upgraded to a supergroup gets a new id; the route logs it.
   **The bot answers commands** (`src/lib/telegramCommands.ts`; `commandOf` in `lib/telegram.ts`):
-  `/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`, and `/leaderboard` (below), in the beta group or a private chat
+  `/help`, `/status`, `/jackpot`, `/bounty`, `/word CRANE`, and `/leaderboard` (below), in the home group, any external group or supergroup where the bot has been added, or a private chat
   with the bot, as a reply to the message that asked (after the webhook's 200: Telegram resends a
-  slow update). The list is `config/telegram-commands.json`, which `/help` reads and the "Telegram
+  slow update). Privileged home-group features (member-join HEYOO welcomes, `/leaderboard` Telegram
+  @-tagging via `inGroup: true`, and `/bug` report filing) remain strictly scoped to
+  `TELEGRAM_CHAT_ID`; external groups receive public game facts only, omit `/bug` from `/help`, stay
+  silent on `/bug`/`/unlink`/`/start`, and add a per-chat rate-limit bucket. **Inline Mode**
+  (`src/lib/telegramInline.ts`, `answerInlineQuery` in `lib/telegram.ts`) lets anyone in any
+  Telegram chat type `@lexigotchi_bot <WORD>` to drop a live engraved word card (`InlineQueryResultArticle`
+  with Telegram `link_preview_options` pointing at `/s/[WORD]` with `prefer_large_media` and
+  `show_above_text` so Telegram renders the PNG card cleanly above the text without JPEG-only photo
+  rejection, plus live availability and `/play?word=` / `/s/` buttons; prefix suggestions for 1–4
+  letters; strictly `heldLine` with zero card/rarity/status for held-back words; dedicated
+  `allow("telegram-inline", …)` 60/min bucket so typing never spends the slash-command limit).
+  `.github/workflows/telegram-webhook.yml` subscribes to `["message","inline_query"]`. The list is `config/telegram-commands.json`, which `/help` reads and the "Telegram
   webhook" workflow sends as the "/" menu: rerun it after adding a command. **The bot is a group
   administrator, so Telegram sends it every message there.** Only a join and a command are acted
   on; never read, store, or log a message's words anywhere else. Answers are public game facts only

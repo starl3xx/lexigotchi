@@ -202,7 +202,9 @@ export function MintScreen() {
 
             {needsGasNote && (
               <p className="text-xs text-ink/70">
-                Free in $WORD · needs a tiny bit of ETH on Base for gas.
+                {process.env.NEXT_PUBLIC_PAYMASTER_ENABLED === "1"
+                  ? "Free in $WORD · gas is covered on smart wallets (other wallets need a tiny bit of ETH on Base)."
+                  : "Free in $WORD · needs a tiny bit of ETH on Base for gas."}
               </p>
             )}
           </div>

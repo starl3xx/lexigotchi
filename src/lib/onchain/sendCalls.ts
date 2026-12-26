@@ -136,8 +136,15 @@ export async function sendCallsAttributed(
 ): Promise<SendResult> {
   const net = opts.network ?? NETWORK;
   await ensureChain(provider, net);
-  try {
-    const reply = await provider.request({
+  const paymaster = opts.sponsored === true ? paymasterCapability() : {};
+  const offeredPaymaster = "paymasterService" in paymaster;
+  const attributedCalls = calls.map((c) => ({
+    to: c.to,
+    data: c.data && c.data !== "0x" ? appendBuilderSuffix(c.data) : "0x",
+    value: c.value,
+  }));
+  const sendWith = (extraCaps: Record<string, unknown>) =>
+    provider.request({
       method: "wallet_sendCalls",
       params: [
         {
@@ -157,21 +164,31 @@ export async function sendCallsAttributed(
           // the wallet writes. The fallback below appends to the ORIGINAL calls, never twice. A bare
           // value transfer (no calldata) keeps "0x", as before: with data, a contract that has only
           // a receive() function would refuse it. Every call the app builds today has calldata.
-          calls: calls.map((c) => ({
-            to: c.to,
-            data: c.data && c.data !== "0x" ? appendBuilderSuffix(c.data) : "0x",
-            value: c.value,
-          })),
-          capabilities: builderCapabilities(opts.sponsored === true ? paymasterCapability() : {}),
+          calls: attributedCalls,
+          capabilities: builderCapabilities(extraCaps),
         },
       ],
     });
+  const replyToResult = (reply: unknown): SendResult => {
     // ERC-5792 v2 answers `{ id, capabilities }`; the older draft answered the bare id (viem's
     // sendCalls takes both). String() of the object was "[object Object]", which no
     // wallet_getCallsStatus can look up (traceSend needs the real id). A reply with no id is NOT a
     // failure: the wallet accepted the batch, so it is still reported as sent, just without an id.
     const id = typeof reply === "string" ? reply : (reply as { id?: unknown } | null)?.id;
     return typeof id === "string" && id ? { via: "sendCalls", id } : { via: "sendCalls" };
+  };
+  try {
+    try {
+      return replyToResult(await sendWith(paymaster));
+    } catch (err) {
+      // When the CDP paymaster refuses (monthly cap reached, policy mismatch, or proxy unavailable),
+      // smart wallets fail the whole `wallet_sendCalls` instead of letting the player pay their own
+      // gas. Retry once WITHOUT `paymasterService` — never on a user rejection (4001) or method error.
+      if (offeredPaymaster && isPaymasterFailure(err)) {
+        return replyToResult(await sendWith({}));
+      }
+      throw err;
+    }
   } catch (err) {
     if (!isMethodUnsupported(err)) throw err;
     // Wallet lacks ERC-5792 — fall back to plain transactions, the builder suffix appended to each
@@ -189,15 +206,44 @@ export async function sendCallsAttributed(
   }
 }
 
+/** True when the player explicitly declined the wallet prompt or upgrade — never retry on this. */
+function isUserRejection(err: unknown): boolean {
+  const e = err as { code?: number; message?: string; shortMessage?: string } | null;
+  // EIP-1193 user rejected (4001) or EIP-5792 rejected smart-account / atomic upgrade (5750).
+  if (e?.code === 4001 || e?.code === 5750) return true;
+  const msg = `${e?.message ?? ""} ${e?.shortMessage ?? ""}`;
+  return /user rejected|user denied|rejected the request|user cancel|upgrade rejected/i.test(msg);
+}
+
+/**
+ * True when a sponsored `wallet_sendCalls` failed because the paymaster refused or was unreachable
+ * (per-user cap, global cap, policy mismatch, EIP-5792 unsupported capability 5700, or proxy
+ * 429/502/503) rather than because the player declined (4001 / 5750) or the wallet lacks ERC-5792.
+ *
+ * Checked BEFORE `isMethodUnsupported` because wallets often include `wallet_sendCalls` or
+ * `not supported` in paymaster capability errors ("wallet_sendCalls: paymaster not supported");
+ * only explicit method-unsupported RPC codes (4200, 4100, -32601) disqualify it.
+ */
+function isPaymasterFailure(err: unknown): boolean {
+  if (isUserRejection(err)) return false;
+  const e = err as { code?: number; message?: string; shortMessage?: string; details?: string } | null;
+  if (e?.code === 4200 || e?.code === 4100 || e?.code === -32601) return false;
+  // EIP-5792 unsupported capability (5700) on a sponsored send: try once without paymasterService
+  // before letting the outer catch decide whether to fall back to eth_sendTransaction.
+  if (e?.code === 5700) return true;
+  const msg = `${e?.message ?? ""} ${e?.shortMessage ?? ""} ${e?.details ?? ""}`;
+  return /paymaster|sponsor|sponsorship|policy|pm_getpaymaster|paymaster_unavailable|paymaster_unconfigured/i.test(msg);
+}
+
 /** EIP-1193 "unsupported method" (4200) / "unauthorized" (4100) / JSON-RPC "method not found"
  *  (-32601), or a message match — the signals a wallet gives when it can't do `wallet_sendCalls`. */
 function isMethodUnsupported(err: unknown): boolean {
-  const code = (err as { code?: number })?.code;
   // A rejection is the player's answer, never a capability signal — and it must be checked BEFORE
   // the message match below. Wallets behind WalletConnect relay errors with free-form messages, and
   // one that names the method ("User rejected wallet_sendCalls") would otherwise match the regex
   // and fall through to eth_sendTransaction: a second prompt for the thing the player just refused.
-  if (code === 4001) return false;
+  if (isUserRejection(err)) return false;
+  const code = (err as { code?: number })?.code;
   if (code === 4200 || code === 4100 || code === -32601) return true;
   const msg = String((err as { message?: string })?.message ?? "");
   return /unsupported method|not support|method not found|wallet_sendcalls/i.test(msg);

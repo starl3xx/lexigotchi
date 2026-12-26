@@ -176,6 +176,16 @@ describe("filing a report", () => {
     expect(store.rows).toEqual([]);
   });
 
+  it("refuses /bug filed from any external group chat outside TELEGRAM_CHAT_ID", async () => {
+    const { fileReport } = await import("@/lib/telegramReports");
+    const external = bug("/bug external noise", { chat: { id: -99999, type: "supergroup" } });
+    await withTelegram(async (calls) => {
+      expect(await fileReport(external, "external noise")).toBe("Reports are for people in the Lexigotchi Telegram group.");
+      expect(calls).toEqual([]);
+    });
+    expect(store.rows).toEqual([]);
+  });
+
   it("slows down someone filing many at once", async () => {
     const { fileReport } = await import("@/lib/telegramReports");
     limits.refuse.add("telegram-report");

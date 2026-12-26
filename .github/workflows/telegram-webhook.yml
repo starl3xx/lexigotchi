@@ -2,8 +2,9 @@
 # Telegram echoes back in every call, and sets the bot's "/" menu from config/telegram-commands.json
 # (the same list /help reads: src/lib/telegramCommands.ts). Run it by hand (Actions → Telegram
 # webhook → Run workflow) after the token or the secret changes, or after a command is added.
-# Only "message" updates. The bot is an administrator of the beta group, so that is every message
-# there; the route acts on a join and on a command, and reads nothing else.
+# "message" and "inline_query" updates. The bot is an administrator of the home group, so Telegram
+# sends messages there, plus commands in any group it is added to and inline word lookups; the route
+# acts on joins (home group only), commands, and inline queries, and reads nothing else.
 name: Telegram webhook
 
 on:
@@ -30,7 +31,7 @@ jobs:
           curl -sS "https://api.telegram.org/bot${TOKEN}/setWebhook" \
             --data-urlencode "url=https://lexigotchi.fun/api/telegram/webhook" \
             --data-urlencode "secret_token=${SECRET}" \
-            --data-urlencode 'allowed_updates=["message"]' \
+            --data-urlencode 'allowed_updates=["message","inline_query"]' \
             --data-urlencode "drop_pending_updates=true" | tee /tmp/set.json
           grep -q '"ok":true' /tmp/set.json
       - name: Set the command menu

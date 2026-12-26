@@ -404,14 +404,33 @@ describe("the webhook route answers commands", () => {
     });
   });
 
-  it("stays silent for ordinary talk, an unknown command in the group, another group, another bot's command, and a bot", async () => {
+  it("answers public commands in any external group where the bot is added, without /bug or home-only welcomes", async () => {
+    const { POST } = await import("@/app/api/telegram/webhook/route");
+    await withTelegram(async (sent) => {
+      await POST(post(typed("/help", { chat: { id: -42, type: "supergroup" } }), 90));
+      await vi.waitFor(() => expect(sent.length).toBe(1));
+      expect(sent[0][1]).toMatchObject({ chat_id: -42, text: helpText({ external: true }) });
+      expect(String(sent[0][1].text)).not.toContain("/bug:");
+      expect(String(sent[0][1].text)).toContain("lexigotchi.fun/play");
+
+      // /word works in external groups too
+      await POST(post(typed("/word crane", { chat: { id: -42, type: "group" } }), 91));
+      await vi.waitFor(() => expect(sent.length).toBe(2));
+      expect(sent[1][1]).toMatchObject({ chat_id: -42, text: `CRANE is one of ${CRANE_OF.toLocaleString("en-US")} ${wordTier("CRANE")} words.` });
+    });
+  });
+
+  it("stays silent for ordinary talk, an unknown command in a group, channels, /bug or /unlink in external groups, another bot's command, and a bot", async () => {
     const { POST } = await import("@/app/api/telegram/webhook/route");
     await withTelegram(async (sent) => {
       const quiet: TgMessage[] = [
         { message_id: 1, from: { id: 5 }, chat: { id: Number(CHAT), type: "supergroup" }, text: "is the game up? /status" },
         typed("/wibble"),
         typed("/start"),
-        typed("/help", { chat: { id: -42, type: "supergroup" } }),
+        typed("/bug something broke", { chat: { id: -42, type: "supergroup" } }),
+        typed("/unlink", { chat: { id: -42, type: "supergroup" } }),
+        typed("/start abcdef1234567890", { chat: { id: -42, type: "supergroup" } }),
+        typed("/help", { chat: { id: -42, type: "channel" } }),
         typed("/help@other_bot"),
         typed("/help", { from: { id: 9, is_bot: true } }),
         // a channel's post, or an anonymous admin of some other chat
