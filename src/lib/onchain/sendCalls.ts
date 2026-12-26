@@ -216,12 +216,17 @@ function isUserRejection(err: unknown): boolean {
 
 /**
  * True when a sponsored `wallet_sendCalls` failed because the paymaster refused or was unreachable
- * (per-user cap, global cap, policy mismatch, proxy 429/502/503) rather than because the player
- * declined or the wallet lacks ERC-5792.
+ * (per-user cap, global cap, policy mismatch, capability 5750, or proxy 429/502/503) rather than
+ * because the player declined or the wallet lacks ERC-5792 altogether.
+ *
+ * Checked BEFORE `isMethodUnsupported` because wallets often include `wallet_sendCalls` or
+ * `not supported` in paymaster capability errors ("wallet_sendCalls: paymaster not supported");
+ * only explicit method-unsupported RPC codes (4200, 4100, -32601) disqualify it.
  */
 function isPaymasterFailure(err: unknown): boolean {
-  if (isUserRejection(err) || isMethodUnsupported(err)) return false;
+  if (isUserRejection(err)) return false;
   const e = err as { code?: number; message?: string; shortMessage?: string; details?: string } | null;
+  if (e?.code === 4200 || e?.code === 4100 || e?.code === -32601) return false;
   // ERC-5792 unsupported capability (5750) or CDP paymaster/sponsorship errors.
   if (e?.code === 5750) return true;
   const msg = `${e?.message ?? ""} ${e?.shortMessage ?? ""} ${e?.details ?? ""}`;
@@ -231,12 +236,15 @@ function isPaymasterFailure(err: unknown): boolean {
 /** EIP-1193 "unsupported method" (4200) / "unauthorized" (4100) / JSON-RPC "method not found"
  *  (-32601), or a message match — the signals a wallet gives when it can't do `wallet_sendCalls`. */
 function isMethodUnsupported(err: unknown): boolean {
-  const code = (err as { code?: number })?.code;
   // A rejection is the player's answer, never a capability signal — and it must be checked BEFORE
   // the message match below. Wallets behind WalletConnect relay errors with free-form messages, and
   // one that names the method ("User rejected wallet_sendCalls") would otherwise match the regex
   // and fall through to eth_sendTransaction: a second prompt for the thing the player just refused.
-  if (code === 4001) return false;
+  if (isUserRejection(err)) return false;
+  const code = (err as { code?: number })?.code;
+  // ERC-5792 unsupported capability (5750) means a capability wasn't accepted, not that
+  // wallet_sendCalls itself is missing.
+  if (code === 5750) return false;
   if (code === 4200 || code === 4100 || code === -32601) return true;
   const msg = String((err as { message?: string })?.message ?? "");
   return /unsupported method|not support|method not found|wallet_sendcalls/i.test(msg);

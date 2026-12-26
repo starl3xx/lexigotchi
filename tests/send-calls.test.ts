@@ -243,6 +243,35 @@ describe("sponsorship is asked per call", () => {
       expect("paymasterService" in seenCaps[0]).toBe(true);
       expect("paymasterService" in seenCaps[1]).toBe(false);
 
+      // Paymaster refusal whose wording mentions wallet_sendCalls / "not supported" (or code 5750)
+      // MUST still trigger the self-pay wallet_sendCalls retry, never falling through to eth_sendTransaction.
+      for (const err of [
+        Object.assign(new Error("wallet_sendCalls: paymaster sponsorship not supported"), { code: -32000 }),
+        Object.assign(new Error("wallet_sendCalls capability not supported"), { code: 5750 }),
+      ]) {
+        const methods: string[] = [];
+        const caps: Record<string, unknown>[] = [];
+        const p = {
+          async request({ method, params }: { method: string; params?: unknown[] }) {
+            if (method === "eth_chainId") return CHAIN_ID_HEX;
+            methods.push(method);
+            if (method === "wallet_sendCalls") {
+              caps.push(((params as Record<string, unknown>[])[0].capabilities ?? {}) as Record<string, unknown>);
+              if (methods.length === 1) throw err;
+              return { id: "batch-retry-ok" };
+            }
+            throw new Error(`unexpected ${method}`);
+          },
+        };
+        expect(await sendCallsAttributed(p, FROM, [{ to: TO, data: DATA }], { sponsored: true })).toEqual({
+          via: "sendCalls",
+          id: "batch-retry-ok",
+        });
+        expect(methods).toEqual(["wallet_sendCalls", "wallet_sendCalls"]);
+        expect("paymasterService" in caps[0]).toBe(true);
+        expect("paymasterService" in caps[1]).toBe(false);
+      }
+
       // User rejection (4001) -> NEVER retries
       let rejectAttempts = 0;
       const rejectProvider = {

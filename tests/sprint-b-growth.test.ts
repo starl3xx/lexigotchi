@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WORDS } from "@/lib/dictionary";
 import { heldLine } from "@/lib/sets/copy";
-import { CARD_LOOK } from "@/lib/showcase";
 import { OFFER_UNREAD } from "@/lib/telegramCommands";
 import type { WordAvailability } from "@/lib/wordAvailability";
 
@@ -16,6 +15,7 @@ const hoisted = vi.hoisted(() => ({
   offeredKnown: true,
   availability: null as WordAvailability | null,
   allowRate: true,
+  allowKinds: [] as string[],
 }));
 
 vi.mock("@/lib/raritySoon", async (orig) => {
@@ -33,7 +33,10 @@ vi.mock("@/lib/wordAvailabilityServer", () => ({
 }));
 
 vi.mock("@/lib/ratelimit", () => ({
-  allow: async () => hoisted.allowRate,
+  allow: async (kind: string) => {
+    hoisted.allowKinds.push(kind);
+    return hoisted.allowRate;
+  },
 }));
 
 const { buildInlineWordResult, inlineResultsFor } = await import("@/lib/telegramInline");
@@ -44,14 +47,16 @@ beforeEach(() => {
   hoisted.offeredKnown = true;
   hoisted.availability = null;
   hoisted.allowRate = true;
+  hoisted.allowKinds = [];
 });
 
 describe("Sprint B gasless onboarding wiring", () => {
-  it("sponsors free pack, free daily, word claim, staking, and daily free wakes in ChainGameProvider", () => {
+  it("sponsors free pack, free daily, fallback wallet reveal, word claim, staking, and daily free wakes in ChainGameProvider", () => {
     const src = readFileSync("src/components/game/ChainGameProvider.tsx", "utf8");
-    // Free daily & free pack pass sponsored: true
+    // Free daily, free pack, and wallet reveal fallback pass sponsored: true
     expect(src).toMatch(/run\("Daily", calls, \{ settles: true, sponsored: true,/);
     expect(src).toMatch(/run\(\s*"Pack",[\s\S]{0,300}\{ settles: true, sponsored: true,/);
+    expect(src).toMatch(/run\("Reveal", \(\) => revealCalls\([\s\S]{0,120}\{ sponsored: true \}/);
     // Word claim passes sponsored: true; stake sponsors staking only (not unstake)
     expect(src).toMatch(/`Claim \$\{word\}`[\s\S]{0,600}\{ sponsored: true \}/);
     const toggleBlock = src.slice(src.indexOf("toggleStake:"), src.indexOf("feed:"));
@@ -69,16 +74,21 @@ describe("Sprint B gasless onboarding wiring", () => {
 });
 
 describe("Telegram Inline Mode (@lexigotchi_bot <query>)", () => {
-  it("builds photo cards for Unclaimed, For sale, Owned (no @ mention), and unknown words cleanly", () => {
+  it("builds article results with large-media /s/ link previews for Unclaimed, For sale, and Owned words cleanly", () => {
     const unclaimed = buildInlineWordResult({
       word: "CRANE",
       tier: "Common",
       availability: { state: "unclaimed" },
     });
-    expect(unclaimed.type).toBe("photo");
-    if (unclaimed.type === "photo") {
-      expect(unclaimed.photo_url).toContain(`/s/CRANE/card?saved=1&v=${CARD_LOOK}`);
-      expect(unclaimed.caption).toContain("Unclaimed: nobody owns CRANE yet.");
+    expect(unclaimed.type).toBe("article");
+    if (unclaimed.type === "article") {
+      expect(unclaimed.input_message_content.link_preview_options).toEqual({
+        is_disabled: false,
+        url: "https://lexigotchi.fun/s/CRANE",
+        prefer_large_media: true,
+        show_above_text: true,
+      });
+      expect(unclaimed.input_message_content.message_text).toContain("Unclaimed: nobody owns CRANE yet.");
       expect(unclaimed.reply_markup?.inline_keyboard[0][0]).toEqual({
         text: "Claim CRANE",
         url: "https://lexigotchi.fun/play?word=CRANE",
@@ -96,11 +106,11 @@ describe("Telegram Inline Mode (@lexigotchi_bot <query>)", () => {
         salePriceWord: 4_500_000,
       },
     });
-    expect(forSale.type).toBe("photo");
-    if (forSale.type === "photo") {
-      expect(forSale.caption).toContain("For sale on the Market for 4.50M $WORD.");
+    expect(forSale.type).toBe("article");
+    if (forSale.type === "article") {
+      expect(forSale.input_message_content.message_text).toContain("For sale on the Market for 4.50M $WORD.");
       expect(forSale.reply_markup?.inline_keyboard[0][0].text).toBe("See JAZZY on the Market");
-      expect(forSale.caption).not.toContain("@");
+      expect(forSale.input_message_content.message_text).not.toContain("@");
     }
 
     const owned = buildInlineWordResult({
@@ -114,12 +124,12 @@ describe("Telegram Inline Mode (@lexigotchi_bot <query>)", () => {
         salePriceWord: null,
       },
     });
-    expect(owned.type).toBe("photo");
-    if (owned.type === "photo") {
-      expect(owned.caption).toContain("Owned by mabel. One of one on Base.");
+    expect(owned.type).toBe("article");
+    if (owned.type === "article") {
+      expect(owned.input_message_content.message_text).toContain("Owned by mabel. One of one on Base.");
       // Never write "@" before a player name in Telegram
-      expect(owned.caption).not.toContain("@");
-      expect(owned.caption).not.toMatch(/—/);
+      expect(owned.input_message_content.message_text).not.toContain("@");
+      expect(owned.input_message_content.message_text).not.toMatch(/—/);
     }
   });
 
@@ -202,8 +212,10 @@ describe("Telegram Inline Mode (@lexigotchi_bot <query>)", () => {
       await vi.waitFor(() => expect(calls).toHaveLength(1));
       expect(calls[0].method).toBe("answerInlineQuery");
       expect(calls[0].body.inline_query_id).toBe("iq-1");
+      expect(hoisted.allowKinds).toContain("telegram-inline");
+      expect(hoisted.allowKinds).not.toContain("telegram");
       const results = calls[0].body.results as { type: string; id: string }[];
-      expect(results[0]).toMatchObject({ type: "photo", id: "word-CRANE" });
+      expect(results[0]).toMatchObject({ type: "article", id: "word-CRANE" });
 
       // Bot inline query is ignored
       await telegramWebhook(

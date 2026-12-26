@@ -3,6 +3,7 @@ paths:
   - "src/lib/telegram.ts"
   - "src/lib/telegramAlerts.ts"
   - "src/lib/telegramCommands.ts"
+  - "src/lib/telegramInline.ts"
   - "src/lib/telegramLeaderboard.ts"
   - "src/lib/boardInfo.ts"
   - "src/lib/telegramLink.ts"
@@ -69,10 +70,13 @@ another rule file or the root: search `.claude/rules/` and `CLAUDE.md` for its b
   `TELEGRAM_CHAT_ID`; external groups receive public game facts only, omit `/bug` from `/help`, stay
   silent on `/bug`/`/unlink`/`/start`, and add a per-chat rate-limit bucket. **Inline Mode**
   (`src/lib/telegramInline.ts`, `answerInlineQuery` in `lib/telegram.ts`) lets anyone in any
-  Telegram chat type `@lexigotchi_bot <WORD>` to drop a live engraved word card (`InlineQueryResultPhoto`
-  for offered 5-letter words with live availability and `/play?word=` / `/s/` buttons, prefix
-  suggestions for 1–4 letters, and strictly `heldLine` with zero card/rarity/status for held-back
-  words). `.github/workflows/telegram-webhook.yml` subscribes to `["message","inline_query"]`. The list is `config/telegram-commands.json`, which `/help` reads and the "Telegram
+  Telegram chat type `@lexigotchi_bot <WORD>` to drop a live engraved word card (`InlineQueryResultArticle`
+  with Telegram `link_preview_options` pointing at `/s/[WORD]` with `prefer_large_media` and
+  `show_above_text` so Telegram renders the PNG card cleanly above the text without JPEG-only photo
+  rejection, plus live availability and `/play?word=` / `/s/` buttons; prefix suggestions for 1–4
+  letters; strictly `heldLine` with zero card/rarity/status for held-back words; dedicated
+  `allow("telegram-inline", …)` 60/min bucket so typing never spends the slash-command limit).
+  `.github/workflows/telegram-webhook.yml` subscribes to `["message","inline_query"]`. The list is `config/telegram-commands.json`, which `/help` reads and the "Telegram
   webhook" workflow sends as the "/" menu: rerun it after adding a command. **The bot is a group
   administrator, so Telegram sends it every message there.** Only a join and a command are acted
   on; never read, store, or log a message's words anywhere else. Answers are public game facts only

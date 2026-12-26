@@ -195,7 +195,7 @@ async function answerCommand(updateId: number | undefined, m: TgMessage, cmd: { 
 async function answerInline(updateId: number | undefined, iq: TgInlineQuery): Promise<void> {
   try {
     if (!(await firstTime(updateId))) return;
-    if (!(await allow("telegram", iq.from.id))) {
+    if (!(await allow("telegram-inline", iq.from.id))) {
       await answerInlineQuery(iq.id, [], { cacheTime: 5 }).catch(() => {});
       return;
     }

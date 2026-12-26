@@ -80,7 +80,12 @@ export type InlineQueryResult =
       description?: string;
       input_message_content: {
         message_text: string;
-        link_preview_options?: { is_disabled?: boolean };
+        link_preview_options?: {
+          is_disabled?: boolean;
+          url?: string;
+          prefer_large_media?: boolean;
+          show_above_text?: boolean;
+        };
       };
       reply_markup?: InlineReplyMarkup;
     }

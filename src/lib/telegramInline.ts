@@ -14,7 +14,7 @@ import { NETWORK } from "./onchain/network";
 import { tierWith } from "./rarity";
 import { collabSoon, offeredSoon } from "./raritySoon";
 import { heldLine } from "./sets/copy";
-import { showcaseCardUrl, showcaseUrl } from "./showcase";
+import { showcaseUrl } from "./showcase";
 import { SITE_URL } from "./site";
 import type { InlineQueryResult } from "./telegram";
 import { OFFER_UNREAD } from "./telegramCommands";
@@ -30,17 +30,25 @@ function stripAt(label: string): string {
   return label.replace(/^@+/, "");
 }
 
-/** Pure helper building the caption & inline buttons for an offered 5-letter word card. */
+/**
+ * Pure helper building the inline article result & buttons for an offered 5-letter word.
+ *
+ * Uses `InlineQueryResultArticle` with Telegram's `link_preview_options` pointing at `/s/[WORD]`
+ * (`prefer_large_media` + `show_above_text`) rather than `InlineQueryResultPhoto`: Telegram's
+ * inline photo type accepts JPEG only, whereas our `/s/[text]/card` renderer outputs PNG and
+ * Telegram's webpage preview renders that PNG card cleanly above the text without a cold-fetch
+ * timeout on `answerInlineQuery`.
+ */
 export function buildInlineWordResult(opts: {
   word: string;
   tier: string;
   availability: WordAvailability | null;
-  mark?: string | null;
   testnet?: boolean;
 }): InlineQueryResult {
   const W = opts.word.toUpperCase();
   const unit = opts.testnet ? "test $WORD" : "$WORD";
   const a = opts.availability;
+  const shareUrl = showcaseUrl(W);
 
   let statusLine: string;
   let primaryText: string;
@@ -53,41 +61,44 @@ export function buildInlineWordResult(opts: {
     primaryText = `Claim ${W}`;
     primaryUrl = `${SITE_URL}${wordPlayPath(W)}`;
     secondaryText = "View card";
-    secondaryUrl = showcaseUrl(W);
+    secondaryUrl = shareUrl;
   } else if (a?.state === "owned" && a.salePriceWord !== null) {
     statusLine = `For sale on the Market for ${fmtWord(a.salePriceWord)} ${unit}.`;
     primaryText = `See ${W} on the Market`;
     primaryUrl = `${SITE_URL}${wordPlayPath(W)}`;
     secondaryText = "View card";
-    secondaryUrl = showcaseUrl(W);
+    secondaryUrl = shareUrl;
   } else if (a?.state === "owned") {
     const holder = stripAt(a.ownerLabel);
     statusLine = `Owned by ${holder}. One of one on Base.`;
     primaryText = `View ${W} card`;
-    primaryUrl = showcaseUrl(W);
+    primaryUrl = shareUrl;
     secondaryText = "Play Lexigotchi";
     secondaryUrl = `${SITE_URL}/play`;
   } else {
     statusLine = "One of one on Base.";
     primaryText = `View ${W} card`;
-    primaryUrl = showcaseUrl(W);
+    primaryUrl = shareUrl;
     secondaryText = "Play Lexigotchi";
     secondaryUrl = `${SITE_URL}/play`;
   }
 
-  const cardUrl = showcaseCardUrl(W, "x", undefined, true, undefined, opts.mark ?? null);
-  const caption = `${W} · ${opts.tier} word on Lexigotchi\n${statusLine}`;
+  const messageText = `${W} · ${opts.tier} word on Lexigotchi\n${statusLine}`;
 
   return {
-    type: "photo",
+    type: "article",
     id: `word-${W}`,
-    photo_url: cardUrl,
-    thumbnail_url: cardUrl,
-    photo_width: 1200,
-    photo_height: 630,
     title: `${W} · ${opts.tier}`,
     description: statusLine,
-    caption,
+    input_message_content: {
+      message_text: messageText,
+      link_preview_options: {
+        is_disabled: false,
+        url: shareUrl,
+        prefer_large_media: true,
+        show_above_text: true,
+      },
+    },
     reply_markup: {
       inline_keyboard: [
         [
@@ -196,8 +207,7 @@ export async function inlineResultsFor(rawQuery: string): Promise<InlineQueryRes
 
     const availability = await readWordAvailability(upper, INLINE_LIVE_WAIT_MS).catch(() => null);
     const tier = tierWith(upper, collab);
-    const mark = collab.get(upper)?.mark ?? null;
-    return [buildInlineWordResult({ word: upper, tier, availability, mark, testnet: NETWORK.isTestnet })];
+    return [buildInlineWordResult({ word: upper, tier, availability, testnet: NETWORK.isTestnet })];
   }
 
   // 1-4 letter prefix suggestions: offered words only, zero chain RPC fan-out.
@@ -234,9 +244,15 @@ export async function inlineResultsFor(rawQuery: string): Promise<InlineQueryRes
       type: "article",
       id: `prefix-${w}`,
       title: `${w} · ${tier}`,
-      description: `Share ${w} on Lexigotchi (type all 5 letters for the full card picture)`,
+      description: `Share ${w} on Lexigotchi (type all 5 letters for live availability)`,
       input_message_content: {
-        message_text: `${w} · ${tier} word on Lexigotchi\n${url}`,
+        message_text: `${w} · ${tier} word on Lexigotchi`,
+        link_preview_options: {
+          is_disabled: false,
+          url,
+          prefer_large_media: true,
+          show_above_text: true,
+        },
       },
       reply_markup: {
         inline_keyboard: [

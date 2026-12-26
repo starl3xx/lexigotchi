@@ -1271,7 +1271,9 @@ export function ChainGameProvider({ children }: { children: ReactNode }) {
       const late = !(how === "mined" || how === "pending" || plan.do === "wallet");
       if (plan.do === "show") return opened(plan.letters, late);
       if (plan.do === "wallet") {
-        const ok = await run("Reveal", () => revealCalls(commitId, plan.letters, plan.signature));
+        // Sponsored on smart wallets (CDP allowlists Letters.reveal) so a 0-ETH player's free
+        // pack or daily letter never strands if the relayer falls back to a wallet reveal.
+        const ok = await run("Reveal", () => revealCalls(commitId, plan.letters, plan.signature), { sponsored: true });
         if (!ok) return { got: "waiting" };
         // The wallet took it. The letters exist once the chain says so, and not before.
         if (await landed()) return opened(plan.letters, false);
