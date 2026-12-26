@@ -206,18 +206,19 @@ export async function sendCallsAttributed(
   }
 }
 
-/** True when the player explicitly declined the wallet prompt — never retry on this. */
+/** True when the player explicitly declined the wallet prompt or upgrade — never retry on this. */
 function isUserRejection(err: unknown): boolean {
   const e = err as { code?: number; message?: string; shortMessage?: string } | null;
-  if (e?.code === 4001) return true;
+  // EIP-1193 user rejected (4001) or EIP-5792 rejected smart-account / atomic upgrade (5750).
+  if (e?.code === 4001 || e?.code === 5750) return true;
   const msg = `${e?.message ?? ""} ${e?.shortMessage ?? ""}`;
-  return /user rejected|user denied|rejected the request|user cancel/i.test(msg);
+  return /user rejected|user denied|rejected the request|user cancel|upgrade rejected/i.test(msg);
 }
 
 /**
  * True when a sponsored `wallet_sendCalls` failed because the paymaster refused or was unreachable
- * (per-user cap, global cap, policy mismatch, capability 5750, or proxy 429/502/503) rather than
- * because the player declined or the wallet lacks ERC-5792 altogether.
+ * (per-user cap, global cap, policy mismatch, or proxy 429/502/503) rather than because the player
+ * declined (4001 / 5750) or the wallet lacks ERC-5792 altogether.
  *
  * Checked BEFORE `isMethodUnsupported` because wallets often include `wallet_sendCalls` or
  * `not supported` in paymaster capability errors ("wallet_sendCalls: paymaster not supported");
@@ -227,8 +228,6 @@ function isPaymasterFailure(err: unknown): boolean {
   if (isUserRejection(err)) return false;
   const e = err as { code?: number; message?: string; shortMessage?: string; details?: string } | null;
   if (e?.code === 4200 || e?.code === 4100 || e?.code === -32601) return false;
-  // ERC-5792 unsupported capability (5750) or CDP paymaster/sponsorship errors.
-  if (e?.code === 5750) return true;
   const msg = `${e?.message ?? ""} ${e?.shortMessage ?? ""} ${e?.details ?? ""}`;
   return /paymaster|sponsor|sponsorship|policy|pm_getpaymaster|paymaster_unavailable|paymaster_unconfigured/i.test(msg);
 }
@@ -242,9 +241,9 @@ function isMethodUnsupported(err: unknown): boolean {
   // and fall through to eth_sendTransaction: a second prompt for the thing the player just refused.
   if (isUserRejection(err)) return false;
   const code = (err as { code?: number })?.code;
-  // ERC-5792 unsupported capability (5750) means a capability wasn't accepted, not that
-  // wallet_sendCalls itself is missing.
-  if (code === 5750) return false;
+  // EIP-5792 unsupported non-optional capability (5700) means a capability wasn't accepted, not
+  // that wallet_sendCalls itself is missing.
+  if (code === 5700) return false;
   if (code === 4200 || code === 4100 || code === -32601) return true;
   const msg = String((err as { message?: string })?.message ?? "");
   return /unsupported method|not support|method not found|wallet_sendcalls/i.test(msg);

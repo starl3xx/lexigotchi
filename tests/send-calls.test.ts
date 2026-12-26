@@ -243,11 +243,11 @@ describe("sponsorship is asked per call", () => {
       expect("paymasterService" in seenCaps[0]).toBe(true);
       expect("paymasterService" in seenCaps[1]).toBe(false);
 
-      // Paymaster refusal whose wording mentions wallet_sendCalls / "not supported" (or code 5750)
+      // Paymaster refusal whose wording mentions wallet_sendCalls / "not supported" (including 5700)
       // MUST still trigger the self-pay wallet_sendCalls retry, never falling through to eth_sendTransaction.
       for (const err of [
         Object.assign(new Error("wallet_sendCalls: paymaster sponsorship not supported"), { code: -32000 }),
-        Object.assign(new Error("wallet_sendCalls capability not supported"), { code: 5750 }),
+        Object.assign(new Error("wallet_sendCalls paymasterService capability not supported"), { code: 5700 }),
       ]) {
         const methods: string[] = [];
         const caps: Record<string, unknown>[] = [];
@@ -272,20 +272,27 @@ describe("sponsorship is asked per call", () => {
         expect("paymasterService" in caps[1]).toBe(false);
       }
 
-      // User rejection (4001) -> NEVER retries
-      let rejectAttempts = 0;
-      const rejectProvider = {
-        async request({ method }: { method: string }) {
-          if (method === "eth_chainId") return CHAIN_ID_HEX;
-          if (method === "wallet_sendCalls") {
-            rejectAttempts += 1;
-            throw Object.assign(new Error("User rejected paymaster transaction"), { code: 4001 });
-          }
-          throw new Error(`unexpected ${method}`);
-        },
-      };
-      await expect(sendCallsAttributed(rejectProvider, FROM, [{ to: TO, data: DATA }], { sponsored: true })).rejects.toMatchObject({ code: 4001 });
-      expect(rejectAttempts).toBe(1);
+      // User rejection (4001) and EIP-5792 upgrade rejection (5750) -> NEVER retry or fall back
+      for (const rejection of [
+        Object.assign(new Error("User rejected paymaster transaction"), { code: 4001 }),
+        Object.assign(new Error("Upgrade rejected"), { code: 5750 }),
+      ]) {
+        let rejectAttempts = 0;
+        const rejectProvider = {
+          async request({ method }: { method: string }) {
+            if (method === "eth_chainId") return CHAIN_ID_HEX;
+            if (method === "wallet_sendCalls") {
+              rejectAttempts += 1;
+              throw rejection;
+            }
+            throw new Error(`unexpected ${method}`);
+          },
+        };
+        await expect(sendCallsAttributed(rejectProvider, FROM, [{ to: TO, data: DATA }], { sponsored: true })).rejects.toMatchObject({
+          code: rejection.code,
+        });
+        expect(rejectAttempts).toBe(1);
+      }
     } finally {
       vi.unstubAllGlobals();
       delete process.env.NEXT_PUBLIC_PAYMASTER_ENABLED;
