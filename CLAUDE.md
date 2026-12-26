@@ -74,6 +74,9 @@ owner's ticks, and update it.
 
 - `npm run dev` (the app), `npm run build`, `npm run typecheck`, and `npm test` (the vitest suite:
   economy and solvency invariants, the game, the routes).
+  `.github/workflows/tests.yml` runs `typecheck` and `npm test` on every pull request and on `main`;
+  a red Tests check blocks a merge, as Bugbot's findings do. `npm ci` needs the lock file in step
+  with `package.json`: after changing dependencies, run `npm install` and commit both.
 - `npm run sim -- --days 365 --population 1500 --seed 7`: the economy and solvency report. Trust its
   relative dynamics, not its absolute numbers (`economy.md`).
 - `npm run derive` → `docs/economy.md`; `npm run derive:contracts` → `contracts/config/economy.json`.

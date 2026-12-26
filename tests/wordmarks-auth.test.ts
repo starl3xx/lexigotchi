@@ -76,6 +76,7 @@ vi.mock("@/lib/db/wordmarks", () => ({
   upsertWordmarkUnlocks: async () => {},
 }));
 vi.mock("@/lib/wordmarksServer", () => ({
+  invalidateCollectorCache: () => {},
   loadPlayerCollector: async (acct: string) => ({
     ok: true,
     live: true,

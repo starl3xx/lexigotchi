@@ -410,10 +410,17 @@ describe("the stock is in every place a card is drawn: the game, the share pictu
   it("the server's picture of a front lays it over the art and the frame and UNDER the letters, as the game does", () => {
     const src = read("src/app/_og/wordCard.tsx");
     const at = (x: string) => { const i = src.indexOf(x); expect(i, x).toBeGreaterThan(-1); return i; };
-    const art = at("<img src={image(cardArt(scene, tier ?? PLAIN, collabLook))}");
-    const frame = at("<img src={image(cardFrame(tier ?? PLAIN, collabLook))}");
-    const weave = at('<img src={image(weaveSheet("front"))} width={cardW} height={cardH}');
+    // the stock is the game's own front weave, drawn once and reused
+    expect(src).toContain('const frontWeaveMarkup = () => scopeSvgIds(weaveSheet("front"), "wv_");');
+    expect(src).toContain('(uri ??= image(weaveSheet("front")))');
     const letters = at("{(letters ? tiles : []).map((t, i) => {");
+    // the usual card is one picture, its layers in the game's order: art, frame, stock (#694)
+    const plate = at('`${cardArt(scene, tier ?? PLAIN, collabLook)}${scopeSvgIds(cardFrame(tier ?? PLAIN, collabLook), "cf_")}${frontWeaveMarkup()}`');
+    expect(plate).toBeLessThan(letters);
+    // a faded or greyed card is a picture a layer, in the same order
+    const art = at("() => cardArt(scene, tier ?? PLAIN, collabLook)");
+    const frame = at("() => cardFrame(tier ?? PLAIN, collabLook)");
+    const weave = at("<img src={frontWeaveUri()} width={cardW} height={cardH}");
     expect(art).toBeLessThan(frame);
     expect(frame).toBeLessThan(weave);
     expect(weave).toBeLessThan(letters); // never a line over a letter

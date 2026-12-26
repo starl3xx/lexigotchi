@@ -175,7 +175,12 @@ describe("Tabletop Delight & Motion System (decisions.md #98)", () => {
         </button>
       </Tooltip>,
     );
-    const bubble = container.querySelector(".tt-bubble");
+    // since #696 the bubble opens on fine hover or keyboard focus, in the top layer (tooltip-clipping.test.tsx)
+    expect(document.body.querySelector(".tt-bubble")).toBeNull();
+    const btn = container.querySelector("button") as HTMLButtonElement;
+    vi.spyOn(btn, "matches").mockImplementation((sel) => sel === ":focus-visible");
+    fireEvent.focus(btn);
+    const bubble = document.body.querySelector(".tt-bubble");
     expect(bubble?.getAttribute("aria-hidden")).toBe("true");
     expect(bubble?.textContent).toBe("Lights off");
   });

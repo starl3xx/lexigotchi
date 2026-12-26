@@ -69,11 +69,27 @@ describe("colour washes are flat tints", () => {
     const src = readFileSync(join("src", "components", "game", "primitives.tsx"), "utf8");
     expect(src).toContain('export const TINT: Record<Tint, string> = { gold: "bg-wash-gold", teal: "bg-wash-teal", candy: "bg-wash-candy" };');
     expect(src).toContain('<div className={`cel rounded-2xl ${tint ? TINT[tint] : "bg-card"} p-4 ${className}`}>{children}</div>');
-    // and nowhere is a tint written beside another background colour
+    // and nowhere is a tint written beside another background colour: in the same state (plain,
+    // `hover:`, `focus:`…) of the same branch. A tint that replaces the paper on hover, or in the
+    // other branch of a `cond ? "…" : "…"`, takes its place, which is the rule.
+    const clash = (list: string) => {
+      const byState = new Map<string, string[]>();
+      for (const token of list.split(/\s+/).filter(Boolean)) {
+        const cut = token.lastIndexOf(":");
+        const state = cut < 0 ? "" : token.slice(0, cut);
+        byState.set(state, [...(byState.get(state) ?? []), token.slice(cut + 1)]);
+      }
+      return [...byState.values()].some((u) => u.some((c) => /^bg-wash-/.test(c)) && u.some((c) => /^bg-(?:card|paper)\b/.test(c)));
+    };
     for (const file of FILES) {
       for (const cls of readFileSync(file, "utf8").matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
         const list = cls[1] ?? cls[2];
-        if (/\bbg-wash-/.test(list)) expect(list, file).not.toMatch(/\bbg-(?:card|paper)\b/);
+        if (!/\bbg-wash-/.test(list)) continue;
+        const fixed = list.replace(/\$\{[^}]*\}/g, " ");
+        const branches = [...list.matchAll(/\$\{([^}]*)\}/g)].flatMap((m) => [...m[1].matchAll(/"([^"]*)"/g)].map((q) => q[1]));
+        for (const variant of [fixed, ...branches.map((b) => `${fixed} ${b}`)]) {
+          expect(clash(variant), `${file}: ${variant.replace(/\s+/g, " ").trim()}`).toBe(false);
+        }
       }
     }
   });
