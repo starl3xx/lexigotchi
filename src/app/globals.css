@@ -2647,6 +2647,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme="night"] .decoration-ink\/20 {
   text-decoration-color: rgba(246, 239, 224, 0.25);
 }
+:root[data-theme="night"] .decoration-ink\/30 {
+  text-decoration-color: rgba(246, 239, 224, 0.35);
+}
 :root[data-theme="night"] .decoration-ink\/40 {
   text-decoration-color: rgba(246, 239, 224, 0.45);
 }
@@ -2873,6 +2876,9 @@ a.cb-id { text-decoration: underline; text-underline-offset: 2px; }
   }
   :root[data-theme="night"] .hover\:border-teal-ink:hover {
     border-color: #7fd6c8;
+  }
+  :root[data-theme="night"] .hover\:border-candy-deep:hover {
+    border-color: #ff9a8c;
   }
   :root[data-theme="night"] .char-stage.hover\:border-ink\/50:hover {
     border-color: #5b788e;
