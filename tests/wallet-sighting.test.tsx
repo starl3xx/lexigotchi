@@ -9,11 +9,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, cleanup, waitFor, act } from "@testing-library/react";
 import { sightingStorageKey, utcDay } from "@/lib/sightings";
+import { REF_STORAGE_KEY, refSeenStorageKey } from "@/lib/referrals";
 
 const W = "0x00000000000000000000000000000000000000A1";
 let address: string | undefined = W;
 let environment: "loading" | "web" | "farcaster" = "web";
-let answer: { ok: boolean; error?: string } = { ok: true };
+let answer: { ok: boolean; error?: string; refRetry?: boolean } = { ok: true };
 const post = vi.fn(async (_path: string, _body: unknown) => answer);
 
 vi.mock("wagmi", () => ({ useAccount: () => ({ address }) }));
@@ -30,6 +31,7 @@ beforeEach(() => {
   answer = { ok: true };
   post.mockClear();
   localStorage.clear();
+  sessionStorage.clear();
 });
 afterEach(cleanup);
 
@@ -80,6 +82,38 @@ describe("useWalletSighting", () => {
       });
       expect(post).toHaveBeenCalledTimes(2);
       expect(localStorage.getItem(sightingStorageKey(W))).toBe(String(utcDay(Date.UTC(2026, 10, 25, 12))));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("retries a referral sighting when the server reports a transient lookup failure (refRetry)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      sessionStorage.setItem(REF_STORAGE_KEY, "starl3xx");
+      answer = { ok: true, refRetry: true };
+      renderHook(() => useWalletSighting());
+      await act(async () => {});
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenLastCalledWith("/api/players/seen", { address: W, via: "web", ref: "starl3xx" });
+      expect(localStorage.getItem(sightingStorageKey(W))).toBe(String(utcDay()));
+      // Must NOT mark the ref delivered while refRetry is true.
+      expect(sessionStorage.getItem(refSeenStorageKey(W))).toBeNull();
+
+      answer = { ok: false, error: "rate_limited" };
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(post).toHaveBeenCalledTimes(2);
+      // A transient failure on a retry must schedule the remaining attempt rather than stopping.
+      expect(sessionStorage.getItem(refSeenStorageKey(W))).toBeNull();
+
+      answer = { ok: true };
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(post).toHaveBeenCalledTimes(3);
+      expect(sessionStorage.getItem(refSeenStorageKey(W))).toBe("starl3xx");
     } finally {
       vi.useRealTimers();
     }

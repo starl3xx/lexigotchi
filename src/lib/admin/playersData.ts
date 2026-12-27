@@ -41,9 +41,16 @@ import { coinbaseVerifiedMany } from "@/lib/onchain/verifications";
 import { playerFaces } from "@/lib/profile/faces";
 import { chatMemberCount } from "@/lib/telegram";
 import { allTelegramLinks } from "@/lib/db/telegramLinks";
+import {
+  allReferralSightings,
+  allVerifiedReferrals,
+  type ReferralRecord,
+  type ReferralSightingRecord,
+} from "@/lib/db/referrals";
 import { serverKeys } from "./serverKeys";
 import { emailSwitch, farcasterNotifySwitch, telegramRemindersSwitch, webPushSwitch } from "./switches";
 import { buildReachRows, reachSummary, type ReachRow, type ReachSummary } from "./playerReach";
+import { buildReferrals, type ReferralsPayload } from "./playerReferrals";
 import {
   buildPlayerRows,
   emptyActivity,
@@ -117,6 +124,8 @@ export interface PlayersPayload {
     /** Whether each channel is switched on for everyone (lib/admin/switches.ts). */
     channelsOn: { farcaster: boolean; browser: boolean; email: boolean; telegram: boolean };
   };
+  /** Referral links used (`?ref=`) and each referred player's in-game activity (lib/admin/playerReferrals.ts). */
+  referrals: ReferralsPayload;
 }
 
 /** A slow outside read (Neynar, a mainnet RPC) must not hold the tab: past `ms` it counts as unread. */
@@ -263,6 +272,8 @@ export async function loadPlayers(): Promise<PlayersPayload> {
   let prefs: { account: string; kinds: unknown; emailCadence: unknown }[] | null = null;
   let addedFids: Set<number> | null = null;
   let chosen: Map<string, string> | null = null;
+  let verifiedRefs: ReferralRecord[] | null = null;
+  let seenRefs: ReferralSightingRecord[] | null = null;
   if (db) {
     // Who linked Telegram for reminders: whether, never which account. Empty before migration 0020.
     try {
@@ -271,8 +282,8 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     } catch (err) {
       console.error("[admin/players] Telegram links unread:", (err as Error).message?.slice(0, 200));
     }
-    // Linked wallets, reminder choices, and who added the mini app: each its own read, each may fail alone.
-    const [l, pr, ad, gw] = await Promise.allSettled([
+    // Linked wallets, reminder choices, mini app adds, game wallets, and referrals: each may fail alone.
+    const [l, pr, ad, gw, vr, sr] = await Promise.allSettled([
       (async () => {
         try {
           return await loadLinkMapStrict();
@@ -284,12 +295,23 @@ export async function loadPlayers(): Promise<PlayersPayload> {
       reminderPrefRows(),
       addedMiniAppFids(),
       gameWalletRows(),
+      allVerifiedReferrals(),
+      allReferralSightings(),
     ]);
     if (l.status === "fulfilled") links = l.value;
     if (pr.status === "fulfilled") prefs = pr.value.value;
     if (ad.status === "fulfilled") addedFids = new Set(ad.value.value);
     if (gw.status === "fulfilled") chosen = gw.value.value;
-    for (const [what, r] of [["wallet links", l], ["reminder choices", pr], ["mini app adds", ad], ["game wallets", gw]] as const)
+    if (vr.status === "fulfilled") verifiedRefs = vr.value;
+    if (sr.status === "fulfilled") seenRefs = sr.value;
+    for (const [what, r] of [
+      ["wallet links", l],
+      ["reminder choices", pr],
+      ["mini app adds", ad],
+      ["game wallets", gw],
+      ["verified referrals", vr],
+      ["referral sightings", sr],
+    ] as const)
       if (r.status === "rejected") console.error(`[admin/players] ${what} unread:`, String((r.reason as Error)?.message ?? r.reason).slice(0, 200));
     try {
       sightings = (await allSightings()).map((s) => ({
@@ -340,6 +362,18 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     ].map((a) => a.toLowerCase())),
   ].filter((a) => !contracts.has(a));
 
+  // Also resolve names for referral accounts (raw and canonical, e.g. a referrer not yet on mainnet).
+  const referralAddresses = [
+    ...(verifiedRefs ?? []).flatMap((r) => [r.referrer, r.invitee]),
+    ...(seenRefs ?? []).flatMap((r) => [r.referrer, r.invitee]),
+  ]
+    .flatMap((a) => {
+      const low = a.toLowerCase();
+      return links ? [low, links.accountOf(low).toLowerCase()] : [low];
+    })
+    .filter((a) => !contracts.has(a));
+  const faceAddresses = [...new Set([...addresses, ...referralAddresses])];
+
   // Linked wallets (migration 0008) and public names, resolved the way the game resolves them
   // (lib/profile/faces.ts). Neither may fail the tab.
   let accountFor = new Map<string, string>();
@@ -349,7 +383,7 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     (a) => !contracts.has(a),
   );
   const [facesRead, fidsRead, coinbaseRead] = await Promise.allSettled([
-    playerFaces(addresses),
+    playerFaces(faceAddresses),
     within(fidsByAddressesDetailed(everyWallet), OUTSIDE_READ_MS),
     within(coinbaseVerifiedMany(everyWallet), OUTSIDE_READ_MS),
   ]);
@@ -362,8 +396,10 @@ export async function loadPlayers(): Promise<PlayersPayload> {
   const fids = fidsRead.status === "fulfilled" ? fidsRead.value : { fids: new Map<string, number[]>(), answered: false };
   if (coinbaseRead.status === "rejected") console.error("[admin/players] Coinbase checks unread:", String((coinbaseRead.reason as Error)?.message ?? coinbaseRead.reason).slice(0, 200));
 
+  const operators = operatorWallets();
+  const accountOf = (a: string) => (links ? links.accountOf(a) : (accountFor.get(a.toLowerCase()) ?? a.toLowerCase()));
   const rows = buildPlayerRows({
-    operators: operatorWallets(),
+    operators,
     contracts,
     sightings,
     chain: activity,
@@ -374,13 +410,22 @@ export async function loadPlayers(): Promise<PlayersPayload> {
     telegram,
     // The link table read strictly, when it could be read: the same answer groupPlayers lists wallets
     // by. The names' lookup is only the fallback, since it reads a failure as "no links" silently.
-    accountOf: (a) => (links ? links.accountOf(a) : (accountFor.get(a.toLowerCase()) ?? a.toLowerCase())),
+    accountOf,
     faces,
   });
   // One grouping for both tables (lib/admin/playerRows.ts groupPlayers): the reminders are built from it.
   const grouped = groupPlayers(rows, links ? (account) => links!.walletsOf(account) : undefined, chosen ?? undefined);
   // On Base, a profile or a reminder from the beta is not a player until they turn up here.
   const players = since === null ? grouped : grouped.filter(hasTrace);
+  const referrals = buildReferrals({
+    players,
+    verified: verifiedRefs,
+    sightings: seenRefs,
+    accountOf,
+    faces,
+    operators,
+    since,
+  });
   const reachRows = buildReachRows({
     players,
     profiles: profilesKnown ? profiles : null,
@@ -456,5 +501,6 @@ export async function loadPlayers(): Promise<PlayersPayload> {
         telegram: telegramRemindersSwitch().on,
       },
     },
+    referrals,
   };
 }
