@@ -5,6 +5,7 @@
  * `wallet_sightings`, the writes are lib/db/sightings.ts, the route is `/api/players/seen`.
  */
 import { isAddress } from "viem";
+import { parseRefSlug } from "./referrals";
 
 export type SightingVia = "web" | "farcaster";
 export const SIGHTING_VIAS: readonly SightingVia[] = ["web", "farcaster"];
@@ -14,13 +15,19 @@ export function utcDay(ms: number = Date.now()): number {
   return Math.floor(ms / 86_400_000);
 }
 
-/** The request body, checked: a wallet address and where the game runs. Null if either is wrong. */
-export function parseSighting(body: unknown): { address: string; via: SightingVia } | null {
+/** The request body, checked: a wallet address, where the game runs, and an optional `?ref=` slug. */
+export function parseSighting(body: unknown): { address: string; via: SightingVia; ref?: string } | null {
   if (!body || typeof body !== "object") return null;
-  const { address, via } = body as { address?: unknown; via?: unknown };
+  const { address, via, ref } = body as { address?: unknown; via?: unknown; ref?: unknown };
   if (typeof address !== "string" || !isAddress(address, { strict: false })) return null;
   if (typeof via !== "string" || !SIGHTING_VIAS.includes(via as SightingVia)) return null;
-  return { address: address.toLowerCase(), via: via as SightingVia };
+  const out: { address: string; via: SightingVia; ref?: string } = {
+    address: address.toLowerCase(),
+    via: via as SightingVia,
+  };
+  const parsedRef = typeof ref === "string" ? parseRefSlug(ref) : null;
+  if (parsedRef) out.ref = parsedRef;
+  return out;
 }
 
 /** The browser's "already told the server today" key, per wallet. */

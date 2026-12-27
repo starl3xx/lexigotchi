@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
-import { parseRefSlug, REF_STORAGE_KEY } from "@/lib/referrals";
+import { readPendingRef, REF_STORAGE_KEY } from "@/lib/referrals";
 import { useViewer } from "./useViewer";
 import { readProfileToken, useProfile } from "./useProfile";
 import { maybeAuthedFetch } from "./campaignClient";
@@ -19,25 +19,12 @@ export function useReferralCapture() {
   const { address } = useAccount();
   const viewer = useViewer();
   const profile = useProfile();
-  const [pendingRef, setPendingRef] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      return parseRefSlug(sessionStorage.getItem(REF_STORAGE_KEY));
-    } catch {
-      return null;
-    }
-  });
+  const [pendingRef, setPendingRef] = useState<string | null>(() => readPendingRef());
   const [retryTick, setRetryTick] = useState(0);
   const retriesRef = useRef<{ key: string; count: number }>({ key: "", count: 0 });
 
   useEffect(() => {
-    const sync = () => {
-      try {
-        setPendingRef(parseRefSlug(sessionStorage.getItem(REF_STORAGE_KEY)));
-      } catch {
-        setPendingRef(null);
-      }
-    };
+    const sync = () => setPendingRef(readPendingRef());
     sync();
     window.addEventListener(REF_STORAGE_KEY, sync);
     return () => window.removeEventListener(REF_STORAGE_KEY, sync);

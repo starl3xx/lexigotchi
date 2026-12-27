@@ -130,8 +130,8 @@ export default function PrivacyPage() {
           Which reminders you want, the card face you picked for each word, which words are in a plastic case, your wishlist (up to{" "}
           {WISH_LIMIT} words, never shown to anyone else), the card faces you own or were given, what you bought in the Shop, your
           unlocked Wordmarks and which one you pinned beside your name, your daily wake streak, which linked social accounts you choose
-          to display on your public player card, whether another profile’s invite link brought you to the game (used only to credit the
-          Town Crier Wordmark and never shown publicly), and whether your free letters and free pack were taken. A free letter is once per
+          to display on your public player card, whether another profile’s invite link brought your wallet to the game (noted when you
+          connect and verified when you sign in, used to credit the Town Crier Wordmark and measure invites, never shown publicly), and whether your free letters and free pack were taken. A free letter is once per
           profile, so that record also holds the key it was claimed under: your FID, your X account’s ID, or a wallet address.
         </p>
         <p>
@@ -263,8 +263,8 @@ export default function PrivacyPage() {
         </List>
         <p>
           The people at {LEGAL_ENTITY} who run the game can see players in an operator console: wallets, names and pictures, FIDs, X
-          usernames, whether an email is confirmed (never the address), whether Telegram is linked, when a wallet was last seen, and
-          reminder choices.
+          usernames, whether an email is confirmed (never the address), whether Telegram is linked, when a wallet was last seen, which
+          invite link brought a wallet, and reminder choices.
         </p>
         <p>
           We hand over data when the law requires it, and we would tell you unless we are forbidden to. If the business is ever sold,

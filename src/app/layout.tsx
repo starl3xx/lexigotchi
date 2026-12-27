@@ -5,6 +5,7 @@ import "@/styles/wordmark-motion.css";
 import { SITE_CARD_IMAGE } from "@/lib/site";
 import { SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/themeInit";
+import { RefCapture } from "@/components/RefCapture";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -45,7 +46,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preload" href="/fonts/soehne-fett.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="font-body min-h-screen min-h-[100dvh]">{children}</body>
+      <body className="font-body min-h-screen min-h-[100dvh]">
+        <RefCapture />
+        {children}
+      </body>
     </html>
   );
 }

@@ -14,12 +14,14 @@
 import { useMemo, useState } from "react";
 import type { PlayersPayload } from "@/lib/admin/playersData";
 import type { Funnel, PlayerGroup } from "@/lib/admin/playerRows";
+import type { ReferralInviteRow } from "@/lib/admin/playerReferrals";
 import { basescanAddress, fmtNum, shortAddr } from "@/lib/admin/format";
 import { useAdminApi } from "../useAdminApi";
 import { GatedState } from "../GatedState";
 import { AdminCard, Banner, ErrorState, MetricCard, RefreshButton, SectionLabel, Spinner, StatusBadge, Toggle } from "../ui";
 import { Info, Plugs, TelegramLogo, Users, UserList, Warning } from "../icons";
 import { PlayerReach } from "./PlayerReach";
+import { PlayerReferrals } from "./PlayerReferrals";
 import { BetaSnapshotCard } from "./BetaSnapshotCard";
 import { when } from "../time";
 
@@ -60,6 +62,11 @@ export function PlayersTab() {
       ? { users: data.farcaster?.users ?? null, added: data.farcaster?.added ?? null }
       : { users: data?.reach.summary.accounts.farcaster ?? null, added: data?.reach.summary.channels.farcasterApp ?? null };
   const teamCount = data?.players.filter((p) => p.operator).length ?? 0;
+  const referralByInvitee = useMemo(() => {
+    const map = new Map<string, ReferralInviteRow>();
+    for (const r of data?.referrals?.rows ?? []) map.set(r.invitee, r);
+    return map;
+  }, [data?.referrals?.rows]);
 
   return (
     <div className="space-y-6">
@@ -134,13 +141,15 @@ export function PlayersTab() {
 
           {data.network.isTestnet && <BetaSnapshotCard showTeam={showTeam} />}
 
+          {data.referrals && <PlayerReferrals referrals={data.referrals} showTeam={showTeam} now={data.at} />}
+
           {data.reach && <PlayerReach reach={data.reach} showTeam={showTeam} farcasterUsers={data.since === null ? (data.farcaster?.users ?? null) : null} />}
 
           <section className="space-y-2">
             <SectionLabel>
               Every player · {fmtNum(players.length)} shown · most recent first
             </SectionLabel>
-            <PlayerTable rows={players} now={data.at} testnet={data.network.isTestnet} />
+            <PlayerTable rows={players} now={data.at} testnet={data.network.isTestnet} referralByInvitee={referralByInvitee} />
           </section>
         </>
       ) : null}
@@ -243,7 +252,17 @@ function didChips(r: PlayerGroup, testnet: boolean) {
   return out;
 }
 
-function PlayerTable({ rows, now, testnet }: { rows: PlayerGroup[]; now: number; testnet: boolean }) {
+function PlayerTable({
+  rows,
+  now,
+  testnet,
+  referralByInvitee,
+}: {
+  rows: PlayerGroup[];
+  now: number;
+  testnet: boolean;
+  referralByInvitee: ReadonlyMap<string, ReferralInviteRow>;
+}) {
   if (rows.length === 0) {
     return (
       <AdminCard>
@@ -266,6 +285,7 @@ function PlayerTable({ rows, now, testnet }: { rows: PlayerGroup[]; now: number;
         <tbody>
           {rows.map((r) => {
             const chips = didChips(r, testnet);
+            const ref = referralByInvitee.get(r.address);
             return (
               <tr key={r.address} className={`border-b border-ink/10 align-top ${r.operator ? "bg-paper-dark/40" : ""}`}>
                 <td className="px-3 py-2">
@@ -299,6 +319,20 @@ function PlayerTable({ rows, now, testnet }: { rows: PlayerGroup[]; now: number;
                     {r.fids.map((f) => (
                       <Chip key={f}>fid {f}</Chip>
                     ))}
+                    {ref && (
+                      <span
+                        title={`Referred by ${ref.referrerName ? `@${ref.referrerName}` : shortAddr(ref.referrer)} via ?ref=${ref.via} (${
+                          ref.status === "verified" ? "verified" : "connect-only sighting"
+                        })`}
+                        className={`inline-flex items-center rounded-full border-2 px-1.5 py-px font-mono text-[11px] font-bold ${
+                          ref.status === "verified"
+                            ? "border-ink bg-teal/20"
+                            : "border-dashed border-ink/40 bg-transparent text-ink/60"
+                        }`}
+                      >
+                        ref:{ref.via}
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">

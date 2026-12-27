@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { goTarget, wordTarget } from "@/lib/gameLinks";
-import { parseRefSlug, REF_STORAGE_KEY } from "@/lib/referrals";
+import { storePendingRef } from "@/lib/referrals";
 import { useSets } from "./useSets";
 import { useGame } from "./state";
 
@@ -30,18 +30,8 @@ export function GoHost() {
     if (go !== null) url.searchParams.delete("go");
     if (word !== null) url.searchParams.delete("word");
     if (ref !== null) url.searchParams.delete("ref");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    const cleanRef = parseRefSlug(ref);
-    if (cleanRef) {
-      try {
-        if (!sessionStorage.getItem(REF_STORAGE_KEY)) {
-          sessionStorage.setItem(REF_STORAGE_KEY, cleanRef);
-          window.dispatchEvent(new Event(REF_STORAGE_KEY));
-        }
-      } catch {
-        /* storage blocked */
-      }
-    }
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (ref !== null) storePendingRef(ref);
     const to = goTarget(go);
     if (to) {
       nav(to.view, to.section);

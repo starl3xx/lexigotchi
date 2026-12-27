@@ -985,8 +985,9 @@ export const setVouchers = pgTable(
  * `admin.dictionary.plan` (private operator launch holds and collab pitch founding-slot config),
  * `table.milestone:<chainId>` (community Table Milestone goal & reward progress card),
  * `bounty.theme.overrides:<chainId>` (player-voted / operator-scheduled weekly bounty theme overrides),
- * `waitlist:<topic>:<hash>` (confirmed pre-wallet collab-drop waitlist subscribers, deleted on unsubscribe), and
- * `referral:by:<account>` (immutable first-touch invite attribution for the Town Crier Wordmark).
+ * `waitlist:<topic>:<hash>` (confirmed pre-wallet collab-drop waitlist subscribers, deleted on unsubscribe),
+ * `referral:by:<account>` (immutable verified first-touch invite attribution for the Town Crier Wordmark), and
+ * `referral:seen:<account>` (unverified first-touch `?ref=` wallet-connect sighting for the operator console).
  */
 export const appValues = pgTable("app_values", {
   key: text("key").primaryKey(),

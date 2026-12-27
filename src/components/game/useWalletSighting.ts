@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { useViewer } from "./useViewer";
 import { maybeAuthedPostJson } from "./campaignClient";
+import { readPendingRef, REF_STORAGE_KEY, refSeenStorageKey } from "@/lib/referrals";
 import { sightingStorageKey, utcDay } from "@/lib/sightings";
 
 /**
@@ -44,22 +45,56 @@ export function useWalletSighting() {
   const { address } = useAccount();
   const { environment } = useViewer();
   const day = useUtcDay();
+  const [pendingRef, setPendingRef] = useState<string | null>(() => readPendingRef());
+
+  useEffect(() => {
+    const sync = () => setPendingRef(readPendingRef());
+    sync();
+    window.addEventListener(REF_STORAGE_KEY, sync);
+    return () => window.removeEventListener(REF_STORAGE_KEY, sync);
+  }, []);
+
   useEffect(() => {
     if (!address || environment === "loading") return;
     const key = sightingStorageKey(address);
     const today = String(day);
+    const refKey = refSeenStorageKey(address);
+    let alreadySeenToday = false;
+    let refAlreadySent = !pendingRef;
     try {
-      if (localStorage.getItem(key) === today) return;
+      alreadySeenToday = localStorage.getItem(key) === today;
     } catch {
       /* storage blocked: send anyway, the server counts a day once */
     }
-    void maybeAuthedPostJson("/api/players/seen", { address, via: environment }).then((r) => {
+    if (pendingRef) {
+      try {
+        refAlreadySent = sessionStorage.getItem(refKey) === pendingRef;
+      } catch {
+        refAlreadySent = false;
+      }
+    }
+    if (alreadySeenToday && refAlreadySent) return;
+
+    const payload: { address: string; via: "web" | "farcaster"; ref?: string } = {
+      address,
+      via: environment,
+    };
+    if (pendingRef) payload.ref = pendingRef;
+
+    void maybeAuthedPostJson("/api/players/seen", payload).then((r) => {
       if (!r.ok) return;
       try {
         localStorage.setItem(key, today);
       } catch {
         /* storage blocked */
       }
+      if (pendingRef) {
+        try {
+          sessionStorage.setItem(refKey, pendingRef);
+        } catch {
+          /* storage blocked */
+        }
+      }
     });
-  }, [address, environment, day]);
+  }, [address, environment, day, pendingRef]);
 }
