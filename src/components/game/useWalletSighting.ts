@@ -93,9 +93,24 @@ export function useWalletSighting() {
 
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefRetry = () => {
+      if (!sendRef || !pendingRef) return;
+      refRetriesRef.current = { key: retryKey, count: refRetriesRef.current.count + 1 };
+      if (refRetriesRef.current.count < MAX_REF_ATTEMPTS) {
+        retryTimer = setTimeout(() => {
+          if (!cancelled) setRefRetryTick((n) => n + 1);
+        }, REF_RETRY_DELAY_MS);
+      }
+    };
 
     void maybeAuthedPostJson<{ refRetry?: boolean }>("/api/players/seen", payload).then((r) => {
-      if (cancelled || !r.ok) return;
+      if (cancelled) return;
+      if (!r.ok) {
+        if (r.error !== "not_configured" && r.error !== "bad_body") {
+          scheduleRefRetry();
+        }
+        return;
+      }
       try {
         localStorage.setItem(key, today);
       } catch {
@@ -103,12 +118,7 @@ export function useWalletSighting() {
       }
       if (!sendRef || !pendingRef) return;
       if (r.refRetry) {
-        refRetriesRef.current = { key: retryKey, count: refRetriesRef.current.count + 1 };
-        if (refRetriesRef.current.count < MAX_REF_ATTEMPTS) {
-          retryTimer = setTimeout(() => {
-            if (!cancelled) setRefRetryTick((n) => n + 1);
-          }, REF_RETRY_DELAY_MS);
-        }
+        scheduleRefRetry();
         return;
       }
       try {

@@ -100,11 +100,19 @@ describe("useWalletSighting", () => {
       // Must NOT mark the ref delivered while refRetry is true.
       expect(sessionStorage.getItem(refSeenStorageKey(W))).toBeNull();
 
-      answer = { ok: true };
+      answer = { ok: false, error: "rate_limited" };
       await act(async () => {
         await vi.advanceTimersByTimeAsync(15_000);
       });
       expect(post).toHaveBeenCalledTimes(2);
+      // A transient failure on a retry must schedule the remaining attempt rather than stopping.
+      expect(sessionStorage.getItem(refSeenStorageKey(W))).toBeNull();
+
+      answer = { ok: true };
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(post).toHaveBeenCalledTimes(3);
       expect(sessionStorage.getItem(refSeenStorageKey(W))).toBe("starl3xx");
     } finally {
       vi.useRealTimers();

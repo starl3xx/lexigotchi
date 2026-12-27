@@ -13,19 +13,13 @@ import { parseSighting } from "@/lib/sightings";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// Exceeds resolveCollectorSlug's Neynar (4s) + worldSoon (4s) budgets so slow-but-valid Farcaster
-// handles resolve cleanly instead of being dropped as unknown.
-const REF_LOOKUP_TIMEOUT_MS = 9_000;
-const LOOKUP_TIMED_OUT = Symbol("lookup_timed_out");
-const LOOKUP_FAILED = Symbol("lookup_failed");
-
 type RefSightingOutcome = "settled" | "retry";
 
 /**
  * Best-effort first-touch `?ref=` sighting for wallets that connect without signing into a profile.
  * Returns `"settled"` once recorded or definitively skipped (already recorded, unknown handle,
- * self-referral, cycle), and `"retry"` ONLY on transient DB/lookup failures or timeouts so the
- * client knows whether to retry without revealing anything about the wallet.
+ * self-referral, cycle), and `"retry"` ONLY on transient DB/lookup failures so the client knows
+ * whether to retry without revealing anything about the wallet.
  */
 async function noteReferralSighting(wallet: string, slug: string): Promise<RefSightingOutcome> {
   try {
@@ -34,15 +28,10 @@ async function noteReferralSighting(wallet: string, slug: string): Promise<RefSi
     if (alreadyRecorded === null) return "retry";
     if (alreadyRecorded) return "settled";
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const resolved = await Promise.race([
-      resolveCollectorSlug(slug).catch(() => LOOKUP_FAILED),
-      new Promise<typeof LOOKUP_TIMED_OUT>((resolve) => {
-        timer = setTimeout(() => resolve(LOOKUP_TIMED_OUT), REF_LOOKUP_TIMEOUT_MS);
-      }),
-    ]).finally(() => clearTimeout(timer));
-    if (resolved === LOOKUP_TIMED_OUT || resolved === LOOKUP_FAILED) return "retry";
-    if (typeof resolved !== "string") return "settled";
+    // Let resolveCollectorSlug complete without an artificial cap (just like POST /api/referrals);
+    // transient Neynar/world errors throw into catch → "retry", while null is a definitive miss.
+    const resolved = await resolveCollectorSlug(slug);
+    if (!resolved) return "settled";
 
     const { account: canonicalRef } = await accountWalletsStrict(resolved);
     const refLower = canonicalRef.toLowerCase();

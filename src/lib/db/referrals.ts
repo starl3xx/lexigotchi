@@ -105,12 +105,13 @@ export async function recordReferralSighting(
   ]);
   if (!existing.ok || !reverseVerified.ok || !reverseSeen.ok) return "unavailable";
   if (existing.value !== null) return "already_claimed";
-  for (const revVal of [reverseVerified.value, reverseSeen.value]) {
-    if (revVal && typeof revVal === "object") {
-      const rev = revVal as Partial<ReferralRecord>;
-      if (typeof rev.referrer === "string" && rev.referrer.toLowerCase() === invitee) {
-        return "cycle";
-      }
+  // A verified referral on `referrer` supersedes any earlier connect-only sighting, so only check
+  // the effective reverse referrer for an A <-> B cycle.
+  const activeReverse = reverseVerified.value ?? reverseSeen.value;
+  if (activeReverse && typeof activeReverse === "object") {
+    const rev = activeReverse as Partial<ReferralRecord>;
+    if (typeof rev.referrer === "string" && rev.referrer.toLowerCase() === invitee) {
+      return "cycle";
     }
   }
 
