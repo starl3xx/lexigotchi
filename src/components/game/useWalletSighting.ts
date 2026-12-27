@@ -12,12 +12,15 @@
  * A tab left open across UTC midnight reports the new day too (useUtcDay), or "days seen" would miss
  * every return visit that never reloads the page (Bugbot on #166).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import { useViewer } from "./useViewer";
 import { maybeAuthedPostJson } from "./campaignClient";
 import { readPendingRef, REF_STORAGE_KEY, refSeenStorageKey } from "@/lib/referrals";
 import { sightingStorageKey, utcDay } from "@/lib/sightings";
+
+const MAX_REF_ATTEMPTS = 3;
+const REF_RETRY_DELAY_MS = 15_000;
 
 /**
  * Today's UTC day number, updated at midnight and whenever the tab comes back into view (a sleeping
@@ -46,6 +49,8 @@ export function useWalletSighting() {
   const { environment } = useViewer();
   const day = useUtcDay();
   const [pendingRef, setPendingRef] = useState<string | null>(() => readPendingRef());
+  const [refRetryTick, setRefRetryTick] = useState(0);
+  const refRetriesRef = useRef<{ key: string; count: number }>({ key: "", count: 0 });
 
   useEffect(() => {
     const sync = () => setPendingRef(readPendingRef());
@@ -73,28 +78,49 @@ export function useWalletSighting() {
         refAlreadySent = false;
       }
     }
-    if (alreadySeenToday && refAlreadySent) return;
+    const retryKey = pendingRef ? `${address.toLowerCase()}:${pendingRef}` : "";
+    if (refRetriesRef.current.key !== retryKey) {
+      refRetriesRef.current = { key: retryKey, count: 0 };
+    }
+    if (alreadySeenToday && (refAlreadySent || refRetriesRef.current.count >= MAX_REF_ATTEMPTS)) return;
 
+    const sendRef = Boolean(pendingRef && !refAlreadySent && refRetriesRef.current.count < MAX_REF_ATTEMPTS);
     const payload: { address: string; via: "web" | "farcaster"; ref?: string } = {
       address,
       via: environment,
     };
-    if (pendingRef) payload.ref = pendingRef;
+    if (sendRef && pendingRef) payload.ref = pendingRef;
 
-    void maybeAuthedPostJson("/api/players/seen", payload).then((r) => {
-      if (!r.ok) return;
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    void maybeAuthedPostJson<{ refRetry?: boolean }>("/api/players/seen", payload).then((r) => {
+      if (cancelled || !r.ok) return;
       try {
         localStorage.setItem(key, today);
       } catch {
         /* storage blocked */
       }
-      if (pendingRef) {
-        try {
-          sessionStorage.setItem(refKey, pendingRef);
-        } catch {
-          /* storage blocked */
+      if (!sendRef || !pendingRef) return;
+      if (r.refRetry) {
+        refRetriesRef.current = { key: retryKey, count: refRetriesRef.current.count + 1 };
+        if (refRetriesRef.current.count < MAX_REF_ATTEMPTS) {
+          retryTimer = setTimeout(() => {
+            if (!cancelled) setRefRetryTick((n) => n + 1);
+          }, REF_RETRY_DELAY_MS);
         }
+        return;
+      }
+      try {
+        sessionStorage.setItem(refKey, pendingRef);
+      } catch {
+        /* storage blocked */
       }
     });
-  }, [address, environment, day, pendingRef]);
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [address, environment, day, pendingRef, refRetryTick]);
 }

@@ -98,16 +98,19 @@ export async function recordReferralSighting(
   const referrer = referrerAccount.toLowerCase();
   if (!invitee || !referrer || invitee === referrer) return "self";
 
-  const [existing, reverse] = await Promise.all([
+  const [existing, reverseVerified, reverseSeen] = await Promise.all([
     readValue(referralKey(invitee)),
     readValue(referralKey(referrer)),
+    readValue(referralSeenKey(referrer)),
   ]);
-  if (!existing.ok || !reverse.ok) return "unavailable";
+  if (!existing.ok || !reverseVerified.ok || !reverseSeen.ok) return "unavailable";
   if (existing.value !== null) return "already_claimed";
-  if (reverse.value && typeof reverse.value === "object") {
-    const rev = reverse.value as Partial<ReferralRecord>;
-    if (typeof rev.referrer === "string" && rev.referrer.toLowerCase() === invitee) {
-      return "cycle";
+  for (const revVal of [reverseVerified.value, reverseSeen.value]) {
+    if (revVal && typeof revVal === "object") {
+      const rev = revVal as Partial<ReferralRecord>;
+      if (typeof rev.referrer === "string" && rev.referrer.toLowerCase() === invitee) {
+        return "cycle";
+      }
     }
   }
 
